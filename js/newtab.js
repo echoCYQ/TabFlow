@@ -87,10 +87,12 @@ document.addEventListener('DOMContentLoaded', () => {
     await loadTabs();
     bindEvents();
     bindNewtabHotkey();
+    bindNewtabSwitcherEvent();
   }
 
   function bindNewtabHotkey() {
     document.addEventListener('keydown', e => {
+      if (document.getElementById('tabflow-switcher-root')) return;
       const hk = state.settings.hotkey;
       if (!hk) return;
       if (e.altKey===!!hk.alt && e.ctrlKey===!!hk.ctrl && e.shiftKey===!!hk.shift && e.metaKey===!!hk.meta && e.key.toLowerCase()===hk.key.toLowerCase()) {
@@ -98,6 +100,13 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.runtime.sendMessage({ action: 'triggerSwitcher' });
       }
     }, true);
+  }
+
+  function bindNewtabSwitcherEvent() {
+    window.addEventListener('tabflow-open', () => {
+      const data = window.__tabflowData;
+      if (data) buildSwitcherOverlay(data);
+    });
   }
 
   /* ---- i18n apply ---- */
