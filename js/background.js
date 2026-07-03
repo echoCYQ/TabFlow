@@ -26,6 +26,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
 
 chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
+chrome.commands.onCommand.addListener(command => {
+  if (command === 'quick-switch') openSwitcher();
+});
+
 async function openSwitcher() {
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!activeTab) return;
