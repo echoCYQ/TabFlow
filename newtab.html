@@ -178,11 +178,24 @@
           </div>
           <div class="settings-row">
             <label class="settings-label" data-i18n="sCols">每行列数</label>
-            <div class="settings-slider-row"><input type="range" class="settings-range" id="cardCols" min="2" max="8" value="4"/><span class="settings-range-val" id="cardColsVal">4</span></div>
+            <div class="settings-slider-row"><input type="range" class="settings-range" id="cardCols" min="2" max="8" value="5"/><span class="settings-range-val" id="cardColsVal">5</span></div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" data-i18n="sGroupCols">每行分组数</label>
+            <div class="settings-slider-row"><input type="range" class="settings-range" id="groupCols" min="1" max="4" value="1"/><span class="settings-range-val" id="groupColsVal">1</span></div>
           </div>
           <div class="settings-row">
             <label class="settings-label" data-i18n="sParticles">背景粒子</label>
             <label class="settings-switch"><input type="checkbox" id="particlesToggle" checked/><span class="settings-switch-slider"></span></label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="sSwitcher">快速切换</div>
+          <div class="settings-section-desc" data-i18n="sSwitcherDesc">Alt+1 快速切换窗口的行为。</div>
+          <div class="settings-row">
+            <label class="settings-label" data-i18n="sAltRelease">松开 Alt 自动关闭</label>
+            <label class="settings-switch"><input type="checkbox" id="altReleaseToggle" checked/><span class="settings-switch-slider"></span></label>
           </div>
         </div>
 

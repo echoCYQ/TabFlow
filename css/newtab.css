@@ -55,7 +55,7 @@
   --red: #ef4444; --orange: #f59e0b; --green-dot: #10b981;
   --sidebar-width: 240px; --topbar-height: 56px;
   --radius: 14px; --radius-sm: 10px; --radius-xs: 8px;
-  --card-gap: 8px; --card-cols: 5;
+  --card-gap: 8px; --card-cols: 5; --group-cols: 1;
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -150,8 +150,16 @@ body::before {
 .content::-webkit-scrollbar{width:5px}
 .content::-webkit-scrollbar-thumb{background:rgba(139,92,246,.3);border-radius:3px}
 
+/* Group grid — multiple groups per row */
+.group-container{
+  display:grid;
+  grid-template-columns:repeat(var(--group-cols),1fr);
+  gap:12px;
+  align-items:start;
+}
+
 /* ---- Group (window card) ---- */
-.group{margin-bottom:20px;animation:gIn .45s cubic-bezier(.22,1,.36,1) backwards}
+.group{animation:gIn .45s cubic-bezier(.22,1,.36,1) backwards;min-width:0}
 @keyframes gIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 
 .win-card{
@@ -213,6 +221,9 @@ body::before {
 
 .tab-card.pinned{border-left:3px solid var(--orange)}
 .tab-card.duplicate{border-right:3px solid var(--red)}
+.tab-card.dragging{opacity:.4;transform:scale(.92) !important}
+.tab-card.drag-over{border-color:#10b981 !important;box-shadow:0 0 16px rgba(16,185,129,.25) !important}
+.win-card.drag-over-group{border-color:#10b981 !important;box-shadow:0 0 20px rgba(16,185,129,.2) !important}
 
 /* Rich card content */
 .tab-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}

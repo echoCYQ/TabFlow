@@ -2,11 +2,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const body = document.getElementById('body');
   const search = document.getElementById('search');
   const sw = document.getElementById('sw');
-  let flatTabs = [];
-  let selectedIndex = 0;
-  let windows = [];
-  let thumbnails = {};
+  let flatTabs = [], selectedIndex = 0, windows = [], thumbnails = {};
+  let altReleaseClose = true;
   let altWasDown = true;
+
+  try {
+    const res = await msg({ action: 'getSettings' });
+    if (res?.settings?.altReleaseClose === false) altReleaseClose = false;
+  } catch(e) {}
 
   async function load() {
     const [winsRes, thumbRes] = await Promise.all([
@@ -16,6 +19,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     windows = (winsRes.windows || []).filter(w => w.type === 'normal');
     thumbnails = thumbRes?.thumbnails || {};
     render();
+    // reload thumbnails after a delay (background may still be capturing)
+    setTimeout(async () => {
+      const r2 = await msg({ action: 'getThumbnails' });
+      if (r2?.thumbnails) { thumbnails = r2.thumbnails; render(); }
+    }, 1500);
   }
 
   function msg(data) { return new Promise(r => chrome.runtime.sendMessage(data, r)); }
@@ -25,17 +33,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => msg({ action: 'closeSwitcher' }), 180);
   }
 
-  // Alt release = close
   document.addEventListener('keyup', e => {
-    if (e.key === 'Alt' && altWasDown) {
-      closeSwitcher();
-    }
+    if (e.key === 'Alt' && altWasDown && altReleaseClose) closeSwitcher();
   });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Alt') altWasDown = true;
-  });
-  // If user clicks search, disable alt-release-close
+  document.addEventListener('keydown', e => { if (e.key === 'Alt') altWasDown = true; });
   search.addEventListener('focus', () => { altWasDown = false; });
+  search.addEventListener('blur', () => { altWasDown = true; });
 
   function render() {
     const q = search.value.toLowerCase();
@@ -58,10 +61,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const grid = document.createElement('div');
       grid.className = 'sw-grid';
 
-      tabs.forEach((tab) => {
+      tabs.forEach(tab => {
         const idx = globalIdx++;
         flatTabs.push(tab);
-
         const card = document.createElement('div');
         card.className = 'sw-card';
         if (tab.active) card.classList.add('is-active');
@@ -70,19 +72,40 @@ document.addEventListener('DOMContentLoaded', async () => {
         card.dataset.idx = idx;
 
         const thumb = thumbnails[tab.id];
-        const faviconUrl = getFavicon(tab);
+        const fav = getFavicon(tab);
 
         card.innerHTML = `
           <div class="sw-thumb">
-            ${thumb ? `<img src="${thumb}"/>` : `<div class="sw-thumb-ph">🌐</div>`}
+            ${thumb ? `<img src="${thumb}"/>` : `<div class="sw-thumb-ph"><img class="sw-ph-icon" src="${fav}" onerror="this.replaceWith(document.createTextNode('🌐'))"/></div>`}
             <span class="sw-card-active">当前</span>
             <button class="sw-card-close">&times;</button>
           </div>
           <div class="sw-card-footer">
-            <img class="sw-card-icon" src="${faviconUrl}" onerror="this.style.display='none'"/>
+            <img class="sw-card-icon" src="${fav}" onerror="this.style.display='none'"/>
             <span class="sw-card-title">${esc(tab.title || '新标签页')}</span>
             ${idx < 9 ? `<span class="sw-card-idx">${idx + 1}</span>` : ''}
           </div>`;
+
+        // Drag support
+        card.draggable = true;
+        card.addEventListener('dragstart', e => {
+          e.dataTransfer.setData('text/plain', JSON.stringify({ tabId: tab.id, windowId: tab.windowId || win.id }));
+          card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => card.classList.remove('dragging'));
+        card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+        card.addEventListener('drop', e => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          try {
+            const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+            if (data.tabId !== tab.id) {
+              msg({ action: 'moveTab', tabId: data.tabId, windowId: tab.windowId || win.id, index: tab.index });
+              setTimeout(load, 300);
+            }
+          } catch(err) {}
+        });
 
         card.addEventListener('click', e => {
           if (e.target.closest('.sw-card-close')) {
@@ -106,19 +129,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getFavicon(tab) {
     if (tab.favIconUrl && tab.favIconUrl.startsWith('http')) return tab.favIconUrl;
-    try { return `https://www.google.com/s2/favicons?domain=${new URL(tab.url).hostname}&sz=32`; } catch(e){}
+    try { return `https://www.google.com/s2/favicons?domain=${new URL(tab.url).hostname}&sz=32`; } catch(e) {}
     return '';
   }
 
   function updateSelection() {
     body.querySelectorAll('.sw-card').forEach(el => {
       const i = +el.dataset.idx;
-      if (i === selectedIndex) {
-        el.classList.add('selected');
-        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      } else {
-        el.classList.remove('selected');
-      }
+      el.classList.toggle('selected', i === selectedIndex);
+      if (i === selectedIndex) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   }
 
