@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TabFlow</title>
+  <link rel="stylesheet" href="css/newtab.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 40 40" fill="none">
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40">
+                <stop offset="0%" stop-color="#a78bfa"/>
+                <stop offset="100%" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
+            <rect width="40" height="40" rx="12" fill="url(#logoGrad)"/>
+            <path d="M12 14h16M12 20h10M12 26h14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <span class="logo-name">TabFlow</span>
+          <span class="logo-sub">Smart Manager</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Views</div>
+        <button class="sidebar-btn active" data-view="all">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2"/><rect x="2" y="11" width="7" height="7" rx="2"/><rect x="11" y="11" width="7" height="7" rx="2"/></svg>
+          All Tabs
+          <span class="sidebar-count" id="totalCount">0</span>
+        </button>
+        <button class="sidebar-btn" data-view="domain">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 10h14M10 3c-2 2.5-2 11 0 14M10 3c2 2.5 2 11 0 14" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          By Domain
+        </button>
+        <button class="sidebar-btn" data-view="time">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l3 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          By Time
+        </button>
+        <button class="sidebar-btn" data-view="windows">
+          <svg viewBox="0 0 20 20" fill="currentColor" width="18" height="18"><rect x="2" y="3" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h16" stroke="currentColor" stroke-width="1.5"/></svg>
+          By Window
+        </button>
+      </div>
+
+      <div class="sidebar-section" id="domainList">
+        <div class="sidebar-section-title">Domains</div>
+      </div>
+
+      <div class="sidebar-section" id="windowList">
+        <div class="sidebar-section-title">Windows</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="greeting" id="greeting">Good morning</div>
+          <div class="greeting-sub">Manage your tabs efficiently</div>
+        </div>
+        <div class="topbar-center">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 20 20" fill="none" width="18" height="18"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input type="text" id="searchInput" placeholder="Search tabs by title, URL, or domain..." />
+            <span class="search-shortcut">Alt+1 Quick Switch</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="time-display" id="timeDisplay">00:00</div>
+          <div class="date-display" id="dateDisplay"></div>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="tab-stats">
+            <span class="stat"><span class="stat-num" id="tabCount">0</span> tabs</span>
+            <span class="stat-sep">·</span>
+            <span class="stat"><span class="stat-num" id="windowCount">0</span> windows</span>
+            <span class="stat-sep">·</span>
+            <span class="stat"><span class="stat-num" id="domainCount">0</span> domains</span>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <div class="time-filter" id="timeFilter">
+            <button class="time-btn active" data-range="all">All</button>
+            <button class="time-btn" data-range="5">5min</button>
+            <button class="time-btn" data-range="10">10min</button>
+            <button class="time-btn" data-range="30">30min</button>
+            <button class="time-btn" data-range="60">1h</button>
+            <button class="time-btn" data-range="1440">Today</button>
+          </div>
+          <div class="view-toggle">
+            <button class="view-btn active" data-layout="grid" title="Grid view">
+              <svg viewBox="0 0 20 20" width="16" height="16"><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor"/><rect x="11" y="2" width="7" height="7" rx="1" fill="currentColor"/><rect x="2" y="11" width="7" height="7" rx="1" fill="currentColor"/><rect x="11" y="11" width="7" height="7" rx="1" fill="currentColor"/></svg>
+            </button>
+            <button class="view-btn" data-layout="list" title="List view">
+              <svg viewBox="0 0 20 20" width="16" height="16"><rect x="2" y="3" width="16" height="3" rx="1" fill="currentColor"/><rect x="2" y="8.5" width="16" height="3" rx="1" fill="currentColor"/><rect x="2" y="14" width="16" height="3" rx="1" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="content" id="content">
+        <!-- Tabs rendered here -->
+      </div>
+    </main>
+  </div>
+
+  <div class="particles" id="particles"></div>
+
+  <script src="js/newtab.js"></script>
+</body>
+</html>

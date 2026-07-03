@@ -1,0 +1,261 @@
+@keyframes overlayFadeIn {
+  from { opacity: 0; backdrop-filter: blur(0px); }
+  to { opacity: 1; backdrop-filter: blur(24px); }
+}
+@keyframes overlayFadeOut {
+  from { opacity: 1; backdrop-filter: blur(24px); }
+  to { opacity: 0; backdrop-filter: blur(0px); }
+}
+@keyframes panelSlideUp {
+  from { opacity: 0; transform: translateY(60px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes panelSlideDown {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(60px) scale(0.92); }
+}
+@keyframes cardPopIn {
+  from { opacity: 0; transform: scale(0.8) translateY(30px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.3); }
+  50% { box-shadow: 0 0 40px rgba(139, 92, 246, 0.6); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+#tabflow-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  animation: overlayFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+#tabflow-overlay.closing {
+  animation: overlayFadeOut 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+#tabflow-panel {
+  width: 80vw !important;
+  max-width: 1200px !important;
+  max-height: 80vh !important;
+  background: linear-gradient(135deg, rgba(15, 10, 30, 0.95), rgba(30, 15, 50, 0.95)) !important;
+  border: 1px solid rgba(139, 92, 246, 0.3) !important;
+  border-radius: 24px !important;
+  padding: 32px !important;
+  overflow-y: auto !important;
+  animation: panelSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  box-shadow: 0 25px 80px rgba(0,0,0,0.5), 0 0 60px rgba(139, 92, 246, 0.15) !important;
+}
+#tabflow-panel.closing {
+  animation: panelSlideDown 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+#tabflow-panel::-webkit-scrollbar { width: 6px !important; }
+#tabflow-panel::-webkit-scrollbar-track { background: transparent !important; }
+#tabflow-panel::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.4) !important; border-radius: 3px !important; }
+
+.tabflow-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 24px !important;
+  padding-bottom: 16px !important;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.2) !important;
+}
+.tabflow-title {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed, #ec4899) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+}
+.tabflow-search {
+  flex: 1 !important;
+  max-width: 400px !important;
+  margin: 0 24px !important;
+  padding: 10px 20px !important;
+  background: rgba(255,255,255,0.06) !important;
+  border: 1px solid rgba(139, 92, 246, 0.3) !important;
+  border-radius: 12px !important;
+  color: #fff !important;
+  font-size: 14px !important;
+  outline: none !important;
+  transition: all 0.3s ease !important;
+}
+.tabflow-search:focus {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.3) !important;
+  background: rgba(255,255,255,0.1) !important;
+}
+.tabflow-search::placeholder { color: rgba(255,255,255,0.4) !important; }
+
+.tabflow-shortcuts {
+  display: flex !important;
+  gap: 6px !important;
+  align-items: center !important;
+  color: rgba(255,255,255,0.5) !important;
+  font-size: 12px !important;
+}
+.tabflow-key {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  padding: 0 6px !important;
+  background: rgba(255,255,255,0.1) !important;
+  border: 1px solid rgba(255,255,255,0.2) !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  color: rgba(255,255,255,0.7) !important;
+}
+
+.tabflow-window-section {
+  margin-bottom: 20px !important;
+}
+.tabflow-window-label {
+  font-size: 13px !important;
+  color: rgba(255,255,255,0.5) !important;
+  margin-bottom: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.tabflow-window-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  background: linear-gradient(135deg, #7c3aed, #6d28d9) !important;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+}
+
+.tabflow-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.tabflow-card {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 14px 16px !important;
+  background: rgba(255,255,255,0.04) !important;
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  border-radius: 14px !important;
+  cursor: pointer !important;
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: cardPopIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+  overflow: hidden !important;
+}
+.tabflow-card::before {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.05)) !important;
+  opacity: 0 !important;
+  transition: opacity 0.3s ease !important;
+  border-radius: 14px !important;
+}
+.tabflow-card:hover::before { opacity: 1 !important; }
+.tabflow-card:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+  transform: translateY(-2px) scale(1.02) !important;
+  box-shadow: 0 8px 30px rgba(139, 92, 246, 0.2) !important;
+}
+.tabflow-card.active {
+  border-color: rgba(139, 92, 246, 0.6) !important;
+  animation: glowPulse 2s infinite !important;
+}
+.tabflow-card.selected {
+  border-color: #8b5cf6 !important;
+  background: rgba(139, 92, 246, 0.15) !important;
+}
+
+.tabflow-card-index {
+  position: absolute !important;
+  top: 6px !important;
+  right: 8px !important;
+  font-size: 10px !important;
+  color: rgba(255,255,255,0.3) !important;
+  background: rgba(255,255,255,0.06) !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+}
+
+.tabflow-card-favicon {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
+  object-fit: contain !important;
+  flex-shrink: 0 !important;
+  background: rgba(255,255,255,0.06) !important;
+  padding: 4px !important;
+}
+.tabflow-card-info {
+  flex: 1 !important;
+  min-width: 0 !important;
+  position: relative !important;
+  z-index: 1 !important;
+}
+.tabflow-card-title {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #fff !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  margin-bottom: 3px !important;
+}
+.tabflow-card-url {
+  font-size: 11px !important;
+  color: rgba(255,255,255,0.35) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.tabflow-card-close {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 24px !important;
+  height: 24px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  border: none !important;
+  color: rgba(255,255,255,0.3) !important;
+  font-size: 16px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  flex-shrink: 0 !important;
+  opacity: 0 !important;
+}
+.tabflow-card:hover .tabflow-card-close { opacity: 1 !important; }
+.tabflow-card-close:hover {
+  background: rgba(239, 68, 68, 0.3) !important;
+  color: #ef4444 !important;
+}
