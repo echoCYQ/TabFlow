@@ -1,6 +1,32 @@
 let switcherWindowId = null;
 const tabThumbnails = {};
 
+chrome.tabs.onActivated.addListener(async (activeInfo) => {
+  try {
+    const tab = await chrome.tabs.get(activeInfo.tabId);
+    if (tab.url && tab.url.startsWith('http')) {
+      await new Promise(r => setTimeout(r, 300));
+      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 50 });
+      tabThumbnails[activeInfo.tabId] = dataUrl;
+    }
+  } catch(e) {}
+});
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
+  if (changeInfo.status === 'complete') {
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      if (tab.active && tab.url && tab.url.startsWith('http')) {
+        await new Promise(r => setTimeout(r, 500));
+        const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 50 });
+        tabThumbnails[tabId] = dataUrl;
+      }
+    } catch(e) {}
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => { delete tabThumbnails[tabId]; });
+
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'quick-switch') {
     if (switcherWindowId !== null) {
@@ -9,10 +35,11 @@ chrome.commands.onCommand.addListener(async (command) => {
       return;
     }
 
-    await captureThumbnails();
-
     const currentWindow = await chrome.windows.getCurrent();
-    const w = 1200, h = 780;
+    const sw = Math.round(currentWindow.width * 0.7);
+    const sh = Math.round(currentWindow.height * 0.65);
+    const w = Math.min(Math.max(sw, 700), 1050);
+    const h = Math.min(Math.max(sh, 400), 620);
     const left = Math.round(currentWindow.left + (currentWindow.width - w) / 2);
     const top = Math.round(currentWindow.top + (currentWindow.height - h) / 2);
 
@@ -23,21 +50,6 @@ chrome.commands.onCommand.addListener(async (command) => {
     switcherWindowId = win.id;
   }
 });
-
-async function captureThumbnails() {
-  const windows = await chrome.windows.getAll({ populate: true });
-  for (const win of windows) {
-    if (win.type !== 'normal') continue;
-    const activeTab = win.tabs.find(t => t.active);
-    if (!activeTab) continue;
-    try {
-      await chrome.windows.update(win.id, { focused: true });
-      await new Promise(r => setTimeout(r, 150));
-      const dataUrl = await chrome.tabs.captureVisibleTab(win.id, { format: 'jpeg', quality: 60 });
-      tabThumbnails[activeTab.id] = dataUrl;
-    } catch(e) {}
-  }
-}
 
 chrome.windows.onRemoved.addListener((windowId) => {
   if (windowId === switcherWindowId) switcherWindowId = null;
@@ -81,7 +93,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'getThumbnails') {
-    sendResponse({ thumbnails: tabThumbnails });
+    sendResponse({ thumbnails: { ...tabThumbnails } });
   }
   if (message.action === 'getSettings') {
     chrome.storage.local.get('tabflow_settings').then(data => {

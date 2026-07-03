@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const DEFAULTS = {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
-    cardGap:10, cardCols:4, particles:true, defaultView:'all',
+    cardGap:8, cardCols:5, particles:true, defaultView:'all',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true, highlightDupes:true
   };
 

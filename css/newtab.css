@@ -55,7 +55,7 @@
   --red: #ef4444; --orange: #f59e0b; --green-dot: #10b981;
   --sidebar-width: 240px; --topbar-height: 56px;
   --radius: 14px; --radius-sm: 10px; --radius-xs: 8px;
-  --card-gap: 10px; --card-cols: 4;
+  --card-gap: 8px; --card-cols: 5;
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -176,8 +176,8 @@ body::before {
 }
 
 .tab-card{
-  display:flex; flex-direction:column; gap:8px;
-  padding:14px; background:var(--bg-card);
+  display:flex; flex-direction:column; gap:4px;
+  padding:10px 12px; background:var(--bg-card);
   border:1px solid var(--border); border-radius:var(--radius-sm);
   cursor:pointer; position:relative; overflow:hidden;
   transition:all .28s cubic-bezier(.22,1,.36,1);
@@ -192,13 +192,13 @@ body::before {
 .tab-card.current{border-color:var(--accent);box-shadow:0 0 16px var(--accent-glow)}
 .tab-card.current .tab-active-badge{display:inline-block}
 
-.tab-card-top{display:flex;align-items:center;gap:10px}
+.tab-card-top{display:flex;align-items:center;gap:8px}
 .tab-favicon{
-  width:28px;height:28px;border-radius:6px;object-fit:contain;
-  background:rgba(255,255,255,.04);padding:3px;flex-shrink:0;
+  width:22px;height:22px;border-radius:5px;object-fit:contain;
+  background:rgba(255,255,255,.04);padding:2px;flex-shrink:0;
 }
 .tab-favicon.hidden{display:none}
-.tab-title{font-size:13px;font-weight:500;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.tab-title{font-size:12px;font-weight:500;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .tab-close{
   width:22px;height:22px;display:flex;align-items:center;justify-content:center;
   border-radius:5px;background:transparent;border:none;

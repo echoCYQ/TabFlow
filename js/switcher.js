@@ -1,10 +1,12 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const body = document.getElementById('body');
   const search = document.getElementById('search');
+  const sw = document.getElementById('sw');
   let flatTabs = [];
   let selectedIndex = 0;
   let windows = [];
   let thumbnails = {};
+  let altWasDown = true;
 
   async function load() {
     const [winsRes, thumbRes] = await Promise.all([
@@ -17,6 +19,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function msg(data) { return new Promise(r => chrome.runtime.sendMessage(data, r)); }
+
+  function closeSwitcher() {
+    sw.classList.add('closing');
+    setTimeout(() => msg({ action: 'closeSwitcher' }), 180);
+  }
+
+  // Alt release = close
+  document.addEventListener('keyup', e => {
+    if (e.key === 'Alt' && altWasDown) {
+      closeSwitcher();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Alt') altWasDown = true;
+  });
+  // If user clicks search, disable alt-release-close
+  search.addEventListener('focus', () => { altWasDown = false; });
 
   function render() {
     const q = search.value.toLowerCase();
@@ -47,7 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         card.className = 'sw-card';
         if (tab.active) card.classList.add('is-active');
         if (idx === selectedIndex) card.classList.add('selected');
-        card.style.animationDelay = `${idx * 0.04}s`;
+        card.style.animationDelay = `${idx * 0.03}s`;
         card.dataset.idx = idx;
 
         const thumb = thumbnails[tab.id];
@@ -55,12 +74,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         card.innerHTML = `
           <div class="sw-thumb">
-            ${thumb ? `<img src="${thumb}" />` : `<div class="sw-thumb-placeholder">🌐</div>`}
+            ${thumb ? `<img src="${thumb}"/>` : `<div class="sw-thumb-ph">🌐</div>`}
             <span class="sw-card-active">当前</span>
             <button class="sw-card-close">&times;</button>
           </div>
           <div class="sw-card-footer">
-            <img class="sw-card-icon" src="${faviconUrl}" onerror="this.style.display='none'" />
+            <img class="sw-card-icon" src="${faviconUrl}" onerror="this.style.display='none'"/>
             <span class="sw-card-title">${esc(tab.title || '新标签页')}</span>
             ${idx < 9 ? `<span class="sw-card-idx">${idx + 1}</span>` : ''}
           </div>`;
@@ -70,7 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             e.stopPropagation();
             msg({ action: 'closeTab', tabId: tab.id });
             card.style.transform = 'scale(.85)'; card.style.opacity = '0';
-            setTimeout(() => card.remove(), 200);
+            setTimeout(() => card.remove(), 180);
             return;
           }
           msg({ action: 'switchToTab', tabId: tab.id, windowId: tab.windowId || win.id });
@@ -106,7 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   search.addEventListener('input', () => { selectedIndex = 0; render(); });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { msg({ action: 'closeSwitcher' }); return; }
+    if (e.key === 'Escape') { closeSwitcher(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
       e.preventDefault();
       if (flatTabs.length) { selectedIndex = (selectedIndex + 1) % flatTabs.length; updateSelection(); }
