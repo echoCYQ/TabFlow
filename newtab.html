@@ -64,7 +64,7 @@
           <div class="search-box">
             <svg class="search-icon" viewBox="0 0 20 20" fill="none" width="18" height="18"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="搜索标签页..." />
-            <span class="search-shortcut">Alt+1 快速切换</span>
+            <span class="search-shortcut">Alt+` 快速切换</span>
           </div>
         </div>
         <div class="topbar-right">
@@ -189,9 +189,16 @@
 
         <div class="settings-section">
           <div class="settings-section-title" data-i18n="sSwitcher">快速切换</div>
-          <div class="settings-section-desc" data-i18n="sSwitcherDesc">Alt+1 快速切换窗口的行为。</div>
+          <div class="settings-section-desc" data-i18n="sSwitcherDesc">自定义快速切换窗口的快捷键和行为。</div>
           <div class="settings-row">
-            <label class="settings-label" data-i18n="sAltRelease">松开 Alt 自动关闭</label>
+            <label class="settings-label" data-i18n="sHotkey">快捷键</label>
+            <div class="hotkey-recorder">
+              <button class="hotkey-btn" id="hotkeyBtn" title="点击后按下想要的快捷键">Alt + `</button>
+              <button class="hotkey-reset" id="hotkeyReset" title="恢复默认">&times;</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label" data-i18n="sAltRelease">松开修饰键自动关闭</label>
             <label class="settings-switch"><input type="checkbox" id="altReleaseToggle" checked/><span class="settings-switch-slider"></span></label>
           </div>
         </div>

@@ -309,6 +309,25 @@ body::before {
 .settings-switch input:checked+.settings-switch-slider{background:var(--accent)}
 .settings-switch input:checked+.settings-switch-slider::before{transform:translateX(18px)}
 
+/* Hotkey recorder */
+.hotkey-recorder{display:flex;gap:6px;align-items:center}
+.hotkey-btn{
+  padding:6px 16px;background:rgba(255,255,255,.06);border:1px solid var(--border);
+  border-radius:var(--radius-xs);color:var(--accent-light);font-size:13px;font-weight:600;
+  font-family:'Inter',monospace;cursor:pointer;transition:all .25s;min-width:100px;text-align:center;
+}
+.hotkey-btn:hover{border-color:var(--accent);background:rgba(255,255,255,.08)}
+.hotkey-btn.recording{
+  border-color:var(--accent);box-shadow:0 0 16px var(--accent-glow);
+  color:#fff;animation:hotkeyPulse 1s infinite;
+}
+@keyframes hotkeyPulse{0%,100%{box-shadow:0 0 16px var(--accent-glow)}50%{box-shadow:0 0 28px var(--accent-glow)}}
+.hotkey-reset{
+  width:26px;height:26px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--border);
+  color:var(--text-muted);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;
+}
+.hotkey-reset:hover{background:rgba(239,68,68,.15);color:#ef4444;border-color:rgba(239,68,68,.3)}
+
 /* Theme grid in settings */
 .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
 .theme-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;background:rgba(255,255,255,.03);border:2px solid transparent;border-radius:var(--radius-sm);cursor:pointer;transition:all .3s ease;text-align:center}
