@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "TabFlow",
-  "version": "1.1.0",
-  "description": "A beautiful and powerful tab/window manager with cool animations",
+  "version": "1.2.0",
+  "description": "智能标签管理器 - 炫酷特效与高效管理",
   "permissions": [
     "tabs",
     "storage",
     "favicon",
-    "activeTab"
+    "activeTab",
+    "<all_urls>"
   ],
   "commands": {
     "quick-switch": {

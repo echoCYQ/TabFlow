@@ -2,213 +2,77 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8"/>
-  <title>TabFlow Switcher</title>
+  <title>TabFlow - 快速切换</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    :root { --accent:#8b5cf6; --accent-light:#a78bfa; }
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:#0a0a14;color:#f0f0f5;overflow:hidden;width:100vw;height:100vh}
+    body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 25% 40%,rgba(139,92,246,.1) 0%,transparent 60%),radial-gradient(ellipse at 75% 60%,rgba(236,72,153,.06) 0%,transparent 60%);pointer-events:none}
 
-    :root {
-      --accent: #8b5cf6;
-      --accent-light: #a78bfa;
-      --accent-dark: #6d28d9;
-    }
+    .sw{display:flex;flex-direction:column;height:100vh;padding:24px 28px;position:relative;z-index:1}
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    .sw-header{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-shrink:0}
+    .sw-title{font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--accent-light),var(--accent),#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+    .sw-search{flex:1;padding:9px 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;color:#fff;font-size:13px;font-family:inherit;outline:none;transition:all .3s}
+    .sw-search:focus{border-color:var(--accent);box-shadow:0 0 20px rgba(139,92,246,.2)}
+    .sw-search::placeholder{color:rgba(255,255,255,.3)}
+    .sw-keys{display:flex;gap:5px;align-items:center;color:rgba(255,255,255,.35);font-size:10px;flex-shrink:0}
+    .sw-key{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:4px;font-size:9px;color:rgba(255,255,255,.5)}
 
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #08080f;
-      color: #f0f0f5;
-      overflow: hidden;
-      width: 100vw;
-      height: 100vh;
-    }
+    .sw-win-label{font-size:12px;font-weight:600;color:rgba(255,255,255,.4);margin:12px 0 10px;display:flex;align-items:center;gap:8px}
+    .sw-win-label::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.06)}
 
-    body::before {
-      content: '';
-      position: fixed; inset: 0;
-      background:
-        radial-gradient(ellipse at 25% 40%, rgba(139,92,246,0.12) 0%, transparent 60%),
-        radial-gradient(ellipse at 75% 60%, rgba(236,72,153,0.08) 0%, transparent 60%);
-      pointer-events: none;
-    }
+    .sw-body{flex:1;overflow-y:auto;overflow-x:hidden}
+    .sw-body::-webkit-scrollbar{width:5px}
+    .sw-body::-webkit-scrollbar-thumb{background:rgba(139,92,246,.3);border-radius:3px}
 
-    .switcher {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      padding: 24px;
-      position: relative;
-      z-index: 1;
-    }
+    .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:16px}
 
-    .sw-header {
-      display: flex; align-items: center; gap: 16px;
-      margin-bottom: 20px; flex-shrink: 0;
+    .sw-card{
+      border-radius:12px;overflow:hidden;cursor:pointer;
+      border:2px solid rgba(255,255,255,.06);
+      background:rgba(255,255,255,.02);
+      transition:all .3s cubic-bezier(.22,1,.36,1);
+      animation:swIn .4s cubic-bezier(.22,1,.36,1) backwards;
+      position:relative;
     }
-    .sw-title {
-      font-size: 20px; font-weight: 700;
-      background: linear-gradient(135deg, var(--accent-light), var(--accent), #ec4899);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    }
-    .sw-search {
-      flex: 1;
-      padding: 10px 18px;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
-      color: #fff; font-size: 14px; font-family: inherit; outline: none;
-      transition: all 0.3s ease;
-    }
-    .sw-search:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 24px rgba(139,92,246,0.2);
-    }
-    .sw-search::placeholder { color: rgba(255,255,255,0.3); }
-    .sw-keys {
-      display: flex; gap: 6px; align-items: center;
-      color: rgba(255,255,255,0.4); font-size: 11px; flex-shrink: 0;
-    }
-    .sw-key {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 22px; height: 22px; padding: 0 5px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 5px; font-size: 10px; color: rgba(255,255,255,0.6);
-    }
+    @keyframes swIn{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:scale(1) translateY(0)}}
+    .sw-card:hover{border-color:var(--accent);transform:translateY(-4px) scale(1.02);box-shadow:0 12px 40px rgba(139,92,246,.2)}
+    .sw-card.selected{border-color:var(--accent);box-shadow:0 0 24px rgba(139,92,246,.25)}
 
-    .sw-body {
-      flex: 1; overflow-y: auto; overflow-x: hidden;
-    }
-    .sw-body::-webkit-scrollbar { width: 5px; }
-    .sw-body::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.3); border-radius: 3px; }
+    .sw-thumb{width:100%;aspect-ratio:16/10;background:#111;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+    .sw-thumb img{width:100%;height:100%;object-fit:cover}
+    .sw-thumb-placeholder{color:rgba(255,255,255,.15);font-size:36px}
+    .sw-card-close{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:6px;background:rgba(0,0,0,.5);border:none;color:rgba(255,255,255,.5);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:all .2s;z-index:2;backdrop-filter:blur(4px)}
+    .sw-card:hover .sw-card-close{opacity:1}
+    .sw-card-close:hover{background:rgba(239,68,68,.6);color:#fff}
 
-    /* ---- Window cards ---- */
-    .sw-window {
-      margin-bottom: 18px;
-      background: rgba(255,255,255,0.02);
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 14px;
-      overflow: hidden;
-      animation: swWinIn 0.4s cubic-bezier(0.22,1,0.36,1) backwards;
-    }
-    @keyframes swWinIn {
-      from { opacity: 0; transform: translateY(24px) scale(0.96); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .sw-window-bar {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px 16px;
-      background: rgba(255,255,255,0.03);
-      border-bottom: 1px solid rgba(255,255,255,0.05);
-    }
-    .sw-window-dots {
-      display: flex; gap: 5px;
-    }
-    .sw-window-dot {
-      width: 10px; height: 10px; border-radius: 50%;
-    }
-    .sw-window-dot.red { background: #ef4444; }
-    .sw-window-dot.yellow { background: #f59e0b; }
-    .sw-window-dot.green { background: #10b981; }
-    .sw-window-label {
-      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.5);
-      flex: 1;
-    }
-    .sw-window-badge {
-      font-size: 11px; color: var(--accent-light);
-      background: rgba(139,92,246,0.12);
-      padding: 2px 10px; border-radius: 20px; font-weight: 600;
-    }
+    .sw-card-active{position:absolute;top:8px;left:8px;font-size:9px;font-weight:700;color:#10b981;background:rgba(16,185,129,.2);padding:2px 8px;border-radius:4px;backdrop-filter:blur(4px);display:none}
+    .sw-card.is-active .sw-card-active{display:block}
 
-    .sw-tab-list { padding: 8px; }
+    .sw-card-footer{padding:10px 12px;display:flex;align-items:center;gap:8px}
+    .sw-card-icon{width:18px;height:18px;border-radius:4px;object-fit:contain;flex-shrink:0}
+    .sw-card-title{font-size:12px;font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+    .sw-card-idx{font-size:9px;color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);padding:2px 6px;border-radius:3px;flex-shrink:0}
 
-    .sw-tab {
-      display: flex; align-items: center; gap: 12px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.25s cubic-bezier(0.22,1,0.36,1);
-      position: relative;
-      animation: swTabIn 0.35s cubic-bezier(0.22,1,0.36,1) backwards;
-    }
-    @keyframes swTabIn {
-      from { opacity: 0; transform: translateX(-12px); }
-      to   { opacity: 1; transform: translateX(0); }
-    }
-    .sw-tab:hover {
-      background: rgba(139,92,246,0.1);
-      transform: translateX(4px);
-    }
-    .sw-tab.selected {
-      background: rgba(139,92,246,0.18);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-    .sw-tab.active-tab {
-      box-shadow: inset 3px 0 0 #10b981;
-    }
-    .sw-tab.active-tab .sw-tab-active {
-      display: inline-block;
-    }
-
-    .sw-tab-favicon {
-      width: 24px; height: 24px;
-      border-radius: 6px; object-fit: contain;
-      background: rgba(255,255,255,0.04); padding: 2px;
-      flex-shrink: 0;
-    }
-    .sw-tab-info { flex: 1; min-width: 0; }
-    .sw-tab-title {
-      font-size: 13px; font-weight: 500; color: #fff;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .sw-tab-url {
-      font-size: 11px; color: rgba(255,255,255,0.3);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      margin-top: 1px;
-    }
-    .sw-tab-active {
-      display: none;
-      font-size: 9px; font-weight: 700; color: #10b981;
-      background: rgba(16,185,129,0.12);
-      padding: 2px 7px; border-radius: 4px; letter-spacing: 0.5px;
-      flex-shrink: 0;
-    }
-    .sw-tab-idx {
-      font-size: 10px; color: rgba(255,255,255,0.2);
-      background: rgba(255,255,255,0.04);
-      padding: 2px 7px; border-radius: 4px;
-      flex-shrink: 0;
-    }
-    .sw-tab-close {
-      width: 22px; height: 22px;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 5px; background: transparent; border: none;
-      color: rgba(255,255,255,0.2); cursor: pointer; font-size: 14px;
-      transition: all 0.2s ease; flex-shrink: 0; opacity: 0;
-    }
-    .sw-tab:hover .sw-tab-close { opacity: 1; }
-    .sw-tab-close:hover { background: rgba(239,68,68,0.2); color: #ef4444; }
-
-    .sw-empty {
-      text-align: center; padding: 60px 20px;
-      color: rgba(255,255,255,0.3); font-size: 14px;
-    }
+    .sw-empty{text-align:center;padding:60px 20px;color:rgba(255,255,255,.25);font-size:13px}
   </style>
 </head>
 <body>
-  <div class="switcher">
-    <div class="sw-header">
-      <div class="sw-title">TabFlow</div>
-      <input class="sw-search" id="search" type="text" placeholder="Search tabs..." autofocus/>
-      <div class="sw-keys">
-        <span class="sw-key">&uarr;&darr;</span>Navigate
-        <span class="sw-key">Enter</span>Switch
-        <span class="sw-key">Esc</span>Close
-        <span class="sw-key">1-9</span>Jump
-      </div>
+<div class="sw">
+  <div class="sw-header">
+    <div class="sw-title">快速切换</div>
+    <input class="sw-search" id="search" type="text" placeholder="搜索标签页..." autofocus/>
+    <div class="sw-keys">
+      <span class="sw-key">&uarr;&darr;</span>导航
+      <span class="sw-key">Enter</span>切换
+      <span class="sw-key">Esc</span>关闭
+      <span class="sw-key">1-9</span>跳转
     </div>
-    <div class="sw-body" id="body"></div>
   </div>
-  <script src="js/switcher.js"></script>
+  <div class="sw-body" id="body"></div>
+</div>
+<script src="js/switcher.js"></script>
 </body>
 </html>

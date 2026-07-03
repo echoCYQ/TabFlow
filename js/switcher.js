@@ -1,24 +1,22 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const body = document.getElementById('body');
   const search = document.getElementById('search');
-  let allTabs = [];
   let flatTabs = [];
   let selectedIndex = 0;
   let windows = [];
+  let thumbnails = {};
 
   async function load() {
-    const [tabsRes, winsRes] = await Promise.all([
-      msg({ action: 'getAllTabs' }),
-      msg({ action: 'getAllWindows' })
+    const [winsRes, thumbRes] = await Promise.all([
+      msg({ action: 'getAllWindows' }),
+      msg({ action: 'getThumbnails' })
     ]);
-    allTabs = tabsRes.tabs || [];
     windows = (winsRes.windows || []).filter(w => w.type === 'normal');
+    thumbnails = thumbRes?.thumbnails || {};
     render();
   }
 
-  function msg(data) {
-    return new Promise(r => chrome.runtime.sendMessage(data, r));
-  }
+  function msg(data) { return new Promise(r => chrome.runtime.sendMessage(data, r)); }
 
   function render() {
     const q = search.value.toLowerCase();
@@ -26,96 +24,77 @@ document.addEventListener('DOMContentLoaded', async () => {
     flatTabs = [];
     let globalIdx = 0;
 
-    if (windows.length === 0) {
-      body.innerHTML = '<div class="sw-empty">No windows open</div>';
-      return;
-    }
+    if (!windows.length) { body.innerHTML = '<div class="sw-empty">没有打开的窗口</div>'; return; }
 
     windows.forEach((win, wIdx) => {
-      let tabs = (win.tabs || []);
-      if (q) {
-        tabs = tabs.filter(t =>
-          (t.title || '').toLowerCase().includes(q) ||
-          (t.url || '').toLowerCase().includes(q)
-        );
-      }
-      if (tabs.length === 0) return;
+      let tabs = win.tabs || [];
+      if (q) tabs = tabs.filter(t => (t.title||'').toLowerCase().includes(q) || (t.url||'').toLowerCase().includes(q));
+      if (!tabs.length) return;
 
-      const card = document.createElement('div');
-      card.className = 'sw-window';
-      card.style.animationDelay = `${wIdx * 0.06}s`;
+      const label = document.createElement('div');
+      label.className = 'sw-win-label';
+      label.textContent = `窗口 ${wIdx + 1}${win.focused ? ' (当前)' : ''} — ${tabs.length} 个标签`;
+      body.appendChild(label);
 
-      card.innerHTML = `
-        <div class="sw-window-bar">
-          <div class="sw-window-dots">
-            <span class="sw-window-dot red"></span>
-            <span class="sw-window-dot yellow"></span>
-            <span class="sw-window-dot green"></span>
-          </div>
-          <span class="sw-window-label">Window ${wIdx + 1}${win.focused ? ' (Current)' : ''}</span>
-          <span class="sw-window-badge">${tabs.length} tabs</span>
-        </div>
-      `;
+      const grid = document.createElement('div');
+      grid.className = 'sw-grid';
 
-      const list = document.createElement('div');
-      list.className = 'sw-tab-list';
-
-      tabs.forEach((tab, tIdx) => {
+      tabs.forEach((tab) => {
         const idx = globalIdx++;
         flatTabs.push(tab);
 
-        let domain = '';
-        try { domain = new URL(tab.url).hostname; } catch(e) { domain = tab.url || ''; }
+        const card = document.createElement('div');
+        card.className = 'sw-card';
+        if (tab.active) card.classList.add('is-active');
+        if (idx === selectedIndex) card.classList.add('selected');
+        card.style.animationDelay = `${idx * 0.04}s`;
+        card.dataset.idx = idx;
 
-        const el = document.createElement('div');
-        el.className = 'sw-tab';
-        if (tab.active) el.classList.add('active-tab');
-        if (idx === selectedIndex) el.classList.add('selected');
-        el.style.animationDelay = `${idx * 0.03}s`;
-        el.dataset.idx = idx;
+        const thumb = thumbnails[tab.id];
+        const faviconUrl = getFavicon(tab);
 
-        el.innerHTML = `
-          <img class="sw-tab-favicon"
-               src="${tab.favIconUrl || ''}"
-               onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%231a1a2e%22/><text x=%2212%22 y=%2217%22 text-anchor=%22middle%22 font-size=%2212%22 fill=%22%238b5cf6%22>${encodeURIComponent((tab.title || '?')[0])}</text></svg>'" />
-          <div class="sw-tab-info">
-            <div class="sw-tab-title">${esc(tab.title || 'New Tab')}</div>
-            <div class="sw-tab-url">${esc(domain)}</div>
+        card.innerHTML = `
+          <div class="sw-thumb">
+            ${thumb ? `<img src="${thumb}" />` : `<div class="sw-thumb-placeholder">🌐</div>`}
+            <span class="sw-card-active">当前</span>
+            <button class="sw-card-close">&times;</button>
           </div>
-          <span class="sw-tab-active">ACTIVE</span>
-          ${idx < 9 ? `<span class="sw-tab-idx">${idx + 1}</span>` : ''}
-          <button class="sw-tab-close" title="Close">&times;</button>
-        `;
+          <div class="sw-card-footer">
+            <img class="sw-card-icon" src="${faviconUrl}" onerror="this.style.display='none'" />
+            <span class="sw-card-title">${esc(tab.title || '新标签页')}</span>
+            ${idx < 9 ? `<span class="sw-card-idx">${idx + 1}</span>` : ''}
+          </div>`;
 
-        el.addEventListener('click', (e) => {
-          if (e.target.closest('.sw-tab-close')) {
+        card.addEventListener('click', e => {
+          if (e.target.closest('.sw-card-close')) {
             e.stopPropagation();
             msg({ action: 'closeTab', tabId: tab.id });
-            el.style.opacity = '0';
-            el.style.transform = 'translateX(30px)';
-            setTimeout(() => { el.remove(); }, 200);
+            card.style.transform = 'scale(.85)'; card.style.opacity = '0';
+            setTimeout(() => card.remove(), 200);
             return;
           }
           msg({ action: 'switchToTab', tabId: tab.id, windowId: tab.windowId || win.id });
         });
 
-        list.appendChild(el);
+        grid.appendChild(card);
       });
 
-      card.appendChild(list);
-      body.appendChild(card);
+      body.appendChild(grid);
     });
 
-    if (flatTabs.length === 0) {
-      body.innerHTML = '<div class="sw-empty">No matching tabs</div>';
-    }
+    if (!flatTabs.length) body.innerHTML = '<div class="sw-empty">没有匹配的标签页</div>';
+  }
+
+  function getFavicon(tab) {
+    if (tab.favIconUrl && tab.favIconUrl.startsWith('http')) return tab.favIconUrl;
+    try { return `https://www.google.com/s2/favicons?domain=${new URL(tab.url).hostname}&sz=32`; } catch(e){}
+    return '';
   }
 
   function updateSelection() {
-    const tabs = body.querySelectorAll('.sw-tab');
-    tabs.forEach(el => {
-      const idx = parseInt(el.dataset.idx);
-      if (idx === selectedIndex) {
+    body.querySelectorAll('.sw-card').forEach(el => {
+      const i = +el.dataset.idx;
+      if (i === selectedIndex) {
         el.classList.add('selected');
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } else {
@@ -124,54 +103,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  search.addEventListener('input', () => {
-    selectedIndex = 0;
-    render();
-  });
+  search.addEventListener('input', () => { selectedIndex = 0; render(); });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      msg({ action: 'closeSwitcher' });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { msg({ action: 'closeSwitcher' }); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
+      e.preventDefault();
+      if (flatTabs.length) { selectedIndex = (selectedIndex + 1) % flatTabs.length; updateSelection(); }
       return;
     }
-    if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) {
       e.preventDefault();
-      if (flatTabs.length) {
-        selectedIndex = (selectedIndex + 1) % flatTabs.length;
-        updateSelection();
-      }
-      return;
-    }
-    if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
-      e.preventDefault();
-      if (flatTabs.length) {
-        selectedIndex = (selectedIndex - 1 + flatTabs.length) % flatTabs.length;
-        updateSelection();
-      }
+      if (flatTabs.length) { selectedIndex = (selectedIndex - 1 + flatTabs.length) % flatTabs.length; updateSelection(); }
       return;
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const tab = flatTabs[selectedIndex];
-      if (tab) {
-        msg({ action: 'switchToTab', tabId: tab.id, windowId: tab.windowId });
-      }
+      const t = flatTabs[selectedIndex];
+      if (t) msg({ action: 'switchToTab', tabId: t.id, windowId: t.windowId });
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key >= '1' && e.key <= '9' && document.activeElement !== search) {
-      const idx = parseInt(e.key) - 1;
-      if (idx < flatTabs.length) {
-        const tab = flatTabs[idx];
-        msg({ action: 'switchToTab', tabId: tab.id, windowId: tab.windowId });
-      }
+      const t = flatTabs[+e.key - 1];
+      if (t) msg({ action: 'switchToTab', tabId: t.id, windowId: t.windowId });
     }
   });
 
-  function esc(str) {
-    const d = document.createElement('div');
-    d.textContent = str || '';
-    return d.innerHTML;
-  }
+  function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
 
   await load();
   search.focus();
