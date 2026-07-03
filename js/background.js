@@ -32,12 +32,6 @@ async function openSwitcher() {
 
   if (switcherOpen) {
     try { await chrome.tabs.sendMessage(activeTab.id, { action: 'hideSwitcher' }); } catch(e) {}
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
-        func: () => { const el = document.getElementById('tabflow-switcher-root'); if (el) el.remove(); }
-      });
-    } catch(e) {}
     switcherOpen = false;
     return;
   }
@@ -70,18 +64,7 @@ async function openSwitcher() {
     if (resp?.ok) { switcherOpen = true; return; }
   } catch(e) {}
 
-  try {
-    await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/switcher-inject.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/switcher-inject.js'] });
-    await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: (data) => { window.__tabflowData = data; window.dispatchEvent(new CustomEvent('tabflow-open')); },
-      args: [switcherData]
-    });
-    switcherOpen = true;
-    return;
-  } catch(e) {}
-
+  // Fallback for pages without content script (chrome:// etc)
   const cw = await chrome.windows.getCurrent();
   const w = Math.min(Math.max(Math.round(cw.width * 0.65), 650), 960);
   const h = Math.min(Math.max(Math.round(cw.height * 0.6), 380), 560);
