@@ -81,14 +81,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.create({ url: message.url || 'chrome://newtab' });
     sendResponse({ success: true });
   }
-  if (message.action === 'getTheme') {
-    chrome.storage.local.get('tabflow_theme').then(data => {
-      sendResponse({ theme: data.tabflow_theme || 'violet' });
+  if (message.action === 'getSettings') {
+    chrome.storage.local.get('tabflow_settings').then(data => {
+      sendResponse({ settings: data.tabflow_settings || {} });
     });
     return true;
   }
-  if (message.action === 'setTheme') {
-    chrome.storage.local.set({ tabflow_theme: message.theme });
+  if (message.action === 'setSettings') {
+    chrome.storage.local.set({ tabflow_settings: message.settings });
     sendResponse({ success: true });
   }
 });
