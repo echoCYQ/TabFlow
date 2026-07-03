@@ -15,9 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sCardSize:'卡片大小', sizeCompact:'紧凑', sizeNormal:'标准', sizeLarge:'宽松',
       sGap:'卡片间距', sCols:'每行列数', sParticles:'背景粒子',
       sGroupTabs:'分组 & 标签', sGroupTabsDesc:'控制分组方式、排序和显示内容。',
-      sSwitcher:'快速切换', sSwitcherDesc:'自定义快速切换窗口的快捷键和行为。',
-      sHotkey:'快捷键', sAltRelease:'松开修饰键自动关闭',
-      hotkeyHint:'点击后按下快捷键',
+      sSwitcher:'快速切换', sSwitcherDesc:'在 Chrome 快捷键设置中修改快捷键。',
+      sAltRelease:'松开修饰键自动关闭', sCurrentKey:'当前快捷键', sChangeKey:'修改快捷键',
       sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口',
       sShowFavicon:'显示图标', sShowDomain:'显示域名', sShowUrl:'显示完整URL',
       sShowTime:'显示时间', sShowActive:'显示活跃标记',
@@ -43,9 +42,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sCardSize:'Card Size', sizeCompact:'Compact', sizeNormal:'Normal', sizeLarge:'Large',
       sGap:'Card Gap', sCols:'Columns', sParticles:'Particles',
       sGroupTabs:'Groups & Tabs', sGroupTabsDesc:'Control grouping, sorting, and display.',
-      sSwitcher:'Quick Switch', sSwitcherDesc:'Customize the quick switch hotkey and behavior.',
-      sHotkey:'Hotkey', sAltRelease:'Close on modifier release',
-      hotkeyHint:'Click then press hotkey',
+      sSwitcher:'Quick Switch', sSwitcherDesc:'Change shortcut in Chrome shortcut settings.',
+      sAltRelease:'Close on modifier release', sCurrentKey:'Current shortcut', sChangeKey:'Change shortcut',
       sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window',
       sShowFavicon:'Show favicon', sShowDomain:'Show domain', sShowUrl:'Show full URL',
       sShowTime:'Show time', sShowActive:'Show active badge',
@@ -63,8 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
     cardGap:8, cardCols:5, particles:true, defaultView:'all',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
-    highlightDupes:true, altReleaseClose:true,
-    hotkey:{ alt:true, ctrl:false, shift:false, meta:false, key:'`' }
+    highlightDupes:true, altReleaseClose:true
   };
 
   const state = {
@@ -86,20 +83,16 @@ document.addEventListener('DOMContentLoaded', () => {
     applyAllSettings();
     await loadTabs();
     bindEvents();
-    bindNewtabHotkey();
     bindNewtabSwitcherEvent();
+    loadCurrentShortcut();
   }
 
-  function bindNewtabHotkey() {
-    document.addEventListener('keydown', e => {
-      if (document.getElementById('tabflow-switcher-root')) return;
-      const hk = state.settings.hotkey;
-      if (!hk) return;
-      if (e.altKey===!!hk.alt && e.ctrlKey===!!hk.ctrl && e.shiftKey===!!hk.shift && e.metaKey===!!hk.meta && e.key.toLowerCase()===hk.key.toLowerCase()) {
-        e.preventDefault(); e.stopPropagation();
-        chrome.runtime.sendMessage({ action: 'triggerSwitcher' });
-      }
-    }, true);
+  async function loadCurrentShortcut() {
+    try {
+      const res = await msg({ action: 'getShortcut' });
+      const el = document.getElementById('currentShortcut');
+      if (el && res?.shortcut) el.textContent = res.shortcut;
+    } catch(e) {}
   }
 
   function bindNewtabSwitcherEvent() {
@@ -148,7 +141,6 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showDomain',s.showDomain); syncCB('showUrl',s.showUrl);
     syncCB('showTime',s.showTime); syncCB('showActive',s.showActive); syncCB('highlightDupes',s.highlightDupes);
     syncCB('altReleaseToggle',s.altReleaseClose);
-    updateHotkeyBtn(s.hotkey);
 
     document.querySelectorAll('.theme-card').forEach(c=>c.classList.toggle('active',c.dataset.theme===s.theme));
     document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
@@ -219,22 +211,8 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showActive',v=>{state.settings.showActive=v;applyAndSave();render()});
     bindCB('highlightDupes',v=>{state.settings.highlightDupes=v;applyAndSave();render()});
 
-    // Hotkey recorder
-    const hkBtn=$('hotkeyBtn'), hkReset=$('hotkeyReset');
-    let recording=false;
-    hkBtn.addEventListener('click',()=>{recording=true;hkBtn.classList.add('recording');hkBtn.textContent=t().hotkeyHint||'按下快捷键...'});
-    document.addEventListener('keydown',e=>{
-      if(!recording)return; e.preventDefault();e.stopPropagation();
-      if(['Alt','Control','Shift','Meta'].includes(e.key))return;
-      state.settings.hotkey={alt:e.altKey,ctrl:e.ctrlKey,shift:e.shiftKey,meta:e.metaKey,key:e.key};
-      recording=false;hkBtn.classList.remove('recording');
-      updateHotkeyBtn(state.settings.hotkey);applyAndSave();
-    },true);
-    hkReset.addEventListener('click',()=>{
-      state.settings.hotkey={alt:true,ctrl:false,shift:false,meta:false,key:'`'};
-      recording=false;hkBtn.classList.remove('recording');
-      updateHotkeyBtn(state.settings.hotkey);applyAndSave();
-    });
+    const changeKeyBtn = document.getElementById('changeKeyBtn');
+    if (changeKeyBtn) changeKeyBtn.addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
 
     chrome.tabs.onCreated?.addListener(()=>loadTabs());
     chrome.tabs.onRemoved?.addListener(()=>setTimeout(loadTabs,200));
@@ -242,15 +220,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function closeSettings(){$('settingsOverlay').classList.remove('open')}
   function applyAndSave(){applyAllSettings();saveSettings()}
-
-  function updateHotkeyBtn(hk){
-    if(!hk)return;
-    const parts=[];
-    if(hk.ctrl)parts.push('Ctrl');if(hk.alt)parts.push('Alt');if(hk.shift)parts.push('Shift');if(hk.meta)parts.push('Meta');
-    const keyName=hk.key==='`'?'`':hk.key===' '?'Space':hk.key.length===1?hk.key.toUpperCase():hk.key;
-    parts.push(keyName);
-    const btn=$('hotkeyBtn');if(btn)btn.textContent=parts.join(' + ');
-  }
   function bindTG(id,cb){const el=$(id);if(!el)return;el.querySelectorAll('.stg-btn').forEach(b=>{b.addEventListener('click',()=>{el.querySelectorAll('.stg-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');cb(b.dataset.val)})})}
   function bindR(id,vid,u,cb){const el=$(id);if(!el)return;el.addEventListener('input',()=>{$(vid).textContent=el.value+u;cb(+el.value)})}
   function bindCB(id,cb){const el=$(id);if(!el)return;el.addEventListener('change',()=>cb(el.checked))}

@@ -309,24 +309,19 @@ body::before {
 .settings-switch input:checked+.settings-switch-slider{background:var(--accent)}
 .settings-switch input:checked+.settings-switch-slider::before{transform:translateX(18px)}
 
-/* Hotkey recorder */
-.hotkey-recorder{display:flex;gap:6px;align-items:center}
-.hotkey-btn{
+/* Hotkey display */
+.hotkey-display{display:flex;gap:8px;align-items:center}
+.hotkey-value{
   padding:6px 16px;background:rgba(255,255,255,.06);border:1px solid var(--border);
   border-radius:var(--radius-xs);color:var(--accent-light);font-size:13px;font-weight:600;
-  font-family:'Inter',monospace;cursor:pointer;transition:all .25s;min-width:100px;text-align:center;
+  font-family:'Inter',monospace;min-width:80px;text-align:center;
 }
-.hotkey-btn:hover{border-color:var(--accent);background:rgba(255,255,255,.08)}
-.hotkey-btn.recording{
-  border-color:var(--accent);box-shadow:0 0 16px var(--accent-glow);
-  color:#fff;animation:hotkeyPulse 1s infinite;
+.hotkey-change-btn{
+  padding:5px 12px;background:var(--accent-bg);border:1px solid rgba(139,92,246,.2);
+  border-radius:var(--radius-xs);color:var(--accent-light);font-size:11px;font-weight:500;
+  cursor:pointer;transition:all .25s;font-family:inherit;white-space:nowrap;
 }
-@keyframes hotkeyPulse{0%,100%{box-shadow:0 0 16px var(--accent-glow)}50%{box-shadow:0 0 28px var(--accent-glow)}}
-.hotkey-reset{
-  width:26px;height:26px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--border);
-  color:var(--text-muted);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;
-}
-.hotkey-reset:hover{background:rgba(239,68,68,.15);color:#ef4444;border-color:rgba(239,68,68,.3)}
+.hotkey-change-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
 
 /* Theme grid in settings */
 .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}

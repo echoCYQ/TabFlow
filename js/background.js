@@ -1,5 +1,5 @@
 const tabThumbnails = {};
-let switcherOpen = false;
+let switcherTabId = null;
 
 async function captureTab(tabId, windowId) {
   try {
@@ -34,14 +34,9 @@ async function openSwitcher() {
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!activeTab) return;
 
-  if (switcherOpen) {
-    try { await chrome.tabs.sendMessage(activeTab.id, { action: 'hideSwitcher' }); } catch(e) {}
-    try {
-      await chrome.scripting.executeScript({ target: { tabId: activeTab.id },
-        func: () => { const el = document.getElementById('tabflow-switcher-root'); if (el) el.remove(); }
-      });
-    } catch(e) {}
-    switcherOpen = false;
+  // Toggle off
+  if (switcherTabId === activeTab.id) {
+    closeSwitcherInTab(activeTab.id);
     return;
   }
 
@@ -68,28 +63,20 @@ async function openSwitcher() {
 
   const switcherData = { windows: winData, settings };
 
-  // 1. Content script message (http/https pages with hotkey.js)
-  try {
-    const resp = await chrome.tabs.sendMessage(activeTab.id, { action: 'showSwitcher', data: switcherData });
-    if (resp?.ok) { switcherOpen = true; return; }
-  } catch(e) {}
-
-  // 2. Script injection (extension pages like newtab, or pages without content script)
+  // Inject CSS + switcher overlay into the active tab
   try {
     await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/switcher-inject.css'] });
+    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/switcher-overlay.js'] });
     await chrome.scripting.executeScript({
       target: { tabId: activeTab.id },
-      func: (data) => {
-        window.__tabflowData = data;
-        window.dispatchEvent(new CustomEvent('tabflow-open'));
-      },
+      func: (data) => { if (window.__tabflowBuild) window.__tabflowBuild(data); },
       args: [switcherData]
     });
-    switcherOpen = true;
+    switcherTabId = activeTab.id;
     return;
   } catch(e) {}
 
-  // 3. Fallback: popup window (chrome:// pages)
+  // Fallback: popup window (chrome:// pages)
   const cw = await chrome.windows.getCurrent();
   const w = Math.min(Math.max(Math.round(cw.width * 0.65), 650), 960);
   const h = Math.min(Math.max(Math.round(cw.height * 0.6), 380), 560);
@@ -101,13 +88,22 @@ async function openSwitcher() {
   });
 }
 
+async function closeSwitcherInTab(tabId) {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const el = document.getElementById('tabflow-switcher-root');
+        if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 220); }
+      }
+    });
+  } catch(e) {}
+  switcherTabId = null;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'triggerSwitcher') {
-    openSwitcher();
-    sendResponse({ ok: true });
-  }
   if (message.action === 'switchToTab') {
-    switcherOpen = false;
+    if (switcherTabId) closeSwitcherInTab(switcherTabId);
     chrome.tabs.update(message.tabId, { active: true });
     chrome.windows.update(message.windowId, { focused: true });
     sendResponse({ success: true });
@@ -117,7 +113,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'closeSwitcher') {
-    switcherOpen = false;
+    if (switcherTabId) closeSwitcherInTab(switcherTabId);
     sendResponse({ success: true });
   }
   if (message.action === 'getAllTabs') {
@@ -144,6 +140,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'setSettings') {
     chrome.storage.local.set({ tabflow_settings: message.settings });
     sendResponse({ success: true });
+  }
+  if (message.action === 'getShortcut') {
+    chrome.commands.getAll().then(cmds => {
+      const cmd = cmds.find(c => c.name === 'quick-switch');
+      sendResponse({ shortcut: cmd?.shortcut || '未设置' });
+    });
+    return true;
   }
 });
 

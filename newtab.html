@@ -189,12 +189,12 @@
 
         <div class="settings-section">
           <div class="settings-section-title" data-i18n="sSwitcher">快速切换</div>
-          <div class="settings-section-desc" data-i18n="sSwitcherDesc">自定义快速切换窗口的快捷键和行为。</div>
+          <div class="settings-section-desc" data-i18n="sSwitcherDesc">在 Chrome 快捷键设置中修改快捷键。</div>
           <div class="settings-row">
-            <label class="settings-label" data-i18n="sHotkey">快捷键</label>
-            <div class="hotkey-recorder">
-              <button class="hotkey-btn" id="hotkeyBtn" title="点击后按下想要的快捷键">Alt + `</button>
-              <button class="hotkey-reset" id="hotkeyReset" title="恢复默认">&times;</button>
+            <label class="settings-label" data-i18n="sCurrentKey">当前快捷键</label>
+            <div class="hotkey-display">
+              <span class="hotkey-value" id="currentShortcut">Alt+S</span>
+              <button class="hotkey-change-btn" id="changeKeyBtn" data-i18n="sChangeKey">修改快捷键</button>
             </div>
           </div>
           <div class="settings-row">
