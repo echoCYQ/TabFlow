@@ -28,23 +28,6 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
 
 chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
-async function captureAllWindows() {
-  const windows = await chrome.windows.getAll({ populate: true });
-  for (const win of windows) {
-    if (win.type !== 'normal' || win.id === switcherWindowId) continue;
-    const active = win.tabs.find(t => t.active);
-    if (!active || tabThumbnails[active.id]) continue;
-    try {
-      await chrome.windows.update(win.id, { focused: true });
-      await new Promise(r => setTimeout(r, 250));
-      await captureTab(active.id, win.id);
-    } catch(e) {}
-  }
-  if (originWindowId) {
-    try { await chrome.windows.update(originWindowId, { focused: true }); } catch(e) {}
-  }
-}
-
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'quick-switch') {
     if (switcherWindowId !== null) {
@@ -69,11 +52,10 @@ chrome.commands.onCommand.addListener(async (command) => {
     const top = Math.round(cw.top + (cw.height - h) / 2);
 
     const win = await chrome.windows.create({
-      url: 'switcher.html', type: 'popup', width: w, height: h, left, top
+      url: 'switcher.html', type: 'popup',
+      width: w, height: h, left, top, focused: true
     });
     switcherWindowId = win.id;
-
-    captureAllWindows();
   }
 });
 

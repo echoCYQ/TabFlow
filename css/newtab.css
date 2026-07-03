@@ -55,7 +55,7 @@
   --red: #ef4444; --orange: #f59e0b; --green-dot: #10b981;
   --sidebar-width: 240px; --topbar-height: 56px;
   --radius: 14px; --radius-sm: 10px; --radius-xs: 8px;
-  --card-gap: 8px; --card-cols: 5; --group-cols: 1;
+  --card-gap: 8px; --card-cols: 5;
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -150,12 +150,15 @@ body::before {
 .content::-webkit-scrollbar{width:5px}
 .content::-webkit-scrollbar-thumb{background:rgba(139,92,246,.3);border-radius:3px}
 
-/* Group grid — multiple groups per row */
+/* Smart group grid — auto-flow side by side */
 .group-container{
   display:grid;
-  grid-template-columns:repeat(var(--group-cols),1fr);
+  grid-template-columns:repeat(auto-fill,minmax(340px,1fr));
   gap:12px;
   align-items:start;
+}
+.group-container .group.full-width{
+  grid-column:1 / -1;
 }
 
 /* ---- Group (window card) ---- */
@@ -179,8 +182,11 @@ body::before {
 /* ---- Tab card grid ---- */
 .tab-grid{
   display:grid;
-  grid-template-columns:repeat(var(--card-cols),1fr);
+  grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
   gap:var(--card-gap);
+}
+.group.full-width .tab-grid{
+  grid-template-columns:repeat(var(--card-cols),1fr);
 }
 
 .tab-card{

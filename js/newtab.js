@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sTheme:'主题配色',
       sLayout:'布局 & 间距', sLayoutDesc:'调整卡片大小、间距和密度。',
       sCardSize:'卡片大小', sizeCompact:'紧凑', sizeNormal:'标准', sizeLarge:'宽松',
-      sGap:'卡片间距', sCols:'每行列数', sGroupCols:'每行分组数', sParticles:'背景粒子',
+      sGap:'卡片间距', sCols:'每行列数', sParticles:'背景粒子',
       sGroupTabs:'分组 & 标签', sGroupTabsDesc:'控制分组方式、排序和显示内容。',
       sSwitcher:'快速切换', sSwitcherDesc:'Alt+1 快速切换窗口的行为。', sAltRelease:'松开 Alt 自动关闭',
       sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口',
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sTheme:'Theme',
       sLayout:'Layout & Spacing', sLayoutDesc:'Adjust card sizes, gaps, and density.',
       sCardSize:'Card Size', sizeCompact:'Compact', sizeNormal:'Normal', sizeLarge:'Large',
-      sGap:'Card Gap', sCols:'Columns', sGroupCols:'Groups per row', sParticles:'Particles',
+      sGap:'Card Gap', sCols:'Columns', sParticles:'Particles',
       sGroupTabs:'Groups & Tabs', sGroupTabsDesc:'Control grouping, sorting, and display.',
       sSwitcher:'Quick Switch', sSwitcherDesc:'Alt+1 quick switch window behavior.', sAltRelease:'Close on Alt release',
       sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window',
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const DEFAULTS = {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
-    cardGap:8, cardCols:5, groupCols:1, particles:true, defaultView:'all',
+    cardGap:8, cardCols:5, particles:true, defaultView:'all',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true
   };
@@ -114,12 +114,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-card-size',s.cardSize);
     document.documentElement.style.setProperty('--card-gap',s.cardGap+'px');
     document.documentElement.style.setProperty('--card-cols',s.cardCols);
-    document.documentElement.style.setProperty('--group-cols',s.groupCols);
 
     syncTG('cornerStyleGroup',s.corners); syncTG('cardSizeGroup',s.cardSize);
     syncTG('defaultViewGroup',s.defaultView); syncTG('langGroup',s.lang);
     syncR('cardGap','cardGapVal',s.cardGap,'px'); syncR('cardCols','cardColsVal',s.cardCols,'');
-    syncR('groupCols','groupColsVal',s.groupCols,'');
     syncCB('particlesToggle',s.particles); syncCB('showFavicon',s.showFavicon);
     syncCB('showDomain',s.showDomain); syncCB('showUrl',s.showUrl);
     syncCB('showTime',s.showTime); syncCB('showActive',s.showActive); syncCB('highlightDupes',s.highlightDupes);
@@ -185,7 +183,6 @@ document.addEventListener('DOMContentLoaded', () => {
     bindTG('defaultViewGroup',v=>{state.settings.defaultView=v;state.view=v;applyAndSave();render()});
     bindR('cardGap','cardGapVal','px',v=>{state.settings.cardGap=v;applyAndSave()});
     bindR('cardCols','cardColsVal','',v=>{state.settings.cardCols=v;applyAndSave()});
-    bindR('groupCols','groupColsVal','',v=>{state.settings.groupCols=v;applyAndSave();render()});
     bindCB('particlesToggle',v=>{state.settings.particles=v;applyAndSave()});
     bindCB('altReleaseToggle',v=>{state.settings.altReleaseClose=v;applyAndSave()});
     bindCB('showFavicon',v=>{state.settings.showFavicon=v;applyAndSave();render()});
@@ -231,13 +228,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function renderAll(tabs,c){c.appendChild(makeWinCard(t().allTabs,tabs.length,null,tabs))}
+  function renderAll(tabs,c){
+    const card = makeWinCard(t().allTabs,tabs.length,null,tabs);
+    card.classList.add('full-width');
+    c.appendChild(card);
+  }
 
   function renderByDomain(tabs,c){
     const g={};
     tabs.forEach(tab=>{let d='Other';try{d=new URL(tab.url).hostname||'Other'}catch(e){}(g[d]=g[d]||[]).push(tab)});
-    Object.entries(g).sort((a,b)=>b[1].length-a[1].length).forEach(([domain,dt],i)=>{
-      const card=makeWinCard(domain,dt.length,null,dt);card.style.animationDelay=`${i*.05}s`;c.appendChild(card);
+    const entries = Object.entries(g).sort((a,b)=>b[1].length-a[1].length);
+    const isSingle = entries.length === 1;
+    entries.forEach(([domain,dt],i)=>{
+      const card=makeWinCard(domain,dt.length,null,dt);
+      card.style.animationDelay=`${i*.05}s`;
+      if(isSingle || dt.length > 6) card.classList.add('full-width');
+      c.appendChild(card);
     });
   }
 
@@ -246,15 +252,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const ranges=[{label:t().last5,max:5*60000},{label:t().last10,max:10*60000},{label:t().last30,max:30*60000},{label:t().last1h,max:3600000},{label:t().older,max:Infinity}];
     const bkts=ranges.map(r=>({...r,tabs:[]}));
     tabs.forEach(tab=>{const age=now-(state.tabTimestamps[tab.id]||now);const b=bkts.find(b=>age<b.max);if(b)b.tabs.push(tab)});
-    bkts.forEach((b,i)=>{if(!b.tabs.length)return;const ts=b.max<Infinity?`< ${b.max/60000} min`:null;const card=makeWinCard(b.label,b.tabs.length,ts,b.tabs);card.style.animationDelay=`${i*.05}s`;c.appendChild(card)});
+    const nonEmpty = bkts.filter(b=>b.tabs.length>0);
+    const isSingle = nonEmpty.length === 1;
+    nonEmpty.forEach((b,i)=>{
+      const ts=b.max<Infinity?`< ${b.max/60000} min`:null;
+      const card=makeWinCard(b.label,b.tabs.length,ts,b.tabs);
+      card.style.animationDelay=`${i*.05}s`;
+      if(isSingle || b.tabs.length > 6) card.classList.add('full-width');
+      c.appendChild(card);
+    });
   }
 
   function renderByWindow(tabs,c){
+    const rendered = [];
     state.windows.forEach((win,i)=>{
       const wt=(win.tabs||[]).filter(tab=>tabs.some(ft=>ft.id===tab.id));
       if(!wt.length)return;
       const label=`${t().window} ${i+1}${win.focused?` (${t().current})`:''}`;
-      const card=makeWinCard(label,wt.length,null,wt,win.id);card.style.animationDelay=`${i*.05}s`;c.appendChild(card);
+      const card=makeWinCard(label,wt.length,null,wt,win.id);
+      card.style.animationDelay=`${i*.05}s`;
+      rendered.push({card, count:wt.length});
+    });
+    const isSingle = rendered.length === 1;
+    rendered.forEach(({card, count})=>{
+      if(isSingle || count > 6) card.classList.add('full-width');
+      c.appendChild(card);
     });
   }
 
