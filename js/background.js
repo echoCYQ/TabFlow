@@ -1,43 +1,36 @@
-const FAVICON_CACHE = {};
+let switcherWindowId = null;
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'quick-switch') {
-    const tabs = await chrome.tabs.query({});
-    const windows = await chrome.windows.getAll({ populate: true });
-    const currentTab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
-
-    const tabData = tabs.map(tab => ({
-      id: tab.id,
-      windowId: tab.windowId,
-      title: tab.title,
-      url: tab.url,
-      favIconUrl: tab.favIconUrl || '',
-      active: tab.active,
-      index: tab.index,
-      pinned: tab.pinned
-    }));
-
-    const windowData = windows.map(win => ({
-      id: win.id,
-      focused: win.focused,
-      type: win.type,
-      tabs: win.tabs.map(t => ({
-        id: t.id,
-        title: t.title,
-        url: t.url,
-        favIconUrl: t.favIconUrl || '',
-        active: t.active
-      }))
-    }));
-
-    if (currentTab) {
-      chrome.tabs.sendMessage(currentTab.id, {
-        action: 'toggleOverlay',
-        tabs: tabData,
-        windows: windowData,
-        currentTabId: currentTab.id
-      }).catch(() => {});
+    if (switcherWindowId !== null) {
+      try {
+        await chrome.windows.remove(switcherWindowId);
+      } catch (e) {}
+      switcherWindowId = null;
+      return;
     }
+
+    const currentWindow = await chrome.windows.getCurrent();
+    const w = 1100;
+    const h = 700;
+    const left = Math.round(currentWindow.left + (currentWindow.width - w) / 2);
+    const top = Math.round(currentWindow.top + (currentWindow.height - h) / 2);
+
+    const win = await chrome.windows.create({
+      url: 'switcher.html',
+      type: 'popup',
+      width: w,
+      height: h,
+      left: left,
+      top: top
+    });
+    switcherWindowId = win.id;
+  }
+});
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  if (windowId === switcherWindowId) {
+    switcherWindowId = null;
   }
 });
 
@@ -45,21 +38,42 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'switchToTab') {
     chrome.tabs.update(message.tabId, { active: true });
     chrome.windows.update(message.windowId, { focused: true });
+    if (switcherWindowId !== null) {
+      chrome.windows.remove(switcherWindowId).catch(() => {});
+      switcherWindowId = null;
+    }
     sendResponse({ success: true });
   }
   if (message.action === 'closeTab') {
     chrome.tabs.remove(message.tabId);
     sendResponse({ success: true });
   }
+  if (message.action === 'closeSwitcher') {
+    if (switcherWindowId !== null) {
+      chrome.windows.remove(switcherWindowId).catch(() => {});
+      switcherWindowId = null;
+    }
+    sendResponse({ success: true });
+  }
   if (message.action === 'getAllTabs') {
     chrome.tabs.query({}).then(tabs => {
-      sendResponse({ tabs });
+      const filtered = tabs.filter(t => {
+        if (switcherWindowId !== null && t.windowId === switcherWindowId) return false;
+        return true;
+      });
+      sendResponse({ tabs: filtered });
     });
     return true;
   }
   if (message.action === 'getAllWindows') {
     chrome.windows.getAll({ populate: true }).then(windows => {
-      sendResponse({ windows });
+      const filtered = windows
+        .filter(w => w.id !== switcherWindowId)
+        .map(w => ({
+          ...w,
+          tabs: w.tabs.filter(t => !(switcherWindowId !== null && t.windowId === switcherWindowId))
+        }));
+      sendResponse({ windows: filtered });
     });
     return true;
   }
@@ -67,8 +81,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.create({ url: message.url || 'chrome://newtab' });
     sendResponse({ success: true });
   }
-  if (message.action === 'moveTabToWindow') {
-    chrome.tabs.move(message.tabId, { windowId: message.windowId, index: -1 });
+  if (message.action === 'getTheme') {
+    chrome.storage.local.get('tabflow_theme').then(data => {
+      sendResponse({ theme: data.tabflow_theme || 'violet' });
+    });
+    return true;
+  }
+  if (message.action === 'setTheme') {
+    chrome.storage.local.set({ tabflow_theme: message.theme });
     sendResponse({ success: true });
   }
 });

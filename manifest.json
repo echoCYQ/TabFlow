@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "TabFlow - Smart Tab Manager",
-  "version": "1.0.0",
+  "name": "TabFlow",
+  "version": "1.1.0",
   "description": "A beautiful and powerful tab/window manager with cool animations",
   "permissions": [
     "tabs",
@@ -37,16 +37,9 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["js/content.js"],
-      "css": ["css/overlay.css"]
-    }
-  ],
   "web_accessible_resources": [
     {
-      "resources": ["icons/*"],
+      "resources": ["icons/*", "switcher.html", "css/*", "js/*"],
       "matches": ["<all_urls>"]
     }
   ]

@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
     layout: 'grid',
     search: '',
     timeRange: 'all',
+    theme: 'violet',
     selectedDomain: null,
     selectedWindow: null,
     tabTimestamps: {}
@@ -22,8 +23,26 @@ document.addEventListener('DOMContentLoaded', () => {
     createParticles();
     updateGreeting();
     loadTabTimestamps();
+    await loadTheme();
     await loadTabs();
     bindEvents();
+  }
+
+  async function loadTheme() {
+    try {
+      const res = await sendMessage({ action: 'getTheme' });
+      if (res && res.theme) {
+        state.theme = res.theme;
+        applyTheme(res.theme);
+      }
+    } catch(e) {}
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelectorAll('.theme-dot').forEach(d => {
+      d.classList.toggle('active', d.dataset.theme === theme);
+    });
   }
 
   async function loadTabs() {
@@ -114,6 +133,15 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    document.querySelectorAll('.theme-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.theme = dot.dataset.theme;
+        applyTheme(state.theme);
+        sendMessage({ action: 'setTheme', theme: state.theme });
+        createParticles();
+      });
+    });
+
     chrome.tabs.onCreated?.addListener(() => loadTabs());
     chrome.tabs.onRemoved?.addListener(() => setTimeout(loadTabs, 200));
     chrome.tabs.onUpdated?.addListener(() => loadTabs());
@@ -163,10 +191,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderAll(tabs) {
-    const group = createGroup('All Tabs', tabs.length, null, '📋');
-    const grid = createGrid(tabs);
-    group.appendChild(grid);
-    content.appendChild(group);
+    const card = createWindowCard('All Tabs', tabs.length);
+    card.querySelector('.window-card-body').appendChild(createGrid(tabs));
+    content.appendChild(card);
   }
 
   function renderByDomain(tabs) {
@@ -182,28 +209,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (state.selectedDomain) {
       const domainTabs = domains[state.selectedDomain] || [];
-      const group = createGroup(state.selectedDomain, domainTabs.length, domainTabs[0]?.favIconUrl);
-      group.appendChild(createGrid(domainTabs));
-      content.appendChild(group);
+      const card = createWindowCard(state.selectedDomain, domainTabs.length);
+      card.querySelector('.window-card-body').appendChild(createGrid(domainTabs));
+      content.appendChild(card);
       return;
     }
 
     sorted.forEach(([domain, domainTabs], idx) => {
-      const group = createGroup(domain, domainTabs.length, domainTabs[0]?.favIconUrl);
-      group.style.animationDelay = `${idx * 0.06}s`;
-      group.appendChild(createGrid(domainTabs));
-      content.appendChild(group);
+      const card = createWindowCard(domain, domainTabs.length);
+      card.style.animationDelay = `${idx * 0.06}s`;
+      card.querySelector('.window-card-body').appendChild(createGrid(domainTabs));
+      content.appendChild(card);
     });
   }
 
   function renderByTime(tabs) {
     const now = Date.now();
     const ranges = [
-      { label: 'Last 5 minutes', icon: '⚡', max: 5 * 60 * 1000 },
-      { label: 'Last 10 minutes', icon: '🕐', max: 10 * 60 * 1000 },
-      { label: 'Last 30 minutes', icon: '🕑', max: 30 * 60 * 1000 },
-      { label: 'Last 1 hour', icon: '🕒', max: 60 * 60 * 1000 },
-      { label: 'Older', icon: '📦', max: Infinity }
+      { label: 'Last 5 minutes', max: 5 * 60 * 1000 },
+      { label: 'Last 10 minutes', max: 10 * 60 * 1000 },
+      { label: 'Last 30 minutes', max: 30 * 60 * 1000 },
+      { label: 'Last 1 hour', max: 60 * 60 * 1000 },
+      { label: 'Older', max: Infinity }
     ];
 
     const buckets = ranges.map(r => ({ ...r, tabs: [] }));
@@ -215,79 +242,54 @@ document.addEventListener('DOMContentLoaded', () => {
 
     buckets.forEach((bucket, idx) => {
       if (bucket.tabs.length === 0) return;
-      const group = createGroup(bucket.label, bucket.tabs.length, null, bucket.icon);
-      group.style.animationDelay = `${idx * 0.06}s`;
-      const header = group.querySelector('.group-header');
-      if (bucket.max < Infinity) {
-        const timeEl = document.createElement('span');
-        timeEl.className = 'group-time';
-        timeEl.textContent = `< ${bucket.max / 60000} min`;
-        header.appendChild(timeEl);
-      }
-      group.appendChild(createGrid(bucket.tabs));
-      content.appendChild(group);
+      const timeStr = bucket.max < Infinity ? `< ${bucket.max / 60000} min` : null;
+      const card = createWindowCard(bucket.label, bucket.tabs.length, timeStr);
+      card.style.animationDelay = `${idx * 0.06}s`;
+      card.querySelector('.window-card-body').appendChild(createGrid(bucket.tabs));
+      content.appendChild(card);
     });
   }
 
   function renderByWindow(tabs) {
     state.windows.forEach((win, idx) => {
       const winTabs = win.tabs || [];
-      const filtered = winTabs.filter(t =>
-        tabs.some(ft => ft.id === t.id)
-      );
+      const filtered = winTabs.filter(t => tabs.some(ft => ft.id === t.id));
       if (filtered.length === 0) return;
 
       const label = `Window ${idx + 1}${win.focused ? ' (Current)' : ''}`;
-      const group = createGroup(label, filtered.length, null, '🖥️');
-      group.style.animationDelay = `${idx * 0.06}s`;
-      group.appendChild(createGrid(filtered));
-      content.appendChild(group);
+      const card = createWindowCard(label, filtered.length);
+      card.style.animationDelay = `${idx * 0.06}s`;
+      card.querySelector('.window-card-body').appendChild(createGrid(filtered));
+      content.appendChild(card);
     });
   }
 
-  function createGroup(title, count, faviconUrl, emoji) {
+  function createWindowCard(title, count, timeStr) {
     const group = document.createElement('div');
     group.className = 'group';
 
-    const header = document.createElement('div');
-    header.className = 'group-header';
-
-    const icon = document.createElement('div');
-    icon.className = 'group-icon';
-    if (faviconUrl) {
-      const img = document.createElement('img');
-      img.src = faviconUrl;
-      img.onerror = () => { icon.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`; };
-      icon.appendChild(img);
-    } else {
-      icon.textContent = emoji || '📁';
-      icon.style.fontSize = '18px';
-    }
-    header.appendChild(icon);
-
-    const titleEl = document.createElement('span');
-    titleEl.className = 'group-title';
-    titleEl.textContent = title;
-    header.appendChild(titleEl);
-
-    const countEl = document.createElement('span');
-    countEl.className = 'group-count';
-    countEl.textContent = `(${count})`;
-    header.appendChild(countEl);
-
-    group.appendChild(header);
+    group.innerHTML = `
+      <div class="window-card">
+        <div class="window-card-bar">
+          <div class="window-dots">
+            <span class="window-dot red"></span>
+            <span class="window-dot yellow"></span>
+            <span class="window-dot green"></span>
+          </div>
+          <span class="window-card-title">${escapeHtml(title)}</span>
+          <span class="window-card-count">${count} tabs</span>
+          ${timeStr ? `<span class="window-card-time">${timeStr}</span>` : ''}
+        </div>
+        <div class="window-card-body"></div>
+      </div>
+    `;
     return group;
   }
 
   function createGrid(tabs) {
     const grid = document.createElement('div');
     grid.className = `tab-grid${state.layout === 'list' ? ' list' : ''}`;
-
-    tabs.forEach((tab, idx) => {
-      const card = createTabCard(tab, idx);
-      grid.appendChild(card);
-    });
-
+    tabs.forEach((tab, idx) => grid.appendChild(createTabCard(tab, idx)));
     return grid;
   }
 
@@ -305,21 +307,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const timeLabel = ts ? getTimeAgo(ts) : '';
 
     card.innerHTML = `
-      <img class="tab-favicon" src="${tab.favIconUrl || ''}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231a1a2e%22/><text x=%2216%22 y=%2222%22 text-anchor=%22middle%22 font-size=%2216%22 fill=%22%238b5cf6%22>${(tab.title || '?')[0].toUpperCase()}</text></svg>'" />
+      <img class="tab-favicon" src="${tab.favIconUrl || ''}"
+           onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231a1a2e%22/><text x=%2216%22 y=%2222%22 text-anchor=%22middle%22 font-size=%2216%22 fill=%22%238b5cf6%22>${(tab.title || '?')[0].toUpperCase()}</text></svg>'" />
       <div class="tab-info">
         <div class="tab-title">${escapeHtml(tab.title || 'New Tab')}</div>
         <div class="tab-url">${escapeHtml(domain)}</div>
         ${timeLabel ? `<div class="tab-time-label">${timeLabel}</div>` : ''}
       </div>
       <div class="tab-actions">
-        <button class="tab-action-btn close-btn" title="Close tab">×</button>
+        <button class="tab-action-btn close-btn" title="Close tab">&times;</button>
       </div>
     `;
 
     card.addEventListener('click', (e) => {
       if (e.target.closest('.close-btn')) {
         e.stopPropagation();
-        card.style.transform = 'scale(0.85) translateX(20px)';
+        card.style.transform = 'translateX(30px)';
         card.style.opacity = '0';
         setTimeout(() => {
           sendMessage({ action: 'closeTab', tabId: tab.id });
@@ -331,13 +334,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       sendMessage({ action: 'switchToTab', tabId: tab.id, windowId: tab.windowId });
     });
-
-    card.draggable = true;
-    card.addEventListener('dragstart', (e) => {
-      card.classList.add('dragging');
-      e.dataTransfer.setData('text/plain', tab.id.toString());
-    });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
 
     return card;
   }
@@ -406,9 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('windowCount').textContent = state.windows.length;
 
     const domains = new Set();
-    tabs.forEach(t => {
-      try { domains.add(new URL(t.url).hostname); } catch(e) {}
-    });
+    tabs.forEach(t => { try { domains.add(new URL(t.url).hostname); } catch(e) {} });
     document.getElementById('domainCount').textContent = domains.size;
   }
 
@@ -426,11 +420,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateGreeting() {
     const h = new Date().getHours();
-    let greeting = 'Good evening';
-    if (h < 6) greeting = 'Late night';
-    else if (h < 12) greeting = 'Good morning';
-    else if (h < 18) greeting = 'Good afternoon';
-    document.getElementById('greeting').textContent = greeting + ' ☀️';
+    let g = 'Good evening';
+    if (h < 6) g = 'Late night';
+    else if (h < 12) g = 'Good morning';
+    else if (h < 18) g = 'Good afternoon';
+    document.getElementById('greeting').textContent = g;
   }
 
   function getTimeAgo(timestamp) {
@@ -445,15 +439,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function createParticles() {
     const container = document.getElementById('particles');
-    for (let i = 0; i < 30; i++) {
+    container.innerHTML = '';
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const lightColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-light').trim();
+    const pinkColor = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
+    const colors = [accentColor, lightColor, pinkColor].filter(Boolean);
+
+    for (let i = 0; i < 25; i++) {
       const p = document.createElement('div');
       p.className = 'particle';
       p.style.left = `${Math.random() * 100}%`;
       p.style.animationDuration = `${8 + Math.random() * 12}s`;
       p.style.animationDelay = `${Math.random() * 10}s`;
       p.style.width = p.style.height = `${2 + Math.random() * 3}px`;
-      const colors = ['#8b5cf6', '#ec4899', '#3b82f6', '#a78bfa'];
-      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.background = colors[Math.floor(Math.random() * colors.length)] || '#8b5cf6';
       container.appendChild(p);
     }
   }
