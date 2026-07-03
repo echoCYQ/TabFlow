@@ -1,6 +1,5 @@
-let switcherWindowId = null;
 const tabThumbnails = {};
-let originWindowId = null;
+let switcherOpen = false;
 
 async function captureTab(tabId, windowId) {
   try {
@@ -10,7 +9,6 @@ async function captureTab(tabId, windowId) {
 }
 
 chrome.tabs.onActivated.addListener(async (info) => {
-  if (switcherWindowId && info.windowId === switcherWindowId) return;
   await new Promise(r => setTimeout(r, 400));
   await captureTab(info.tabId, info.windowId);
 });
@@ -29,48 +27,88 @@ chrome.tabs.onUpdated.addListener(async (tabId, change) => {
 chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command === 'quick-switch') {
-    if (switcherWindowId !== null) {
-      try { await chrome.windows.remove(switcherWindowId); } catch(e) {}
-      switcherWindowId = null;
-      return;
-    }
+  if (command !== 'quick-switch') return;
 
-    const cw = await chrome.windows.getCurrent();
-    originWindowId = cw.id;
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!activeTab) return;
 
-    const activeTab = (await chrome.tabs.query({ active: true, windowId: cw.id }))[0];
-    if (activeTab && !tabThumbnails[activeTab.id]) {
-      await captureTab(activeTab.id, cw.id);
-    }
-
-    const sw = Math.round(cw.width * 0.65);
-    const sh = Math.round(cw.height * 0.6);
-    const w = Math.min(Math.max(sw, 650), 960);
-    const h = Math.min(Math.max(sh, 380), 560);
-    const left = Math.round(cw.left + (cw.width - w) / 2);
-    const top = Math.round(cw.top + (cw.height - h) / 2);
-
-    const win = await chrome.windows.create({
-      url: 'switcher.html', type: 'popup',
-      width: w, height: h, left, top, focused: true
-    });
-    switcherWindowId = win.id;
+  if (switcherOpen) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        func: () => {
+          const el = document.getElementById('tabflow-switcher-root');
+          if (el) el.remove();
+        }
+      });
+    } catch(e) {}
+    switcherOpen = false;
+    return;
   }
-});
 
-chrome.windows.onRemoved.addListener(id => {
-  if (id === switcherWindowId) switcherWindowId = null;
+  if (!tabThumbnails[activeTab.id] && activeTab.url?.startsWith('http')) {
+    await captureTab(activeTab.id, activeTab.windowId);
+  }
+
+  const windows = await chrome.windows.getAll({ populate: true });
+  const winData = windows.filter(w => w.type === 'normal').map(w => ({
+    id: w.id, focused: w.focused,
+    tabs: w.tabs.map(t => ({
+      id: t.id, title: t.title, url: t.url,
+      favIconUrl: t.favIconUrl || '', active: t.active,
+      windowId: t.windowId, index: t.index,
+      thumb: tabThumbnails[t.id] || ''
+    }))
+  }));
+
+  let settings = {};
+  try {
+    const data = await chrome.storage.local.get('tabflow_settings');
+    settings = data.tabflow_settings || {};
+  } catch(e) {}
+
+  const canInject = activeTab.url && (activeTab.url.startsWith('http://') || activeTab.url.startsWith('https://'));
+
+  if (canInject) {
+    try {
+      await chrome.scripting.insertCSS({
+        target: { tabId: activeTab.id },
+        files: ['css/switcher-inject.css']
+      });
+      await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        files: ['js/switcher-inject.js']
+      });
+      await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        func: (data) => {
+          window.__tabflowData = data;
+          window.dispatchEvent(new CustomEvent('tabflow-open'));
+        },
+        args: [{ windows: winData, settings }]
+      });
+      switcherOpen = true;
+      return;
+    } catch(e) {}
+  }
+
+  // Fallback: popup window for chrome:// pages
+  const cw = await chrome.windows.getCurrent();
+  const w = Math.min(Math.max(Math.round(cw.width * 0.65), 650), 960);
+  const h = Math.min(Math.max(Math.round(cw.height * 0.6), 380), 560);
+  chrome.windows.create({
+    url: 'switcher.html', type: 'popup', focused: true,
+    width: w, height: h,
+    left: Math.round(cw.left + (cw.width - w) / 2),
+    top: Math.round(cw.top + (cw.height - h) / 2)
+  });
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'switchToTab') {
+    switcherOpen = false;
     chrome.tabs.update(message.tabId, { active: true });
     chrome.windows.update(message.windowId, { focused: true });
-    if (switcherWindowId) {
-      chrome.windows.remove(switcherWindowId).catch(() => {});
-      switcherWindowId = null;
-    }
     sendResponse({ success: true });
   }
   if (message.action === 'closeTab') {
@@ -78,27 +116,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'closeSwitcher') {
-    if (switcherWindowId) {
-      chrome.windows.remove(switcherWindowId).catch(() => {});
-      switcherWindowId = null;
-    }
-    if (originWindowId) chrome.windows.update(originWindowId, { focused: true }).catch(() => {});
+    switcherOpen = false;
     sendResponse({ success: true });
   }
   if (message.action === 'getAllTabs') {
-    chrome.tabs.query({}).then(tabs => {
-      sendResponse({ tabs: tabs.filter(t => !(switcherWindowId && t.windowId === switcherWindowId)) });
-    });
+    chrome.tabs.query({}).then(tabs => sendResponse({ tabs }));
     return true;
   }
   if (message.action === 'getAllWindows') {
-    chrome.windows.getAll({ populate: true }).then(windows => {
-      sendResponse({
-        windows: windows.filter(w => w.id !== switcherWindowId).map(w => ({
-          ...w, tabs: w.tabs.filter(t => !(switcherWindowId && t.windowId === switcherWindowId))
-        }))
-      });
-    });
+    chrome.windows.getAll({ populate: true }).then(windows => sendResponse({ windows }));
     return true;
   }
   if (message.action === 'getThumbnails') {

@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "TabFlow",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "智能标签管理器 - 炫酷特效与高效管理",
   "permissions": [
     "tabs",
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
