@@ -425,4 +425,110 @@ document.addEventListener('DOMContentLoaded', () => {
     for(let i=0;i<20;i++){const d=document.createElement('div');d.className='particle';d.style.left=`${Math.random()*100}%`;d.style.animationDuration=`${8+Math.random()*12}s`;d.style.animationDelay=`${Math.random()*10}s`;d.style.width=d.style.height=`${2+Math.random()*3}px`;d.style.background=cols[Math.floor(Math.random()*cols.length)]||'#8b5cf6';c.appendChild(d)}
   }
   function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+
+  /* ---- Inline switcher overlay (for Alt+1 on this page) ---- */
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'showSwitcher') {
+      buildSwitcherOverlay(message.data);
+      sendResponse({ ok: true });
+    }
+    if (message.action === 'hideSwitcher') {
+      const el = document.getElementById('tabflow-switcher-root');
+      if (el) el.remove();
+      sendResponse({ ok: true });
+    }
+  });
+
+  function buildSwitcherOverlay(data) {
+    if (document.getElementById('tabflow-switcher-root')) return;
+
+    const windows = data.windows || [];
+    const altRelease = data.settings?.altReleaseClose !== false;
+    let flatTabs = [], selIdx = 0, altDown = true;
+
+    const root = document.createElement('div');
+    root.id = 'tabflow-switcher-root';
+    root.innerHTML = `
+      <div class="tf-panel">
+        <div class="tf-header">
+          <div class="tf-title">快速切换</div>
+          <input class="tf-search" type="text" placeholder="搜索..." autofocus/>
+          <div class="tf-hint"><b>Alt</b> 松开关闭 &nbsp; <b>↑↓</b> 导航 &nbsp; <b>Enter</b> 切换</div>
+        </div>
+        <div class="tf-body"></div>
+      </div>`;
+    document.body.appendChild(root);
+
+    const body = root.querySelector('.tf-body');
+    const search = root.querySelector('.tf-search');
+    root.addEventListener('click', e => { if (e.target === root) closeSw(); });
+
+    function renderSw() {
+      const q = search.value.toLowerCase();
+      body.innerHTML = ''; flatTabs = []; let idx = 0;
+      windows.forEach((win, wi) => {
+        let tabs = win.tabs || [];
+        if (q) tabs = tabs.filter(t => (t.title||'').toLowerCase().includes(q) || (t.url||'').toLowerCase().includes(q));
+        if (!tabs.length) return;
+        const lbl = document.createElement('div'); lbl.className = 'tf-win-label';
+        lbl.textContent = `窗口 ${wi+1}${win.focused?' (当前)':''} — ${tabs.length} 个标签`;
+        body.appendChild(lbl);
+        const grid = document.createElement('div'); grid.className = 'tf-grid';
+        tabs.forEach(tab => {
+          const i = idx++; flatTabs.push(tab);
+          const card = document.createElement('div'); card.className = 'tf-card';
+          if (tab.active) card.classList.add('is-active');
+          if (i === selIdx) card.classList.add('selected');
+          card.style.animationDelay = `${i*.03}s`; card.dataset.idx = i;
+          const fav = getFav(tab);
+          card.innerHTML = `<div class="tf-thumb">${tab.thumb?`<img src="${tab.thumb}"/>`:`<div class="tf-thumb-ph"><img class="tf-ph-icon" src="${fav}" onerror="this.replaceWith(document.createTextNode('🌐'))"/></div>`}<span class="tf-card-active">当前</span><button class="tf-card-close">&times;</button></div><div class="tf-card-footer"><img class="tf-card-icon" src="${fav}" onerror="this.style.display='none'"/><span class="tf-card-title">${esc(tab.title||'新标签页')}</span>${i<9?`<span class="tf-card-idx">${i+1}</span>`:''}</div>`;
+          card.addEventListener('click', e => {
+            if (e.target.closest('.tf-card-close')) {
+              e.stopPropagation(); msg({action:'closeTab',tabId:tab.id});
+              card.style.transform='scale(.85)'; card.style.opacity='0';
+              setTimeout(()=>card.remove(),180); return;
+            }
+            msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId||win.id}); closeSw();
+          });
+          grid.appendChild(card);
+        });
+        body.appendChild(grid);
+      });
+      if (!flatTabs.length) body.innerHTML = '<div class="tf-empty">没有匹配的标签页</div>';
+    }
+
+    function updSel() {
+      root.querySelectorAll('.tf-card').forEach(el => {
+        const i = +el.dataset.idx;
+        el.classList.toggle('selected', i === selIdx);
+        if (i === selIdx) el.scrollIntoView({block:'nearest',behavior:'smooth'});
+      });
+    }
+
+    function closeSw() {
+      root.classList.add('closing');
+      msg({action:'closeSwitcher'});
+      setTimeout(() => root.remove(), 220);
+      document.removeEventListener('keydown', onKD, true);
+      document.removeEventListener('keyup', onKU, true);
+    }
+
+    function onKD(e) {
+      if (e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSw();return}
+      if (e.key==='ArrowDown'||e.key==='ArrowRight'||(e.key==='Tab'&&!e.shiftKey)){e.preventDefault();e.stopPropagation();if(flatTabs.length){selIdx=(selIdx+1)%flatTabs.length;updSel()}return}
+      if (e.key==='ArrowUp'||e.key==='ArrowLeft'||(e.key==='Tab'&&e.shiftKey)){e.preventDefault();e.stopPropagation();if(flatTabs.length){selIdx=(selIdx-1+flatTabs.length)%flatTabs.length;updSel()}return}
+      if (e.key==='Enter'){e.preventDefault();e.stopPropagation();const t=flatTabs[selIdx];if(t){msg({action:'switchToTab',tabId:t.id,windowId:t.windowId});closeSw()}return}
+      if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key>='1'&&e.key<='9'&&document.activeElement!==search){const t=flatTabs[+e.key-1];if(t){msg({action:'switchToTab',tabId:t.id,windowId:t.windowId});closeSw()}}
+    }
+    function onKU(e) { if (e.key==='Alt'&&altDown&&altRelease) closeSw(); }
+
+    document.addEventListener('keydown', onKD, true);
+    document.addEventListener('keyup', onKU, true);
+    search.addEventListener('focus', () => { altDown = false; });
+    search.addEventListener('blur', () => { altDown = true; });
+    search.addEventListener('input', () => { selIdx = 0; renderSw(); });
+
+    renderSw();
+    setTimeout(() => search.focus(), 50);
+  }
 });

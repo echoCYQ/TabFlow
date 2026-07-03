@@ -34,6 +34,9 @@ chrome.commands.onCommand.addListener(async (command) => {
 
   if (switcherOpen) {
     try {
+      await chrome.tabs.sendMessage(activeTab.id, { action: 'hideSwitcher' });
+    } catch(e) {}
+    try {
       await chrome.scripting.executeScript({
         target: { tabId: activeTab.id },
         func: () => {
@@ -67,6 +70,15 @@ chrome.commands.onCommand.addListener(async (command) => {
     settings = data.tabflow_settings || {};
   } catch(e) {}
 
+  const switcherData = { windows: winData, settings };
+
+  // 1. Try message (works on our own extension pages like newtab)
+  try {
+    const resp = await chrome.tabs.sendMessage(activeTab.id, { action: 'showSwitcher', data: switcherData });
+    if (resp?.ok) { switcherOpen = true; return; }
+  } catch(e) {}
+
+  // 2. Try script injection (works on http/https pages)
   try {
     await chrome.scripting.insertCSS({
       target: { tabId: activeTab.id },
@@ -82,13 +94,13 @@ chrome.commands.onCommand.addListener(async (command) => {
         window.__tabflowData = data;
         window.dispatchEvent(new CustomEvent('tabflow-open'));
       },
-      args: [{ windows: winData, settings }]
+      args: [switcherData]
     });
     switcherOpen = true;
     return;
   } catch(e) {}
 
-  // Fallback: popup window for chrome:// pages
+  // 3. Fallback: popup window for chrome:// pages
   const cw = await chrome.windows.getCurrent();
   const w = Math.min(Math.max(Math.round(cw.width * 0.65), 650), 960);
   const h = Math.min(Math.max(Math.round(cw.height * 0.6), 380), 560);
