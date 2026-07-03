@@ -67,30 +67,26 @@ chrome.commands.onCommand.addListener(async (command) => {
     settings = data.tabflow_settings || {};
   } catch(e) {}
 
-  const canInject = activeTab.url && (activeTab.url.startsWith('http://') || activeTab.url.startsWith('https://'));
-
-  if (canInject) {
-    try {
-      await chrome.scripting.insertCSS({
-        target: { tabId: activeTab.id },
-        files: ['css/switcher-inject.css']
-      });
-      await chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
-        files: ['js/switcher-inject.js']
-      });
-      await chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
-        func: (data) => {
-          window.__tabflowData = data;
-          window.dispatchEvent(new CustomEvent('tabflow-open'));
-        },
-        args: [{ windows: winData, settings }]
-      });
-      switcherOpen = true;
-      return;
-    } catch(e) {}
-  }
+  try {
+    await chrome.scripting.insertCSS({
+      target: { tabId: activeTab.id },
+      files: ['css/switcher-inject.css']
+    });
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      files: ['js/switcher-inject.js']
+    });
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: (data) => {
+        window.__tabflowData = data;
+        window.dispatchEvent(new CustomEvent('tabflow-open'));
+      },
+      args: [{ windows: winData, settings }]
+    });
+    switcherOpen = true;
+    return;
+  } catch(e) {}
 
   // Fallback: popup window for chrome:// pages
   const cw = await chrome.windows.getCurrent();
