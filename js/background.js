@@ -128,6 +128,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.query({}).then(tabs => sendResponse({ tabs }));
     return true;
   }
+  if (message.action === 'getTabGroups') {
+    chrome.tabGroups.query({}).then(groups => sendResponse({ groups })).catch(() => sendResponse({ groups: [] }));
+    return true;
+  }
   if (message.action === 'getAllWindows') {
     chrome.windows.getAll({ populate: true }).then(windows => sendResponse({ windows }));
     return true;

@@ -156,10 +156,12 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---- Tabs ---- */
   async function loadTabs() {
     try {
-      const [tabsRes,winsRes] = await Promise.all([msg({action:'getAllTabs'}),msg({action:'getAllWindows'})]);
+      const [tabsRes,winsRes,groupsRes] = await Promise.all([
+        msg({action:'getAllTabs'}), msg({action:'getAllWindows'}), msg({action:'getTabGroups'})
+      ]);
       state.tabs = tabsRes.tabs||[];
       state.windows = (winsRes.windows||[]).filter(w=>w.type==='normal');
-      try { state.tabGroups = await chrome.tabGroups.query({}); } catch(e) { state.tabGroups = []; }
+      state.tabGroups = groupsRes?.groups||[];
       recordTimestamps(); render();
     } catch(e) {
       content.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">TabFlow</div><div class="empty-sub">加载为Chrome扩展后查看标签</div></div>`;
@@ -321,8 +323,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const isSingle = totalSections === 1;
 
     groupEntries.forEach(([gid, gtabs], i) => {
-      const gInfo = state.tabGroups?.find(g => g.id === +gid);
-      const gTitle = gInfo?.title || `标签组 ${i+1}`;
+      const gInfo = state.tabGroups.find(g => g.id === +gid);
+      const gTitle = (gInfo?.title && gInfo.title.trim()) ? gInfo.title : `${t().ungrouped} ${i+1}`;
       const gColor = GROUP_COLORS[gInfo?.color] || GROUP_COLORS.grey;
       const card = makeWinCard(gTitle, gtabs.length, null, gtabs, null, gColor);
       card.style.animationDelay = `${i*.05}s`;
