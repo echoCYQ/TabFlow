@@ -125,17 +125,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'getAllTabs') {
-    chrome.tabs.query({}).then(tabs => sendResponse({ tabs }));
-    return true;
-  }
-  if (message.action === 'getTabGroups') {
-    if (chrome.tabGroups) {
-      chrome.tabGroups.query({}).then(groups => {
-        sendResponse({ groups });
-      }).catch(() => sendResponse({ groups: [] }));
-    } else {
-      sendResponse({ groups: [] });
-    }
+    Promise.all([
+      chrome.tabs.query({}),
+      chrome.tabGroups ? chrome.tabGroups.query({}).catch(() => []) : Promise.resolve([])
+    ]).then(([tabs, tabGroups]) => {
+      sendResponse({ tabs, tabGroups });
+    });
     return true;
   }
   if (message.action === 'getAllWindows') {
