@@ -162,6 +162,17 @@ document.addEventListener('DOMContentLoaded', () => {
       state.tabs = tabsRes.tabs||[];
       state.windows = (winsRes.windows||[]).filter(w=>w.type==='normal');
       state.tabGroups = groupsRes?.groups||[];
+      // Fallback: if tabGroups API returned empty but tabs have groupIds, build from tab data
+      if (!state.tabGroups.length) {
+        const gids = new Set(state.tabs.filter(t=>t.groupId && t.groupId!==-1).map(t=>t.groupId));
+        if (gids.size > 0 && chrome.tabGroups) {
+          const fetched = [];
+          for (const gid of gids) {
+            try { const g = await chrome.tabGroups.get(gid); fetched.push(g); } catch(e){}
+          }
+          state.tabGroups = fetched;
+        }
+      }
       recordTimestamps(); render();
     } catch(e) {
       content.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">TabFlow</div><div class="empty-sub">加载为Chrome扩展后查看标签</div></div>`;

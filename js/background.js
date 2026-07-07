@@ -129,7 +129,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'getTabGroups') {
-    chrome.tabGroups.query({}).then(groups => sendResponse({ groups })).catch(() => sendResponse({ groups: [] }));
+    if (chrome.tabGroups) {
+      chrome.tabGroups.query({}).then(groups => {
+        sendResponse({ groups });
+      }).catch(() => sendResponse({ groups: [] }));
+    } else {
+      sendResponse({ groups: [] });
+    }
     return true;
   }
   if (message.action === 'getAllWindows') {
