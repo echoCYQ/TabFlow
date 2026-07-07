@@ -177,6 +177,14 @@ body::before {
 .win-dot.r{background:#ef4444}.win-dot.y{background:#f59e0b}.win-dot.g{background:#10b981}
 .win-title{flex:1;font-size:12px;font-weight:600;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .win-badge{font-size:10px;color:var(--accent-light);background:var(--accent-bg);padding:2px 9px;border-radius:16px;font-weight:600;flex-shrink:0}
+.win-close-all{
+  width:24px;height:24px;border-radius:6px;background:transparent;border:none;
+  color:rgba(255,255,255,.2);font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;flex-shrink:0;opacity:0;margin-left:auto;
+}
+.win-card:hover .win-close-all{opacity:1}
+.win-close-all:hover{background:rgba(239,68,68,.2);color:#ef4444}
 .win-body{padding:var(--card-gap)}
 
 /* ---- Tab card grid ---- */

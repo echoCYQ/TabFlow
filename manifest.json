@@ -5,6 +5,7 @@
   "description": "智能标签管理器 - 炫酷特效与高效管理",
   "permissions": [
     "tabs",
+    "tabGroups",
     "storage",
     "activeTab",
     "scripting"

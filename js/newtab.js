@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---- i18n ---- */
   const I18N = {
     zh: {
-      views:'视图', allTabs:'全部标签', byDomain:'按域名', byTime:'按时间', byWindow:'按窗口',
+      views:'视图', allTabs:'全部标签', byDomain:'按域名', byTime:'按时间', byWindow:'按窗口', byGroup:'按标签组',
       domains:'域名', windowsLabel:'窗口', settings:'设置',
       greetingSub:'高效管理你的标签页', searchPlaceholder:'搜索标签页（标题、URL、域名）...',
       tabs:'个标签', windowsUnit:'个窗口', domainsUnit:'个域名',
@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sGroupTabs:'分组 & 标签', sGroupTabsDesc:'控制分组方式、排序和显示内容。',
       sSwitcher:'快速切换', sSwitcherDesc:'在 Chrome 快捷键设置中修改快捷键。',
       sAltRelease:'松开修饰键自动关闭', sCurrentKey:'当前快捷键', sChangeKey:'修改快捷键',
-      sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口',
+      sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口', viewGroup:'标签组',
       sShowFavicon:'显示图标', sShowDomain:'显示域名', sShowUrl:'显示完整URL',
       sShowTime:'显示时间', sShowActive:'显示活跃标记',
       sDuplicates:'重复标签', sDuplicatesDesc:'自动检测并标记重复标签页。', sHighlightDupes:'高亮重复标签',
@@ -25,11 +25,11 @@ document.addEventListener('DOMContentLoaded', () => {
       noTabs:'没有找到标签页', tryDifferent:'试试其他搜索词', tabsHere:'标签页将显示在这里',
       window:'窗口', current:'当前', tabsUnit:'个标签',
       morningGreet:'早上好 ☀️', noonGreet:'下午好', eveningGreet:'晚上好 🌙', lateGreet:'夜深了',
-      close:'关闭', active:'活跃',
+      close:'关闭', active:'活跃', closeAll:'关闭全部', closeGroup:'关闭该组', ungrouped:'未分组',
       last5:'最近 5 分钟', last10:'最近 10 分钟', last30:'最近 30 分钟', last1h:'最近 1 小时', older:'更早'
     },
     en: {
-      views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window',
+      views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group',
       domains:'Domains', windowsLabel:'Windows', settings:'Settings',
       greetingSub:'Manage your tabs efficiently', searchPlaceholder:'Search tabs by title, URL, or domain...',
       tabs:'tabs', windowsUnit:'windows', domainsUnit:'domains',
@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sGroupTabs:'Groups & Tabs', sGroupTabsDesc:'Control grouping, sorting, and display.',
       sSwitcher:'Quick Switch', sSwitcherDesc:'Change shortcut in Chrome shortcut settings.',
       sAltRelease:'Close on modifier release', sCurrentKey:'Current shortcut', sChangeKey:'Change shortcut',
-      sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window',
+      sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window', viewGroup:'Tab Group',
       sShowFavicon:'Show favicon', sShowDomain:'Show domain', sShowUrl:'Show full URL',
       sShowTime:'Show time', sShowActive:'Show active badge',
       sDuplicates:'Duplicates', sDuplicatesDesc:'Detect and mark duplicate tabs.', sHighlightDupes:'Highlight duplicates',
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
       noTabs:'No tabs found', tryDifferent:'Try a different search', tabsHere:'Tabs will appear here',
       window:'Window', current:'Current', tabsUnit:'tabs',
       morningGreet:'Good morning ☀️', noonGreet:'Good afternoon', eveningGreet:'Good evening 🌙', lateGreet:'Late night',
-      close:'Close', active:'ACTIVE',
+      close:'Close', active:'ACTIVE', closeAll:'Close all', closeGroup:'Close group', ungrouped:'Ungrouped',
       last5:'Last 5 min', last10:'Last 10 min', last30:'Last 30 min', last1h:'Last 1 hour', older:'Older'
     }
   };
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const state = {
-    tabs:[], windows:[], view:'all', search:'', timeRange:'all',
+    tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, tabTimestamps:{},
     settings:{...DEFAULTS}
   };
@@ -159,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const [tabsRes,winsRes] = await Promise.all([msg({action:'getAllTabs'}),msg({action:'getAllWindows'})]);
       state.tabs = tabsRes.tabs||[];
       state.windows = (winsRes.windows||[]).filter(w=>w.type==='normal');
+      try { state.tabGroups = await chrome.tabGroups.query({}); } catch(e) { state.tabGroups = []; }
       recordTimestamps(); render();
     } catch(e) {
       content.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">TabFlow</div><div class="empty-sub">加载为Chrome扩展后查看标签</div></div>`;
@@ -246,6 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'domain':renderByDomain(tabs,container);break;
       case 'time':renderByTime(tabs,container);break;
       case 'windows':renderByWindow(tabs,container);break;
+      case 'groups':renderByGroup(tabs,container);break;
       default:renderAll(tabs,container);
     }
   }
@@ -302,10 +304,57 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function renderByGroup(tabs,c){
+    const GROUP_COLORS = {grey:'#9ca3af',blue:'#3b82f6',red:'#ef4444',yellow:'#eab308',green:'#22c55e',pink:'#ec4899',purple:'#a855f7',cyan:'#06b6d4',orange:'#f97316'};
+    const groups = {};
+    const ungrouped = [];
+    tabs.forEach(tab => {
+      if (tab.groupId && tab.groupId !== -1) {
+        (groups[tab.groupId] = groups[tab.groupId] || []).push(tab);
+      } else {
+        ungrouped.push(tab);
+      }
+    });
+
+    const groupEntries = Object.entries(groups);
+    const totalSections = groupEntries.length + (ungrouped.length ? 1 : 0);
+    const isSingle = totalSections === 1;
+
+    groupEntries.forEach(([gid, gtabs], i) => {
+      const gInfo = state.tabGroups?.find(g => g.id === +gid);
+      const gTitle = gInfo?.title || `标签组 ${i+1}`;
+      const gColor = GROUP_COLORS[gInfo?.color] || GROUP_COLORS.grey;
+      const card = makeWinCard(gTitle, gtabs.length, null, gtabs, null, gColor);
+      card.style.animationDelay = `${i*.05}s`;
+      if (isSingle || gtabs.length > 6) card.classList.add('full-width');
+      c.appendChild(card);
+    });
+
+    if (ungrouped.length) {
+      const card = makeWinCard(t().ungrouped, ungrouped.length, null, ungrouped);
+      if (isSingle || ungrouped.length > 6) card.classList.add('full-width');
+      c.appendChild(card);
+    }
+  }
+
   /* ---- Window card ---- */
-  function makeWinCard(title,count,timeStr,tabs,windowId){
+  function makeWinCard(title,count,timeStr,tabs,windowId,accentColor){
     const g=document.createElement('div');g.className='group';
-    g.innerHTML=`<div class="win-card"><div class="win-bar"><div class="win-dots"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div><span class="win-title">${esc(title)}</span><span class="win-badge">${count} ${t().tabsUnit}</span>${timeStr?`<span style="font-size:10px;color:var(--text-muted)">${timeStr}</span>`:''}</div><div class="win-body"></div></div>`;
+    const barStyle = accentColor ? `border-left:3px solid ${accentColor}` : '';
+    const tabIds = tabs.map(t=>t.id);
+    g.innerHTML=`<div class="win-card"><div class="win-bar" style="${barStyle}"><div class="win-dots"><span class="win-dot r"></span><span class="win-dot y"></span><span class="win-dot g"></span></div><span class="win-title">${esc(title)}</span><span class="win-badge">${count} ${t().tabsUnit}</span>${timeStr?`<span style="font-size:10px;color:var(--text-muted)">${timeStr}</span>`:''}<button class="win-close-all" title="${t().closeAll}">&times;</button></div><div class="win-body"></div></div>`;
+
+    // Close all tabs in this group
+    g.querySelector('.win-close-all').addEventListener('click', e => {
+      e.stopPropagation();
+      if (windowId && !tabs.some(t=>t.active)) {
+        msg({action:'closeWindow',windowId});
+      } else {
+        msg({action:'closeTabs',tabIds});
+      }
+      g.style.transform='scale(.95)';g.style.opacity='0';
+      setTimeout(()=>{g.remove();loadTabs()},300);
+    });
     const grid=document.createElement('div');grid.className='tab-grid';
     const dupes=findDupes(tabs);
     tabs.forEach((tab,i)=>grid.appendChild(makeTabCard(tab,i,dupes,windowId)));

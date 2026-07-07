@@ -112,6 +112,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.remove(message.tabId);
     sendResponse({ success: true });
   }
+  if (message.action === 'closeTabs') {
+    chrome.tabs.remove(message.tabIds);
+    sendResponse({ success: true });
+  }
+  if (message.action === 'closeWindow') {
+    chrome.windows.remove(message.windowId);
+    sendResponse({ success: true });
+  }
   if (message.action === 'closeSwitcher') {
     if (switcherTabId) closeSwitcherInTab(switcherTabId);
     sendResponse({ success: true });
