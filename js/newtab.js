@@ -410,26 +410,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel=document.createElement('div');panel.className='audio-panel';panel.id='homeAudioPanel';
     let featured=audible.find(t=>t.id===state.audioCurrentId)||audible.find(t=>t.active)||audible[0];
     state.audioCurrentId=featured.id;
-    const info=state.audioMedia[featured.id]||{currentTime:0,duration:0,paused:false,artwork:null};
+    const info=state.audioMedia[featured.id]||{currentTime:0,duration:0,paused:false,artwork:null,title:null,artist:null,hasMedia:false};
     const isMuted=featured.mutedInfo&&featured.mutedInfo.muted;
     let domain='';try{domain=new URL(featured.url).hostname}catch(e){}
-    const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;
+    const hasDur=info.duration&&isFinite(info.duration)&&info.duration>0;
+    const pct=hasDur?Math.min(100,info.currentTime/info.duration*100):0;
+    const npTitle=info.title||featured.title||'';
+    const npSub=info.artist||domain;
     const cover=info.artwork||(featured.favIconUrl&&featured.favIconUrl.startsWith('http')?featured.favIconUrl:null);
     const playing=featured.audible&&!isMuted;
 
     panel.innerHTML=`
       <div class="audio-panel-header"><span class="audio-panel-eq"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></span><span>${t().nowPlaying}</span></div>
       <div class="audio-cover ${cover?'has-img':'no-img'}">
-        <div class="audio-cover-ph"><img src="${getFav(featured)}" onerror="this.style.display='none'"/><span>${esc((featured.title||'?').trim().substring(0,1)||'?')}</span></div>
+        <div class="audio-cover-ph"><img src="${getFav(featured)}" onerror="this.style.display='none'"/><span>${esc((npTitle||'?').trim().substring(0,1)||'?')}</span></div>
         ${cover?`<img class="audio-cover-img" src="${esc(cover)}" onerror="this.parentNode.classList.remove('has-img');this.parentNode.classList.add('no-img');this.remove()"/>`:''}
         <div class="audio-cover-eq${playing?'':' paused'}"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></div>
       </div>
       <div class="audio-np">
-        <div class="audio-np-title">${esc((featured.title||'').substring(0,50))}</div>
-        <div class="audio-np-domain">${esc(domain)}</div>
+        <div class="audio-np-title">${esc(npTitle.substring(0,50))}</div>
+        <div class="audio-np-domain">${esc(npSub)}</div>
       </div>
-      <div class="audio-progress" id="audioProgress" data-tab-id="${featured.id}"><div class="audio-progress-bar" style="width:${pct}%"></div><div class="audio-progress-knob" style="left:${pct}%"></div></div>
-      <div class="audio-time"><span class="audio-cur">${fmtTime(info.currentTime)}</span><span class="audio-dur">${fmtTime(info.duration)}</span></div>
+      <div class="audio-progress ${hasDur?'':'indeterminate'}" id="audioProgress" data-tab-id="${featured.id}"><div class="audio-progress-bar" style="width:${pct}%"></div><div class="audio-progress-knob" style="left:${pct}%"></div></div>
+      <div class="audio-time"><span class="audio-cur">${hasDur?fmtTime(info.currentTime):(playing?'● LIVE':'--:--')}</span><span class="audio-dur">${hasDur?fmtTime(info.duration):'--:--'}</span></div>
       <div class="audio-controls">
         <button class="audio-ctrl" id="audioPrev" title="${t().prevTrack}"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M4 4h2v12H4zM18 4v12l-9-6z"/></svg></button>
         <button class="audio-ctrl audio-play" id="audioPlay" title="${t().playPause}">${playing?'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><rect x="5" y="4" width="3.5" height="12"/><rect x="11.5" y="4" width="3.5" height="12"/></svg>':'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><path d="M6 4l11 6-11 6z"/></svg>'}</button>
@@ -503,13 +506,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const featTab=state.tabs.find(t=>t.id===featId);
     const isMuted=featTab&&featTab.mutedInfo&&featTab.mutedInfo.muted;
     if(info){
+      const hasDur=info.duration&&isFinite(info.duration)&&info.duration>0;
+      const prog=panel.querySelector('.audio-progress');
       const bar=panel.querySelector('.audio-progress-bar');
       const knob=panel.querySelector('.audio-progress-knob');
-      const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;
-      if(bar)bar.style.width=pct+'%';if(knob)knob.style.left=pct+'%';
-      const cur=panel.querySelector('.audio-cur');if(cur)cur.textContent=fmtTime(info.currentTime);
-      const dur=panel.querySelector('.audio-dur');if(dur)dur.textContent=fmtTime(info.duration);
+      if(prog)prog.classList.toggle('indeterminate',!hasDur);
+      if(hasDur){
+        const pct=Math.min(100,info.currentTime/info.duration*100);
+        if(bar)bar.style.width=pct+'%';if(knob)knob.style.left=pct+'%';
+      }else if(bar){bar.style.width='100%';}
+      const cur=panel.querySelector('.audio-cur');
+      const dur=panel.querySelector('.audio-dur');
       const playing=featTab&&featTab.audible&&!isMuted;
+      if(cur)cur.textContent=hasDur?fmtTime(info.currentTime):(playing?'● LIVE':'--:--');
+      if(dur)dur.textContent=hasDur?fmtTime(info.duration):'--:--';
       const playBtn=panel.querySelector('#audioPlay');
       if(playBtn)playBtn.innerHTML=playing
         ?'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><rect x="5" y="4" width="3.5" height="12"/><rect x="11.5" y="4" width="3.5" height="12"/></svg>'
@@ -521,6 +531,11 @@ document.addEventListener('DOMContentLoaded', () => {
         img.onerror=function(){this.parentNode.classList.remove('has-img');this.parentNode.classList.add('no-img');this.remove()};
         cover.classList.remove('no-img');cover.classList.add('has-img');cover.insertBefore(img,cover.querySelector('.audio-cover-ph'));
       }
+      // title/artist
+      const titleEl=panel.querySelector('.audio-np-title');
+      const subEl=panel.querySelector('.audio-np-domain');
+      if(titleEl&&info.title)titleEl.textContent=info.title.substring(0,50);
+      if(subEl&&info.artist)subEl.textContent=info.artist;
     }
     // mute btn
     const muteBtn=panel.querySelector('#audioMute');
