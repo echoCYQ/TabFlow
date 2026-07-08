@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const I18N = {
     zh: {
       views:'视图', allTabs:'全部标签', byDomain:'按域名', byTime:'按时间', byWindow:'按窗口', byGroup:'按标签组',
-      domains:'域名', windowsLabel:'窗口', settings:'设置',
+      domains:'域名', windowsLabel:'窗口', tabGroupsLabel:'标签组', settings:'设置',
       greetingSub:'高效管理你的标签页', searchPlaceholder:'搜索标签页（标题、URL、域名）...',
       tabs:'个标签', windowsUnit:'个窗口', domainsUnit:'个域名',
       timeAll:'全部', today:'今天',
@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group',
-      domains:'Domains', windowsLabel:'Windows', settings:'Settings',
+      domains:'Domains', windowsLabel:'Windows', tabGroupsLabel:'Tab Groups', settings:'Settings',
       greetingSub:'Manage your tabs efficiently', searchPlaceholder:'Search tabs by title, URL, or domain...',
       tabs:'tabs', windowsUnit:'windows', domainsUnit:'domains',
       timeAll:'All', today:'Today',
@@ -159,6 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const [tabsRes,winsRes] = await Promise.all([msg({action:'getAllTabs'}),msg({action:'getAllWindows'})]);
       state.tabs = tabsRes.tabs||[];
       state.tabGroups = tabsRes.tabGroups||[];
+      console.log('[TabFlow newtab] received tabGroups:', state.tabGroups);
+      console.log('[TabFlow newtab] tabs with groupId:', state.tabs.filter(t=>t.groupId && t.groupId !== -1).map(t=>({id:t.id, title:t.title, groupId:t.groupId})));
       state.windows = (winsRes.windows||[]).filter(w=>w.type==='normal');
       recordTimestamps(); render();
     } catch(e) {
@@ -235,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---- Render ---- */
   function render(){
-    const tabs=getFilteredTabs(); updateStats(tabs); renderDomainList(); renderWindowList();
+    const tabs=getFilteredTabs(); updateStats(tabs); renderDomainList(); renderWindowList(); renderGroupList();
     content.innerHTML='';
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
 
@@ -469,6 +471,27 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.className=`sidebar-btn${state.selectedWindow===win.id?' active':''}`;
       btn.innerHTML=`<svg viewBox="0 0 20 20" width="16" height="16"><rect x="2" y="3" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 7h16" stroke="currentColor" stroke-width="1.5"/></svg><span>${t().window} ${i+1}${win.focused?' ★':''}</span><span class="sidebar-domain-count">${c}</span>`;
       btn.addEventListener('click',()=>{state.view='windows';state.selectedWindow=state.selectedWindow===win.id?null:win.id;document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));document.querySelector('[data-view="windows"]').classList.add('active');render()});
+      el.appendChild(btn);
+    });
+  }
+  function renderGroupList(){
+    const GROUP_COLORS = {grey:'#9ca3af',blue:'#3b82f6',red:'#ef4444',yellow:'#eab308',green:'#22c55e',pink:'#ec4899',purple:'#a855f7',cyan:'#06b6d4',orange:'#f97316'};
+    const el=$('groupList');el.innerHTML=`<div class="sidebar-section-title">${t().tabGroupsLabel}</div>`;
+    if(!state.tabGroups||!state.tabGroups.length){el.style.display='none';return}
+    el.style.display='';
+    state.tabGroups.forEach(group=>{
+      const tabCount=state.tabs.filter(tab=>tab.groupId===group.id).length;
+      if(!tabCount)return;
+      const color=GROUP_COLORS[group.color]||GROUP_COLORS.grey;
+      const title=(group.title&&group.title.trim())?group.title:t().ungrouped;
+      const btn=document.createElement('button');btn.className='sidebar-btn';
+      btn.innerHTML=`<span class="sidebar-group-dot" style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</span><span class="sidebar-domain-count">${tabCount}</span>`;
+      btn.addEventListener('click',()=>{
+        state.view='groups';
+        document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));
+        document.querySelector('[data-view="groups"]').classList.add('active');
+        render();
+      });
       el.appendChild(btn);
     });
   }

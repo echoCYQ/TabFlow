@@ -125,10 +125,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'getAllTabs') {
+    const hasTabGroups = typeof chrome.tabGroups !== 'undefined';
+    console.log('[TabFlow] getAllTabs called, chrome.tabGroups available:', hasTabGroups);
     Promise.all([
       chrome.tabs.query({}),
-      chrome.tabGroups ? chrome.tabGroups.query({}).catch(() => []) : Promise.resolve([])
+      hasTabGroups ? chrome.tabGroups.query({}).catch(e => { console.error('[TabFlow] tabGroups.query error:', e); return []; }) : Promise.resolve([])
     ]).then(([tabs, tabGroups]) => {
+      console.log('[TabFlow] tabs:', tabs.length, 'tabGroups:', tabGroups.length, tabGroups);
       sendResponse({ tabs, tabGroups });
     });
     return true;
