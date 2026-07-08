@@ -199,25 +199,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const medias = Array.from(document.querySelectorAll('audio, video'));
         let best = medias.find(m => !m.paused && !m.ended);
         if (!best) best = medias.find(m => m.currentTime > 0);
+        if (!best) best = medias.find(m => isFinite(m.duration) && m.duration > 0);
         if (!best && medias.length) best = medias[0];
-        const ogImg = document.querySelector('meta[property="og:image"]')?.content || document.querySelector('meta[name="og:image"]')?.content;
+        const ogImg = document.querySelector('meta[property="og:image"]')?.content
+          || document.querySelector('meta[property="og:image:url"]')?.content;
         const twImg = document.querySelector('meta[name="twitter:image"]')?.content;
         const poster = best?.poster;
-        const artwork = poster || ogImg || twImg || null;
-        if (!best && !artwork) return null;
+        let ms = null;
+        try { ms = navigator.mediaSession; } catch (e) {}
+        const art = ms && ms.metadata && ms.metadata.artwork;
+        const msArt = art && art.length ? art[art.length - 1].src : null;
+        const msTitle = ms && ms.metadata ? ms.metadata.title : null;
+        const msArtist = ms && ms.metadata ? ms.metadata.artist : null;
+        const msState = ms ? ms.playbackState : 'none';
+        const artwork = poster || msArt || ogImg || twImg || null;
+        if (!best && !artwork && msState === 'none') return null;
         return {
           currentTime: best ? (best.currentTime || 0) : 0,
           duration: (best && isFinite(best.duration)) ? best.duration : 0,
-          paused: best ? best.paused : true,
+          paused: best ? best.paused : (msState !== 'playing'),
           ended: best ? best.ended : false,
-          artwork
+          artwork, title: msTitle, artist: msArtist, hasMedia: !!best
         };
       }
     }).then(results => {
       let info = null;
       for (const r of results) {
-        if (r.result && !r.result.paused) { info = r.result; break; }
+        if (r.result && r.result.artwork) { info = r.result; break; }
       }
+      if (!info) { for (const r of results) { if (r.result && r.result.hasMedia) { info = r.result; break; } } }
       if (!info) { for (const r of results) { if (r.result) { info = r.result; break; } } }
       sendResponse({ info });
     }).catch(() => sendResponse({ info: null }));

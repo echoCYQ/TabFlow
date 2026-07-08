@@ -778,6 +778,18 @@ body::before {
   opacity:0;transition:opacity .2s,left .35s linear;
 }
 .audio-progress:hover .audio-progress-knob{opacity:1}
+.audio-progress.indeterminate{cursor:default}
+.audio-progress.indeterminate .audio-progress-knob{display:none}
+.audio-progress.indeterminate .audio-progress-bar{
+  width:100%!important;position:relative;overflow:hidden;
+  background:rgba(255,255,255,.08);
+}
+.audio-progress.indeterminate .audio-progress-bar::after{
+  content:'';position:absolute;inset:0;width:35%;
+  background:linear-gradient(90deg,transparent,var(--accent-light),transparent);
+  animation:indeterminate 1.3s ease-in-out infinite;
+}
+@keyframes indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(380%)}}
 @keyframes progShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 .audio-time{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);padding:0 18px;font-variant-numeric:tabular-nums}
 
