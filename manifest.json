@@ -10,7 +10,8 @@
     "storage",
     "activeTab",
     "scripting",
-    "history"
+    "history",
+    "debugger"
   ],
   "host_permissions": [
     "<all_urls>"
