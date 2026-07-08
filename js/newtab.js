@@ -2,8 +2,8 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---- i18n ---- */
   const I18N = {
     zh: {
-      views:'视图', allTabs:'全部标签', byDomain:'按域名', byTime:'按时间', byWindow:'按窗口', byGroup:'按标签组',
-      domains:'域名', windowsLabel:'窗口', tabGroupsLabel:'标签组', settings:'设置',
+      views:'视图', allTabs:'全部标签', byDomain:'按域名', byTime:'按时间', byWindow:'按窗口', byGroup:'按标签组', byBookmark:'收藏夹',
+      domains:'域名', windowsLabel:'窗口', tabGroupsLabel:'标签组', bookmarksLabel:'收藏夹', settings:'设置',
       greetingSub:'高效管理你的标签页', searchPlaceholder:'搜索标签页（标题、URL、域名）...',
       tabs:'个标签', windowsUnit:'个窗口', domainsUnit:'个域名',
       timeAll:'全部', today:'今天',
@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sGroupTabs:'分组 & 标签', sGroupTabsDesc:'控制分组方式、排序和显示内容。',
       sSwitcher:'快速切换', sSwitcherDesc:'在 Chrome 快捷键设置中修改快捷键。',
       sAltRelease:'松开修饰键自动关闭', sCurrentKey:'当前快捷键', sChangeKey:'修改快捷键',
-      sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口', viewGroup:'标签组',
+      sDefaultView:'默认视图', viewAll:'全部', viewDomain:'域名', viewTime:'时间', viewWindow:'窗口', viewGroup:'标签组', viewBookmark:'收藏夹',
       sShowFavicon:'显示图标', sShowDomain:'显示域名', sShowUrl:'显示完整URL',
       sShowTime:'显示时间', sShowActive:'显示活跃标记',
       sDuplicates:'重复标签', sDuplicatesDesc:'自动检测并标记重复标签页。', sHighlightDupes:'高亮重复标签',
@@ -25,15 +25,17 @@ document.addEventListener('DOMContentLoaded', () => {
       noTabs:'没有找到标签页', tryDifferent:'试试其他搜索词', tabsHere:'标签页将显示在这里',
       window:'窗口', current:'当前', tabsUnit:'个标签',
       morningGreet:'早上好 ☀️', noonGreet:'下午好', eveningGreet:'晚上好 🌙', lateGreet:'夜深了',
-      close:'关闭', active:'活跃', closeAll:'关闭全部', closeGroup:'关闭该组', ungrouped:'未分组',
+      close:'关闭', active:'活跃', closeAll:'关闭全部', closeGroup:'关闭该组', ungrouped:'未分组', collapsed:'已折叠',
       last5:'最近 5 分钟', last10:'最近 10 分钟', last30:'最近 30 分钟', last1h:'最近 1 小时', older:'更早',
       weatherLoading:'获取天气中...', weatherFail:'无法获取天气', humidity:'湿度', wind:'风速',
       feelsLike:'体感', sunrise:'日出', sunset:'日落', forecast:'未来天气',
-      mon:'周一', tue:'周二', wed:'周三', thu:'周四', fri:'周五', sat:'周六', sun:'周日'
+      mon:'周一', tue:'周二', wed:'周三', thu:'周四', fri:'周五', sat:'周六', sun:'周日',
+      location:'位置', changeCity:'切换城市', cityPlaceholder:'输入城市名（英文）...', searching:'搜索中...',
+      bookmarks:'收藏夹', openAll:'打开全部', items:'项', folder:'文件夹', noBookmarks:'暂无收藏'
     },
     en: {
-      views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group',
-      domains:'Domains', windowsLabel:'Windows', tabGroupsLabel:'Tab Groups', settings:'Settings',
+      views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
+      domains:'Domains', windowsLabel:'Windows', tabGroupsLabel:'Tab Groups', bookmarksLabel:'Bookmarks', settings:'Settings',
       greetingSub:'Manage your tabs efficiently', searchPlaceholder:'Search tabs by title, URL, or domain...',
       tabs:'tabs', windowsUnit:'windows', domainsUnit:'domains',
       timeAll:'All', today:'Today',
@@ -47,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sGroupTabs:'Groups & Tabs', sGroupTabsDesc:'Control grouping, sorting, and display.',
       sSwitcher:'Quick Switch', sSwitcherDesc:'Change shortcut in Chrome shortcut settings.',
       sAltRelease:'Close on modifier release', sCurrentKey:'Current shortcut', sChangeKey:'Change shortcut',
-      sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window', viewGroup:'Tab Group',
+      sDefaultView:'Default View', viewAll:'All', viewDomain:'Domain', viewTime:'Time', viewWindow:'Window', viewGroup:'Tab Group', viewBookmark:'Bookmarks',
       sShowFavicon:'Show favicon', sShowDomain:'Show domain', sShowUrl:'Show full URL',
       sShowTime:'Show time', sShowActive:'Show active badge',
       sDuplicates:'Duplicates', sDuplicatesDesc:'Detect and mark duplicate tabs.', sHighlightDupes:'Highlight duplicates',
@@ -55,11 +57,13 @@ document.addEventListener('DOMContentLoaded', () => {
       noTabs:'No tabs found', tryDifferent:'Try a different search', tabsHere:'Tabs will appear here',
       window:'Window', current:'Current', tabsUnit:'tabs',
       morningGreet:'Good morning ☀️', noonGreet:'Good afternoon', eveningGreet:'Good evening 🌙', lateGreet:'Late night',
-      close:'Close', active:'ACTIVE', closeAll:'Close all', closeGroup:'Close group', ungrouped:'Ungrouped',
+      close:'Close', active:'ACTIVE', closeAll:'Close all', closeGroup:'Close group', ungrouped:'Ungrouped', collapsed:'Collapsed',
       last5:'Last 5 min', last10:'Last 10 min', last30:'Last 30 min', last1h:'Last 1 hour', older:'Older',
       weatherLoading:'Loading weather...', weatherFail:'Unable to get weather', humidity:'Humidity', wind:'Wind',
       feelsLike:'Feels like', sunrise:'Sunrise', sunset:'Sunset', forecast:'Forecast',
-      mon:'Mon', tue:'Tue', wed:'Wed', thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun'
+      mon:'Mon', tue:'Tue', wed:'Wed', thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun',
+      location:'Location', changeCity:'Change city', cityPlaceholder:'Enter city name...', searching:'Searching...',
+      bookmarks:'Bookmarks', openAll:'Open all', items:'items', folder:'Folder', noBookmarks:'No bookmarks'
     }
   };
 
@@ -248,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---- Render ---- */
   function render(){
-    const tabs=getFilteredTabs(); updateStats(tabs); renderDomainList(); renderWindowList(); renderGroupList();
+    const tabs=getFilteredTabs(); updateStats(tabs); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
     content.innerHTML='';
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
 
@@ -261,6 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'time':renderByTime(tabs,container);break;
       case 'windows':renderByWindow(tabs,container);break;
       case 'groups':renderByGroup(tabs,container);break;
+      case 'bookmarks':renderBookmarks(container);break;
       default:renderAll(tabs,container);
     }
   }
@@ -340,7 +345,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const gInfo = state.tabGroups.find(g => g.id === +gid);
       const gTitle = (gInfo?.title && gInfo.title.trim()) ? gInfo.title : `${t().ungrouped} ${i+1}`;
       const gColor = GROUP_COLORS[gInfo?.color] || GROUP_COLORS.grey;
-      const card = makeWinCard(gTitle, gtabs.length, null, gtabs, null, gColor);
+      const collapsedLabel = gInfo?.collapsed ? ` (${t().collapsed})` : '';
+      const card = makeWinCard(gTitle + collapsedLabel, gtabs.length, null, gtabs, null, gColor);
       card.style.animationDelay = `${i*.05}s`;
       if (isSingle || gtabs.length > 6) card.classList.add('full-width');
       c.appendChild(card);
@@ -508,9 +514,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if(!tabCount)return;
       const color=GROUP_COLORS[group.color]||GROUP_COLORS.grey;
       const title=(group.title&&group.title.trim())?group.title:t().ungrouped;
+      const isCollapsed=group.collapsed;
       const isActive=state.selectedGroup===group.id;
       const btn=document.createElement('button');btn.className=`sidebar-btn${isActive?' active':''}`;
-      btn.innerHTML=`<span class="sidebar-group-dot" style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</span><span class="sidebar-domain-count">${tabCount}</span>`;
+      btn.innerHTML=`<span class="sidebar-group-dot" style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0;${isCollapsed?'opacity:.5':''}"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}${isCollapsed?' <span style="font-size:9px;opacity:.5">▸</span>':''}</span><span class="sidebar-domain-count">${tabCount}</span>`;
       btn.addEventListener('click',()=>{
         state.view='groups';
         state.selectedGroup=state.selectedGroup===group.id?null:group.id;
@@ -520,6 +527,88 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       el.appendChild(btn);
     });
+  }
+
+  /* ---- Bookmarks ---- */
+  async function getBookmarkTree(){
+    try{ return await chrome.bookmarks.getTree(); }catch(e){ return []; }
+  }
+  function renderBookmarkList(){
+    const el=$('bookmarkList');el.innerHTML=`<div class="sidebar-section-title">${t().bookmarksLabel}</div>`;
+    getBookmarkTree().then(tree=>{
+      if(!tree||!tree.length)return;
+      const root=tree[0].children||[];
+      root.forEach(folder=>{
+        if(!folder.children||!folder.children.length)return;
+        const count=countBookmarks(folder);
+        const btn=document.createElement('button');btn.className='sidebar-btn';
+        btn.innerHTML=`<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h4l2 2h8v10H3V4z"/></svg><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(folder.title||t().bookmarks)}</span><span class="sidebar-domain-count">${count}</span>`;
+        btn.addEventListener('click',()=>{
+          state.view='bookmarks';state._bmFolderId=folder.id;
+          document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));
+          document.querySelector('[data-view="bookmarks"]').classList.add('active');
+          render();
+        });
+        el.appendChild(btn);
+      });
+    });
+  }
+  function countBookmarks(node){
+    if(!node.children)return node.url?1:0;
+    return node.children.reduce((s,c)=>s+countBookmarks(c),0);
+  }
+
+  async function renderBookmarks(c){
+    const tree=await getBookmarkTree();
+    if(!tree||!tree.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon">⭐</div><div class="empty-text">${t().noBookmarks}</div></div>`;return}
+    const root=tree[0].children||[];
+    const foldersToShow=state._bmFolderId?root.filter(f=>f.id===state._bmFolderId):root;
+    foldersToShow.forEach((folder,fi)=>{
+      if(!folder.children||!folder.children.length)return;
+      const group=document.createElement('div');group.className='group full-width';
+      group.style.animationDelay=`${fi*.05}s`;
+      group.innerHTML=`<div class="bm-folder-card"><div class="bm-folder-header"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h4l2 2h8v10H3V4z"/></svg><span class="bm-folder-title">${esc(folder.title||t().bookmarks)}</span><span class="win-badge">${countBookmarks(folder)} ${t().items}</span><button class="bm-open-all" title="${t().openAll}">↗</button></div><div class="bm-folder-body"></div></div>`;
+      group.querySelector('.bm-open-all').addEventListener('click',e=>{
+        e.stopPropagation();
+        const urls=collectUrls(folder);
+        urls.slice(0,20).forEach(url=>chrome.tabs.create({url,active:false}));
+      });
+      const body=group.querySelector('.bm-folder-body');
+      renderBookmarkFolder(folder.children,body,0);
+      c.appendChild(group);
+    });
+  }
+  function collectUrls(node){
+    if(node.url)return[node.url];
+    return(node.children||[]).flatMap(collectUrls);
+  }
+  function renderBookmarkFolder(items,container,depth){
+    const grid=document.createElement('div');
+    grid.className=depth===0?'bm-grid':'bm-subfolder-grid';
+    items.forEach((item,i)=>{
+      if(item.url){
+        const card=document.createElement('a');card.className='bm-item';card.href=item.url;
+        card.addEventListener('click',e=>{e.preventDefault();chrome.tabs.create({url:item.url})});
+        let domain='';try{domain=new URL(item.url).hostname}catch(e){}
+        const fav=item.url.startsWith('http')?`https://www.google.com/s2/favicons?domain=${domain}&sz=32`:'data:image/svg+xml,'+encodeURIComponent(fbSvg(item.title));
+        card.innerHTML=`<img class="bm-favicon" src="${fav}" onerror="this.style.display='none'"/><div class="bm-item-info"><span class="bm-item-title">${esc(item.title||domain)}</span><span class="bm-item-url">${esc(domain)}</span></div>`;
+        grid.appendChild(card);
+      } else if(item.children&&item.children.length){
+        const sub=document.createElement('div');sub.className='bm-subfolder';
+        const header=document.createElement('div');header.className='bm-subfolder-header';
+        header.innerHTML=`<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h4l2 2h8v10H3V4z"/></svg><span>${esc(item.title)}</span><span class="sidebar-domain-count">${countBookmarks(item)}</span>`;
+        let expanded=depth<1;
+        const subBody=document.createElement('div');subBody.className='bm-subfolder-body';
+        if(!expanded)subBody.style.display='none';
+        header.style.cursor='pointer';
+        header.addEventListener('click',()=>{expanded=!expanded;subBody.style.display=expanded?'':'none';header.classList.toggle('expanded',expanded)});
+        if(expanded)header.classList.add('expanded');
+        renderBookmarkFolder(item.children,subBody,depth+1);
+        sub.appendChild(header);sub.appendChild(subBody);
+        grid.appendChild(sub);
+      }
+    });
+    container.appendChild(grid);
   }
 
   /* ---- Stats & Clock ---- */
@@ -564,6 +653,14 @@ document.addEventListener('DOMContentLoaded', () => {
         <button class="time-popup-close">&times;</button>
         <div class="time-popup-clock" id="popupClock">${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}</div>
         <div class="time-popup-date">${fullDate}</div>
+        <div class="time-popup-location" id="popupLocation">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
+          <span id="locationName">${t().weatherLoading}</span>
+        </div>
+        <div class="time-popup-city-row" id="cityRow" style="display:none">
+          <input class="time-popup-city-input" id="cityInput" type="text" placeholder="${t().cityPlaceholder}"/>
+          <button class="time-popup-city-btn" id="citySearchBtn">→</button>
+        </div>
         <div class="time-popup-divider"></div>
         <div class="time-popup-weather" id="popupWeather">
           <div class="weather-loading"><div class="weather-spinner"></div><span>${t().weatherLoading}</span></div>
@@ -581,7 +678,68 @@ document.addEventListener('DOMContentLoaded', () => {
     },1000);
     overlay._clockTimer=clockTimer;
 
-    fetchWeather(overlay.querySelector('#popupWeather'));
+    const locationEl=overlay.querySelector('#popupLocation');
+    const cityRow=overlay.querySelector('#cityRow');
+    const cityInput=overlay.querySelector('#cityInput');
+    const citySearchBtn=overlay.querySelector('#citySearchBtn');
+
+    locationEl.style.cursor='pointer';
+    locationEl.addEventListener('click',()=>{
+      cityRow.style.display=cityRow.style.display==='none'?'flex':'none';
+      if(cityRow.style.display==='flex')cityInput.focus();
+    });
+
+    citySearchBtn.addEventListener('click',()=>searchCity(cityInput.value,overlay));
+    cityInput.addEventListener('keydown',e=>{if(e.key==='Enter')searchCity(cityInput.value,overlay)});
+
+    fetchWeatherAuto(overlay);
+  }
+
+  async function searchCity(name,overlay){
+    if(!name.trim())return;
+    const container=overlay.querySelector('#popupWeather');
+    const locEl=overlay.querySelector('#locationName');
+    container.innerHTML=`<div class="weather-loading"><div class="weather-spinner"></div><span>${t().searching}</span></div>`;
+    try{
+      const geoRes=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${state.settings.lang==='zh'?'zh':'en'}`);
+      const geoData=await geoRes.json();
+      if(!geoData.results||!geoData.results.length){container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`;return}
+      const city=geoData.results[0];
+      locEl.textContent=`${city.name}, ${city.country||''}`;
+      state.settings.weatherLat=city.latitude;
+      state.settings.weatherLon=city.longitude;
+      state.settings.weatherCity=city.name+(city.country?', '+city.country:'');
+      saveSettings();
+      await fetchWeatherByCoords(city.latitude,city.longitude,container);
+    }catch(e){container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`}
+  }
+
+  async function fetchWeatherAuto(overlay){
+    const container=overlay.querySelector('#popupWeather');
+    const locEl=overlay.querySelector('#locationName');
+
+    if(state.settings.weatherLat&&state.settings.weatherLon){
+      locEl.textContent=state.settings.weatherCity||`${state.settings.weatherLat.toFixed(2)}, ${state.settings.weatherLon.toFixed(2)}`;
+      await fetchWeatherByCoords(state.settings.weatherLat,state.settings.weatherLon,container);
+      return;
+    }
+
+    try{
+      const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:8000}));
+      const {latitude:lat,longitude:lon}=pos.coords;
+      try{
+        const geoRes=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=&latitude=${lat}&longitude=${lon}&count=1`);
+        const revRes=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&timezone=auto`);
+        const revData=await revRes.json();
+        locEl.textContent=revData.timezone?revData.timezone.replace(/_/g,' ').replace(/\//g,' / '):`${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      }catch(e){
+        locEl.textContent=`${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      }
+      await fetchWeatherByCoords(lat,lon,container);
+    }catch(e){
+      locEl.textContent=t().changeCity;
+      container.innerHTML=`<div class="weather-fail">${t().weatherFail}<br><span style="font-size:11px;opacity:.6">${state.settings.lang==='zh'?'点击位置切换城市':'Click location to change city'}</span></div>`;
+    }
   }
 
   function closeTimePopup(overlay){
@@ -591,10 +749,8 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(()=>overlay.remove(),350);
   }
 
-  async function fetchWeather(container){
+  async function fetchWeatherByCoords(lat,lon,container){
     try{
-      const pos = await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:5000}));
-      const {latitude:lat,longitude:lon}=pos.coords;
       const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
       const data=await res.json();
       const cur=data.current;

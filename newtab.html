@@ -40,6 +40,10 @@
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="16" height="6" rx="2"/><rect x="2" y="12" width="10" height="6" rx="2"/></svg>
           <span data-i18n="byGroup">按标签组</span>
         </button>
+        <button class="sidebar-btn" data-view="bookmarks">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2h10a1 1 0 011 1v14l-6-3-6 3V3a1 1 0 011-1z"/></svg>
+          <span data-i18n="byBookmark">收藏夹</span>
+        </button>
       </div>
 
       <div class="sidebar-section" id="domainList">
@@ -52,6 +56,10 @@
 
       <div class="sidebar-section" id="groupList">
         <div class="sidebar-section-title" data-i18n="tabGroupsLabel">标签组</div>
+      </div>
+
+      <div class="sidebar-section" id="bookmarkList">
+        <div class="sidebar-section-title" data-i18n="bookmarksLabel">收藏夹</div>
       </div>
 
       <div class="sidebar-bottom">
@@ -223,6 +231,7 @@
               <button class="stg-btn" data-val="time" data-i18n="viewTime">时间</button>
               <button class="stg-btn" data-val="windows" data-i18n="viewWindow">窗口</button>
               <button class="stg-btn" data-val="groups" data-i18n="viewGroup">标签组</button>
+              <button class="stg-btn" data-val="bookmarks" data-i18n="viewBookmark">收藏夹</button>
             </div>
           </div>
           <div class="settings-row">

@@ -6,6 +6,7 @@
   "permissions": [
     "tabs",
     "tabGroups",
+    "bookmarks",
     "storage",
     "activeTab",
     "scripting"
