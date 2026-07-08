@@ -1,6 +1,62 @@
 const tabThumbnails = {};
 let switcherTabId = null;
 
+/* ---- CDP Media domain monitoring (chrome.debugger) ---- */
+const mediaPlayers = {};   // tabId -> { props:{}, paused, playerId }
+const attachedTabs = new Set();
+
+chrome.debugger.onDetach.addListener((source) => {
+  if (source && source.tabId != null) { attachedTabs.delete(source.tabId); delete mediaPlayers[source.tabId]; }
+});
+
+chrome.debugger.onMessage.addListener((source, method, params) => {
+  if (!source || source.tabId == null) return;
+  const tabId = source.tabId;
+  if (method === 'Media.playersCreated') {
+    (params.players || []).forEach(pid => {
+      const m = mediaPlayers[tabId] || (mediaPlayers[tabId] = { props:{}, paused:true, playerId:pid });
+      m.playerId = pid;
+    });
+  } else if (method === 'Media.playerPropertiesChanged') {
+    if (!params.playerId) return;
+    const m = mediaPlayers[tabId] || (mediaPlayers[tabId] = { props:{}, paused:true, playerId:params.playerId });
+    m.playerId = params.playerId;
+    (params.properties || []).forEach(p => { if (p && p.name) m.props[p.name.toLowerCase()] = p.value; });
+  } else if (method === 'Media.playerEventsAdded') {
+    const m = mediaPlayers[tabId]; if (!m) return;
+    (params.events || []).forEach(e => {
+      const v = (e.value || '').toLowerCase();
+      if (v === 'play' || v === 'playing') m.paused = false;
+      else if (v === 'pause' || v === 'ended') m.paused = true;
+    });
+  }
+});
+
+async function attachMediaTab(tabId) {
+  if (attachedTabs.has(tabId)) return true;
+  try { await chrome.debugger.attach({ tabId }, '1.3'); attachedTabs.add(tabId); }
+  catch (e) { /* already attached or restricted page */ }
+  try { await chrome.debugger.sendCommand({ tabId }, 'Media.enable'); } catch (e) {}
+  return attachedTabs.has(tabId);
+}
+async function detachMediaTab(tabId) {
+  if (!attachedTabs.has(tabId)) return;
+  try { await chrome.debugger.detach({ tabId }); } catch (e) {}
+  attachedTabs.delete(tabId); delete mediaPlayers[tabId];
+}
+function cdpInfo(tabId) {
+  const m = mediaPlayers[tabId]; if (!m || !m.props) return null;
+  let duration = 0, currentTime = 0, muted = false, poster = null;
+  for (const [k, v] of Object.entries(m.props)) {
+    const kl = k.toLowerCase();
+    if (kl.includes('duration')) { const x = parseFloat(v); if (isFinite(x) && x > duration) duration = x; }
+    else if (kl.includes('current') || kl === 'time' || kl === 'position' || kl.includes('playtime')) { const x = parseFloat(v); if (isFinite(x) && x > currentTime) currentTime = x; }
+    else if (kl.includes('muted')) muted = (v === true || v === 'true');
+    else if (kl.includes('poster')) poster = (typeof v === 'string' ? v : null);
+  }
+  return { currentTime, duration, paused: m.paused, ended: false, artwork: poster, hasMedia: duration > 0 || currentTime > 0 };
+}
+
 async function captureTab(tabId, windowId) {
   try {
     const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 50 });
@@ -168,6 +224,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.update(message.tabId, { muted: message.muted });
     sendResponse({ success: true });
   }
+  if (message.action === 'attachMedia') {
+    attachMediaTab(message.tabId).then(ok => sendResponse({ success: ok }));
+    return true;
+  }
+  if (message.action === 'detachMedia') {
+    detachMediaTab(message.tabId).then(() => sendResponse({ success: true }));
+    return true;
+  }
   if (message.action === 'mediaTogglePlay') {
     chrome.scripting.executeScript({
       target: { tabId: message.tabId, allFrames: true },
@@ -193,6 +257,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'getMediaInfo') {
+    if (attachedTabs.has(message.tabId)) {
+      sendResponse({ info: cdpInfo(message.tabId) });
+      return;
+    }
     chrome.scripting.executeScript({
       target: { tabId: message.tabId, allFrames: true },
       func: () => {

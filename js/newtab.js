@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null
+    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, mediaDebugTabs:new Set()
   };
 
   const $=id=>document.getElementById(id);
@@ -377,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     c.appendChild(body);
 
-    if(audible.length)startAudioPoll();
+    if(audible.length && !audioPollTimer)startAudioPoll();
   }
 
   async function loadTodayStats(){
@@ -490,12 +490,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let audioPollTimer=null;
   function startAudioPoll(){stopAudioPoll();audioPollTimer=setInterval(pollAudioMedia,1000);pollAudioMedia();}
-  function stopAudioPoll(){if(audioPollTimer){clearInterval(audioPollTimer);audioPollTimer=null}}
+  async function stopAudioPoll(){if(audioPollTimer){clearInterval(audioPollTimer);audioPollTimer=null}await detachAllMedia()}
+  function detachAllMedia(){const ids=[...state.mediaDebugTabs];state.mediaDebugTabs.clear();return Promise.all(ids.map(id=>msg({action:'detachMedia',tabId:id}).catch(()=>{})))}
   async function pollAudioMedia(){
     const audible=state.tabs.filter(t=>t.audible);
     if(!audible.length){stopAudioPoll();return;}
+    // detach tabs no longer audible
+    for(const id of [...state.mediaDebugTabs]){
+      if(!audible.some(t=>t.id===id)){state.mediaDebugTabs.delete(id);msg({action:'detachMedia',tabId:id}).catch(()=>{});}
+    }
     await Promise.all(audible.map(async tab=>{
-      try{const res=await msg({action:'getMediaInfo',tabId:tab.id});if(res&&res.info)state.audioMedia[tab.id]=res.info;else delete state.audioMedia[tab.id];}catch(e){}
+      try{
+        let res=await msg({action:'getMediaInfo',tabId:tab.id});
+        const csInfo=res&&res.info;
+        const hasProgress=csInfo&&csInfo.duration>0;
+        // content-script couldn't get progress -> attach debugger (CDP Media)
+        if(!hasProgress&&!state.mediaDebugTabs.has(tab.id)){
+          const att=await msg({action:'attachMedia',tabId:tab.id});
+          if(att&&att.success){state.mediaDebugTabs.add(tab.id);await new Promise(r=>setTimeout(r,500));}
+        }
+        let info=csInfo;
+        if(state.mediaDebugTabs.has(tab.id)){
+          const r2=await msg({action:'getMediaInfo',tabId:tab.id});
+          if(r2&&r2.info){info=r2.info;
+            // merge content-script artwork/title/artist if CDP lacks them
+            if(csInfo){if(!info.artwork&&csInfo.artwork)info.artwork=csInfo.artwork;if(!info.title&&csInfo.title)info.title=csInfo.title;if(!info.artist&&csInfo.artist)info.artist=csInfo.artist;}
+          }
+        }
+        if(info)state.audioMedia[tab.id]=info;else delete state.audioMedia[tab.id];
+      }catch(e){}
     }));
     updateAudioPanel();
   }
