@@ -31,7 +31,12 @@ document.addEventListener('DOMContentLoaded', () => {
       feelsLike:'体感', sunrise:'日出', sunset:'日落', forecast:'未来天气',
       mon:'周一', tue:'周二', wed:'周三', thu:'周四', fri:'周五', sat:'周六', sun:'周日',
       location:'位置', changeCity:'切换城市', cityPlaceholder:'输入城市名（英文）...', searching:'搜索中...',
-      bookmarks:'收藏夹', openAll:'打开全部', items:'项', folder:'文件夹', noBookmarks:'暂无收藏'
+      bookmarks:'收藏夹', openAll:'打开全部', items:'项', folder:'文件夹', noBookmarks:'暂无收藏',
+      sShowSeconds:'显示秒', sShowDate:'显示日期',
+      sWeatherCity:'天气城市', weatherCityPlaceholder:'输入城市名（英文）...', weatherCityNone:'未设置',
+      searchPlaceholderBookmarks:'搜索收藏（标题、URL、域名）...', searchHintTabs:'标签页', searchHintBookmarks:'收藏',
+      bmByDomain:'按域名', bmByFolder:'按文件夹',
+      nowPlaying:'正在播放', noAudio:'暂无播放', muted:'已静音', mute:'静音', unmute:'取消静音'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -63,7 +68,12 @@ document.addEventListener('DOMContentLoaded', () => {
       feelsLike:'Feels like', sunrise:'Sunrise', sunset:'Sunset', forecast:'Forecast',
       mon:'Mon', tue:'Tue', wed:'Wed', thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun',
       location:'Location', changeCity:'Change city', cityPlaceholder:'Enter city name...', searching:'Searching...',
-      bookmarks:'Bookmarks', openAll:'Open all', items:'items', folder:'Folder', noBookmarks:'No bookmarks'
+      bookmarks:'Bookmarks', openAll:'Open all', items:'items', folder:'Folder', noBookmarks:'No bookmarks',
+      sShowSeconds:'Show seconds', sShowDate:'Show date',
+      sWeatherCity:'Weather City', weatherCityPlaceholder:'Enter city name...', weatherCityNone:'Not set',
+      searchPlaceholderBookmarks:'Search bookmarks by title, URL, or domain...', searchHintTabs:'Tabs', searchHintBookmarks:'Bookmarks',
+      bmByDomain:'By domain', bmByFolder:'By folder',
+      nowPlaying:'Now Playing', noAudio:'No audio playing', muted:'Muted', mute:'Mute', unmute:'Unmute'
     }
   };
 
@@ -71,13 +81,14 @@ document.addEventListener('DOMContentLoaded', () => {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
     cardGap:8, cardCols:5, particles:true, defaultView:'all',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
-    highlightDupes:true, altReleaseClose:true
+    highlightDupes:true, altReleaseClose:true,
+    showSeconds:false, showDate:true
   };
 
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null
+    settings:{...DEFAULTS}, weather:null, bmSubView:'folder'
   };
 
   const $=id=>document.getElementById(id);
@@ -124,6 +135,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (lang[key]) el.placeholder = lang[key];
     });
     updateGreeting();
+    updateSearchContext();
+  }
+
+  function updateSearchContext(){
+    const isBookmarks=state.view==='bookmarks';
+    const input=$('searchInput');
+    input.placeholder=isBookmarks?t().searchPlaceholderBookmarks:t().searchPlaceholder;
+    const badge=$('searchContextBadge');
+    if(badge)badge.textContent=isBookmarks?t().searchHintBookmarks:t().searchHintTabs;
   }
 
   /* ---- Settings ---- */
@@ -151,6 +171,9 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showDomain',s.showDomain); syncCB('showUrl',s.showUrl);
     syncCB('showTime',s.showTime); syncCB('showActive',s.showActive); syncCB('highlightDupes',s.highlightDupes);
     syncCB('altReleaseToggle',s.altReleaseClose);
+    syncCB('showSeconds',s.showSeconds); syncCB('showDateToggle',s.showDate);
+    const cityDisplay=$('weatherCityDisplay');
+    if(cityDisplay)cityDisplay.textContent=s.weatherCity||t().weatherCityNone;
 
     document.querySelectorAll('.theme-card').forEach(c=>c.classList.toggle('active',c.dataset.theme===s.theme));
     document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
@@ -190,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click',()=>{
         document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));
         btn.classList.add('active'); state.view=btn.dataset.view;
-        state.selectedDomain=null; state.selectedWindow=null; state.selectedGroup=null; render();
+        state.selectedDomain=null; state.selectedWindow=null; state.selectedGroup=null; updateSearchContext(); render();
       });
     });
 
@@ -223,6 +246,29 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showTime',v=>{state.settings.showTime=v;applyAndSave();render()});
     bindCB('showActive',v=>{state.settings.showActive=v;applyAndSave();render()});
     bindCB('highlightDupes',v=>{state.settings.highlightDupes=v;applyAndSave();render()});
+    bindCB('showSeconds',v=>{state.settings.showSeconds=v;applyAndSave();updateClock()});
+    bindCB('showDateToggle',v=>{state.settings.showDate=v;applyAndSave();updateClock()});
+
+    const weatherCityDisplay=$('weatherCityDisplay');
+    const weatherCitySetting=$('weatherCitySetting');
+    const weatherCityInput=$('weatherCityInput');
+    const weatherCitySaveBtn=$('weatherCitySaveBtn');
+    if(weatherCityDisplay){
+      weatherCityDisplay.style.cursor='pointer';
+      weatherCityDisplay.addEventListener('click',()=>{weatherCitySetting.classList.toggle('editing');if(weatherCitySetting.classList.contains('editing'))weatherCityInput.focus()});
+      weatherCitySaveBtn.addEventListener('click',async()=>{
+        const name=weatherCityInput.value.trim();if(!name)return;
+        weatherCitySaveBtn.textContent='...';
+        const result=await geocodeCity(name);
+        weatherCitySaveBtn.textContent='✓';
+        if(result){
+          state.settings.weatherLat=result.lat;state.settings.weatherLon=result.lon;state.settings.weatherCity=result.displayName;
+          saveSettings();weatherCityDisplay.textContent=result.displayName;
+        }
+        weatherCitySetting.classList.remove('editing');weatherCityInput.value='';
+      });
+      weatherCityInput.addEventListener('keydown',e=>{if(e.key==='Enter')weatherCitySaveBtn.click()});
+    }
 
     const changeKeyBtn = document.getElementById('changeKeyBtn');
     if (changeKeyBtn) changeKeyBtn.addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
@@ -231,6 +277,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('timeDisplay').addEventListener('click',showTimePopup);
     $('dateDisplay').style.cursor='pointer';
     $('dateDisplay').addEventListener('click',showTimePopup);
+
+    $('audioIndicator').addEventListener('click',showAudioPopup);
 
     chrome.tabs.onCreated?.addListener(()=>loadTabs());
     chrome.tabs.onRemoved?.addListener(()=>setTimeout(loadTabs,200));
@@ -252,8 +300,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---- Render ---- */
   function render(){
-    const tabs=getFilteredTabs(); updateStats(tabs); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
+    const tabs=getFilteredTabs(); updateStats(tabs); updateAudioIndicator(); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
     content.innerHTML='';
+
+    if(state.view==='bookmarks'){
+      const container=document.createElement('div');container.className='group-container';content.appendChild(container);
+      renderBookmarks(container);return;
+    }
+
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
 
     const container=document.createElement('div');
@@ -265,7 +319,6 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'time':renderByTime(tabs,container);break;
       case 'windows':renderByWindow(tabs,container);break;
       case 'groups':renderByGroup(tabs,container);break;
-      case 'bookmarks':renderBookmarks(container);break;
       default:renderAll(tabs,container);
     }
   }
@@ -533,6 +586,25 @@ document.addEventListener('DOMContentLoaded', () => {
   async function getBookmarkTree(){
     try{ return await chrome.bookmarks.getTree(); }catch(e){ return []; }
   }
+
+  function filterBookmarkNodes(nodes,query){
+    if(!query)return nodes;
+    const q=query.toLowerCase();
+    return nodes.map(node=>{
+      if(node.url)return(node.title||'').toLowerCase().includes(q)||(node.url||'').toLowerCase().includes(q)?node:null;
+      if(node.children){
+        const filtered=filterBookmarkNodes(node.children,query).filter(Boolean);
+        return filtered.length?{...node,children:filtered}:null;
+      }
+      return null;
+    }).filter(Boolean);
+  }
+
+  function collectAllBookmarks(nodes){
+    const result=[];
+    (nodes||[]).forEach(n=>{if(n.url)result.push(n);else if(n.children)result.push(...collectAllBookmarks(n.children))});
+    return result;
+  }
   function renderBookmarkList(){
     const el=$('bookmarkList');el.innerHTML=`<div class="sidebar-section-title">${t().bookmarksLabel}</div>`;
     getBookmarkTree().then(tree=>{
@@ -562,7 +634,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const tree=await getBookmarkTree();
     if(!tree||!tree.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon">⭐</div><div class="empty-text">${t().noBookmarks}</div></div>`;return}
     const root=tree[0].children||[];
-    const foldersToShow=state._bmFolderId?root.filter(f=>f.id===state._bmFolderId):root;
+    let foldersToShow=state._bmFolderId?root.filter(f=>f.id===state._bmFolderId):root;
+
+    if(state.search){
+      foldersToShow=foldersToShow.map(f=>{
+        if(!f.children)return f;
+        const filtered=filterBookmarkNodes(f.children,state.search);
+        return filtered.length?{...f,children:filtered}:null;
+      }).filter(Boolean);
+      if(!foldersToShow.length){c.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noBookmarks}</div><div class="empty-sub">${t().tryDifferent}</div></div>`;return}
+    }
+
+    const toggle=document.createElement('div');toggle.className='bm-view-toggle';
+    toggle.innerHTML=`<button class="bm-view-btn${state.bmSubView==='folder'?' active':''}" data-bm-view="folder">${t().bmByFolder}</button><button class="bm-view-btn${state.bmSubView==='domain'?' active':''}" data-bm-view="domain">${t().bmByDomain}</button>`;
+    toggle.querySelectorAll('.bm-view-btn').forEach(btn=>{
+      btn.addEventListener('click',()=>{state.bmSubView=btn.dataset.bmView;render()});
+    });
+    c.appendChild(toggle);
+
+    if(state.bmSubView==='domain'){
+      const allBm=collectAllBookmarks(foldersToShow);
+      const groups={};
+      allBm.forEach(bm=>{let d='Other';try{d=new URL(bm.url).hostname||'Other'}catch(e){}(groups[d]=groups[d]||[]).push(bm)});
+      Object.entries(groups).sort((a,b)=>b[1].length-a[1].length).forEach(([domain,bms],i)=>{
+        const group=document.createElement('div');group.className='group';group.style.animationDelay=`${i*.05}s`;
+        if(bms.length>6)group.classList.add('full-width');
+        const header=document.createElement('div');header.className='bm-folder-header';
+        let fav='';try{fav=`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}catch(e){}
+        header.innerHTML=`<img class="sidebar-domain-favicon" src="${fav}" onerror="this.style.display='none'" style="width:16px;height:16px"/><span class="bm-folder-title">${esc(domain)}</span><span class="win-badge">${bms.length} ${t().items}</span>`;
+        group.appendChild(header);
+        const grid=document.createElement('div');grid.className='bm-grid';
+        bms.forEach(bm=>{
+          const card=document.createElement('a');card.className='bm-item';card.href=bm.url;
+          card.addEventListener('click',e=>{e.preventDefault();chrome.tabs.create({url:bm.url})});
+          const bmFav=bm.url.startsWith('http')?`https://www.google.com/s2/favicons?domain=${domain}&sz=32`:'data:image/svg+xml,'+encodeURIComponent(fbSvg(bm.title));
+          card.innerHTML=`<img class="bm-favicon" src="${bmFav}" onerror="this.style.display='none'"/><div class="bm-item-info"><span class="bm-item-title">${esc(bm.title||domain)}</span><span class="bm-item-url">${esc(domain)}</span></div>`;
+          grid.appendChild(card);
+        });
+        group.appendChild(grid);c.appendChild(group);
+      });
+      return;
+    }
+
     foldersToShow.forEach((folder,fi)=>{
       if(!folder.children||!folder.children.length)return;
       const group=document.createElement('div');group.className='group full-width';
@@ -617,14 +730,69 @@ document.addEventListener('DOMContentLoaded', () => {
     const d=new Set();tabs.forEach(t=>{try{d.add(new URL(t.url).hostname)}catch(e){}});$('domainCount').textContent=d.size;
   }
   function updateClock(){
-    const n=new Date();
-    $('timeDisplay').textContent=`${p(n.getHours())}:${p(n.getMinutes())}`;
-    const days=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const months=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    $('dateDisplay').textContent=`${days[n.getDay()]} ${months[n.getMonth()]}${n.getDate()}日`;
+    const n=new Date();const s=state.settings;
+    let timeStr=`${p(n.getHours())}:${p(n.getMinutes())}`;
+    if(s.showSeconds)timeStr+=`:${p(n.getSeconds())}`;
+    $('timeDisplay').textContent=timeStr;
+    const days=s.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const months=s.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    $('dateDisplay').textContent=s.lang==='zh'?`${days[n.getDay()]} ${months[n.getMonth()]}${n.getDate()}日`:`${days[n.getDay()]} ${months[n.getMonth()]} ${n.getDate()}`;
+    $('dateDisplay').style.display=s.showDate?'':'none';
   }
   function p(n){return String(n).padStart(2,'0')}
   function updateGreeting(){const h=new Date().getHours();let g=t().eveningGreet;if(h<6)g=t().lateGreet;else if(h<12)g=t().morningGreet;else if(h<18)g=t().noonGreet;$('greeting').textContent=g}
+
+  function updateAudioIndicator(){
+    const audibleTabs=state.tabs.filter(tab=>tab.audible);
+    const indicator=$('audioIndicator');
+    if(!audibleTabs.length){indicator.style.display='none';return}
+    indicator.style.display='flex';
+    const info=$('audioInfo');
+    info.textContent=audibleTabs.length===1?(audibleTabs[0].title||'').substring(0,30):`${audibleTabs.length} ${t().nowPlaying}`;
+  }
+
+  function showAudioPopup(){
+    if(document.getElementById('audio-popup'))document.getElementById('audio-popup').remove();
+    const audibleTabs=state.tabs.filter(tab=>tab.audible);
+    if(!audibleTabs.length)return;
+    const popup=document.createElement('div');popup.id='audio-popup';popup.className='audio-popup';
+    const indicator=$('audioIndicator');
+    const rect=indicator.getBoundingClientRect();
+    popup.style.top=(rect.bottom+8)+'px';popup.style.right=(window.innerWidth-rect.right)+'px';
+
+    let html=`<div class="audio-popup-title">${t().nowPlaying}</div>`;
+    audibleTabs.forEach(tab=>{
+      let domain='';try{domain=new URL(tab.url).hostname}catch(e){}
+      const fav=getFav(tab);
+      const isMuted=tab.mutedInfo&&tab.mutedInfo.muted;
+      html+=`<div class="audio-tab-item" data-tab-id="${tab.id}" data-win-id="${tab.windowId}">
+        <img class="audio-tab-icon" src="${fav}" onerror="this.style.display='none'"/>
+        <div class="audio-tab-info"><div class="audio-tab-title">${esc((tab.title||'').substring(0,40))}</div><div class="audio-tab-domain">${esc(domain)}</div></div>
+        <button class="audio-mute-btn${isMuted?' muted':''}" data-tab-id="${tab.id}" data-muted="${isMuted}" title="${isMuted?t().unmute:t().mute}">${isMuted?'🔇':'🔊'}</button>
+      </div>`;
+    });
+    popup.innerHTML=html;
+
+    popup.querySelectorAll('.audio-tab-item').forEach(item=>{
+      item.addEventListener('click',e=>{
+        if(e.target.closest('.audio-mute-btn'))return;
+        msg({action:'switchToTab',tabId:+item.dataset.tabId,windowId:+item.dataset.winId});
+      });
+    });
+    popup.querySelectorAll('.audio-mute-btn').forEach(btn=>{
+      btn.addEventListener('click',e=>{
+        e.stopPropagation();
+        const muted=btn.dataset.muted==='true';
+        msg({action:'muteTab',tabId:+btn.dataset.tabId,muted:!muted});
+        btn.dataset.muted=String(!muted);btn.textContent=!muted?'🔇':'🔊';btn.title=!muted?t().unmute:t().mute;
+        btn.classList.toggle('muted',!muted);
+      });
+    });
+
+    document.body.appendChild(popup);
+    const closePopup=e=>{if(!popup.contains(e.target)&&e.target!==$('audioIndicator')&&!$('audioIndicator').contains(e.target)){popup.remove();document.removeEventListener('click',closePopup)}};
+    setTimeout(()=>document.addEventListener('click',closePopup),10);
+  }
   function getTimeAgo(ts){const m=Math.floor((Date.now()-ts)/60000);if(m<1)return t().justNow;if(m<60)return m+t().mAgo;const h=Math.floor(m/60);if(h<24)return h+t().hAgo;return Math.floor(h/24)+t().dAgo}
 
   function createParticles(){
@@ -695,22 +863,30 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchWeatherAuto(overlay);
   }
 
+  async function geocodeCity(name){
+    const geoRes=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${state.settings.lang==='zh'?'zh':'en'}`);
+    const geoData=await geoRes.json();
+    if(!geoData.results||!geoData.results.length)return null;
+    const city=geoData.results[0];
+    return{lat:city.latitude,lon:city.longitude,displayName:city.name+(city.country?', '+city.country:'')};
+  }
+
   async function searchCity(name,overlay){
     if(!name.trim())return;
     const container=overlay.querySelector('#popupWeather');
     const locEl=overlay.querySelector('#locationName');
     container.innerHTML=`<div class="weather-loading"><div class="weather-spinner"></div><span>${t().searching}</span></div>`;
     try{
-      const geoRes=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${state.settings.lang==='zh'?'zh':'en'}`);
-      const geoData=await geoRes.json();
-      if(!geoData.results||!geoData.results.length){container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`;return}
-      const city=geoData.results[0];
-      locEl.textContent=`${city.name}, ${city.country||''}`;
-      state.settings.weatherLat=city.latitude;
-      state.settings.weatherLon=city.longitude;
-      state.settings.weatherCity=city.name+(city.country?', '+city.country:'');
+      const result=await geocodeCity(name);
+      if(!result){container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`;return}
+      locEl.textContent=result.displayName;
+      state.settings.weatherLat=result.lat;
+      state.settings.weatherLon=result.lon;
+      state.settings.weatherCity=result.displayName;
       saveSettings();
-      await fetchWeatherByCoords(city.latitude,city.longitude,container);
+      const cityDisplay=$('weatherCityDisplay');
+      if(cityDisplay)cityDisplay.textContent=result.displayName;
+      await fetchWeatherByCoords(result.lat,result.lon,container);
     }catch(e){container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`}
   }
 

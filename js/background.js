@@ -164,6 +164,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message.action === 'muteTab') {
+    chrome.tabs.update(message.tabId, { muted: message.muted });
+    sendResponse({ success: true });
+  }
 });
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));
