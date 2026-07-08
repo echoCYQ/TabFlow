@@ -26,7 +26,10 @@ document.addEventListener('DOMContentLoaded', () => {
       window:'窗口', current:'当前', tabsUnit:'个标签',
       morningGreet:'早上好 ☀️', noonGreet:'下午好', eveningGreet:'晚上好 🌙', lateGreet:'夜深了',
       close:'关闭', active:'活跃', closeAll:'关闭全部', closeGroup:'关闭该组', ungrouped:'未分组',
-      last5:'最近 5 分钟', last10:'最近 10 分钟', last30:'最近 30 分钟', last1h:'最近 1 小时', older:'更早'
+      last5:'最近 5 分钟', last10:'最近 10 分钟', last30:'最近 30 分钟', last1h:'最近 1 小时', older:'更早',
+      weatherLoading:'获取天气中...', weatherFail:'无法获取天气', humidity:'湿度', wind:'风速',
+      feelsLike:'体感', sunrise:'日出', sunset:'日落', forecast:'未来天气',
+      mon:'周一', tue:'周二', wed:'周三', thu:'周四', fri:'周五', sat:'周六', sun:'周日'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group',
@@ -53,7 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
       window:'Window', current:'Current', tabsUnit:'tabs',
       morningGreet:'Good morning ☀️', noonGreet:'Good afternoon', eveningGreet:'Good evening 🌙', lateGreet:'Late night',
       close:'Close', active:'ACTIVE', closeAll:'Close all', closeGroup:'Close group', ungrouped:'Ungrouped',
-      last5:'Last 5 min', last10:'Last 10 min', last30:'Last 30 min', last1h:'Last 1 hour', older:'Older'
+      last5:'Last 5 min', last10:'Last 10 min', last30:'Last 30 min', last1h:'Last 1 hour', older:'Older',
+      weatherLoading:'Loading weather...', weatherFail:'Unable to get weather', humidity:'Humidity', wind:'Wind',
+      feelsLike:'Feels like', sunrise:'Sunrise', sunset:'Sunset', forecast:'Forecast',
+      mon:'Mon', tue:'Tue', wed:'Wed', thu:'Thu', fri:'Fri', sat:'Sat', sun:'Sun'
     }
   };
 
@@ -66,8 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
-    selectedDomain:null, selectedWindow:null, tabTimestamps:{},
-    settings:{...DEFAULTS}
+    selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
+    settings:{...DEFAULTS}, weather:null
   };
 
   const $=id=>document.getElementById(id);
@@ -180,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click',()=>{
         document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));
         btn.classList.add('active'); state.view=btn.dataset.view;
-        state.selectedDomain=null; state.selectedWindow=null; render();
+        state.selectedDomain=null; state.selectedWindow=null; state.selectedGroup=null; render();
       });
     });
 
@@ -216,6 +222,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const changeKeyBtn = document.getElementById('changeKeyBtn');
     if (changeKeyBtn) changeKeyBtn.addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+
+    $('timeDisplay').style.cursor='pointer';
+    $('timeDisplay').addEventListener('click',showTimePopup);
+    $('dateDisplay').style.cursor='pointer';
+    $('dateDisplay').addEventListener('click',showTimePopup);
 
     chrome.tabs.onCreated?.addListener(()=>loadTabs());
     chrome.tabs.onRemoved?.addListener(()=>setTimeout(loadTabs,200));
@@ -263,7 +274,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderByDomain(tabs,c){
     const g={};
     tabs.forEach(tab=>{let d='Other';try{d=new URL(tab.url).hostname||'Other'}catch(e){}(g[d]=g[d]||[]).push(tab)});
-    const entries = Object.entries(g).sort((a,b)=>b[1].length-a[1].length);
+    let entries = Object.entries(g).sort((a,b)=>b[1].length-a[1].length);
+    if(state.selectedDomain) entries=entries.filter(([d])=>d===state.selectedDomain);
     const isSingle = entries.length === 1;
     entries.forEach(([domain,dt],i)=>{
       const card=makeWinCard(domain,dt.length,null,dt);
@@ -318,8 +330,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    const groupEntries = Object.entries(groups);
-    const totalSections = groupEntries.length + (ungrouped.length ? 1 : 0);
+    let groupEntries = Object.entries(groups);
+    if(state.selectedGroup) groupEntries=groupEntries.filter(([gid])=>+gid===state.selectedGroup);
+    const showUngrouped = !state.selectedGroup && ungrouped.length;
+    const totalSections = groupEntries.length + (showUngrouped ? 1 : 0);
     const isSingle = totalSections === 1;
 
     groupEntries.forEach(([gid, gtabs], i) => {
@@ -332,7 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
       c.appendChild(card);
     });
 
-    if (ungrouped.length) {
+    if (showUngrouped) {
       const card = makeWinCard(t().ungrouped, ungrouped.length, null, ungrouped);
       if (isSingle || ungrouped.length > 6) card.classList.add('full-width');
       c.appendChild(card);
@@ -477,17 +491,29 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderGroupList(){
     const GROUP_COLORS = {grey:'#9ca3af',blue:'#3b82f6',red:'#ef4444',yellow:'#eab308',green:'#22c55e',pink:'#ec4899',purple:'#a855f7',cyan:'#06b6d4',orange:'#f97316'};
     const el=$('groupList');el.innerHTML=`<div class="sidebar-section-title">${t().tabGroupsLabel}</div>`;
-    if(!state.tabGroups||!state.tabGroups.length){el.style.display='none';return}
+
+    const groupedTabs = {};
+    state.tabs.forEach(tab=>{
+      if(tab.groupId && tab.groupId !== -1) (groupedTabs[tab.groupId]=groupedTabs[tab.groupId]||[]).push(tab);
+    });
+
+    const groupIds = Object.keys(groupedTabs);
+    if(!groupIds.length && (!state.tabGroups||!state.tabGroups.length)){el.style.display='none';return}
     el.style.display='';
-    state.tabGroups.forEach(group=>{
-      const tabCount=state.tabs.filter(tab=>tab.groupId===group.id).length;
+
+    const allGroups = state.tabGroups && state.tabGroups.length ? state.tabGroups : groupIds.map(id=>({id:+id,color:'grey',title:''}));
+
+    allGroups.forEach(group=>{
+      const tabCount=(groupedTabs[group.id]||[]).length;
       if(!tabCount)return;
       const color=GROUP_COLORS[group.color]||GROUP_COLORS.grey;
       const title=(group.title&&group.title.trim())?group.title:t().ungrouped;
-      const btn=document.createElement('button');btn.className='sidebar-btn';
+      const isActive=state.selectedGroup===group.id;
+      const btn=document.createElement('button');btn.className=`sidebar-btn${isActive?' active':''}`;
       btn.innerHTML=`<span class="sidebar-group-dot" style="width:10px;height:10px;border-radius:50%;background:${color};flex-shrink:0"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</span><span class="sidebar-domain-count">${tabCount}</span>`;
       btn.addEventListener('click',()=>{
         state.view='groups';
+        state.selectedGroup=state.selectedGroup===group.id?null:group.id;
         document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.remove('active'));
         document.querySelector('[data-view="groups"]').classList.add('active');
         render();
@@ -519,6 +545,103 @@ document.addEventListener('DOMContentLoaded', () => {
     for(let i=0;i<20;i++){const d=document.createElement('div');d.className='particle';d.style.left=`${Math.random()*100}%`;d.style.animationDuration=`${8+Math.random()*12}s`;d.style.animationDelay=`${Math.random()*10}s`;d.style.width=d.style.height=`${2+Math.random()*3}px`;d.style.background=cols[Math.floor(Math.random()*cols.length)]||'#8b5cf6';c.appendChild(d)}
   }
   function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+
+  /* ---- Time popup with weather ---- */
+  function showTimePopup(){
+    if(document.getElementById('time-popup-overlay'))return;
+    const overlay=document.createElement('div');
+    overlay.id='time-popup-overlay';
+    overlay.className='time-popup-overlay';
+    overlay.addEventListener('click',e=>{if(e.target===overlay)closeTimePopup(overlay)});
+
+    const n=new Date();
+    const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const monthNames=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const fullDate=`${n.getFullYear()}${state.settings.lang==='zh'?'年':'/'} ${monthNames[n.getMonth()]} ${n.getDate()}${state.settings.lang==='zh'?'日':''} ${dayNames[n.getDay()]}`;
+
+    overlay.innerHTML=`
+      <div class="time-popup-panel">
+        <button class="time-popup-close">&times;</button>
+        <div class="time-popup-clock" id="popupClock">${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}</div>
+        <div class="time-popup-date">${fullDate}</div>
+        <div class="time-popup-divider"></div>
+        <div class="time-popup-weather" id="popupWeather">
+          <div class="weather-loading"><div class="weather-spinner"></div><span>${t().weatherLoading}</span></div>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(()=>overlay.classList.add('open'));
+
+    overlay.querySelector('.time-popup-close').addEventListener('click',()=>closeTimePopup(overlay));
+
+    const clockEl=overlay.querySelector('#popupClock');
+    const clockTimer=setInterval(()=>{
+      const now=new Date();
+      clockEl.textContent=`${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+    },1000);
+    overlay._clockTimer=clockTimer;
+
+    fetchWeather(overlay.querySelector('#popupWeather'));
+  }
+
+  function closeTimePopup(overlay){
+    if(overlay._clockTimer)clearInterval(overlay._clockTimer);
+    overlay.classList.remove('open');
+    overlay.classList.add('closing');
+    setTimeout(()=>overlay.remove(),350);
+  }
+
+  async function fetchWeather(container){
+    try{
+      const pos = await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:5000}));
+      const {latitude:lat,longitude:lon}=pos.coords;
+      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
+      const data=await res.json();
+      const cur=data.current;
+      const daily=data.daily;
+      const wCode=cur.weather_code;
+      const icon=getWeatherIcon(wCode);
+      const desc=getWeatherDesc(wCode);
+
+      let forecastHTML='';
+      if(daily&&daily.time){
+        const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        for(let i=1;i<daily.time.length&&i<=4;i++){
+          const d=new Date(daily.time[i]);
+          const dayName=dayNames[d.getDay()];
+          const fIcon=getWeatherIcon(daily.weather_code[i]);
+          forecastHTML+=`<div class="forecast-day"><span class="forecast-name">${dayName}</span><span class="forecast-icon">${fIcon}</span><span class="forecast-temp">${Math.round(daily.temperature_2m_min[i])}° / ${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
+        }
+      }
+
+      container.innerHTML=`
+        <div class="weather-current">
+          <div class="weather-icon-big">${icon}</div>
+          <div class="weather-temp">${Math.round(cur.temperature_2m)}°C</div>
+          <div class="weather-desc">${desc}</div>
+        </div>
+        <div class="weather-details">
+          <div class="weather-detail"><span class="wd-label">${t().feelsLike}</span><span class="wd-value">${Math.round(cur.apparent_temperature)}°C</span></div>
+          <div class="weather-detail"><span class="wd-label">${t().humidity}</span><span class="wd-value">${cur.relative_humidity_2m}%</span></div>
+          <div class="weather-detail"><span class="wd-label">${t().wind}</span><span class="wd-value">${cur.wind_speed_10m} km/h</span></div>
+        </div>
+        ${forecastHTML?`<div class="weather-forecast-title">${t().forecast}</div><div class="weather-forecast">${forecastHTML}</div>`:''}`;
+    }catch(e){
+      container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`;
+    }
+  }
+
+  function getWeatherIcon(code){
+    if(code===0)return'☀️';if(code<=3)return'⛅';if(code<=48)return'🌫️';
+    if(code<=57)return'🌧️';if(code<=67)return'🌧️';if(code<=77)return'🌨️';
+    if(code<=82)return'🌧️';if(code<=86)return'🌨️';if(code>=95)return'⛈️';return'☁️';
+  }
+  function getWeatherDesc(code){
+    const zh={0:'晴',1:'大部晴朗',2:'多云',3:'阴天',45:'雾',48:'雾凇',51:'小毛毛雨',53:'毛毛雨',55:'大毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',80:'阵雨',81:'中阵雨',82:'大阵雨',95:'雷暴',96:'冰雹雷暴',99:'强冰雹雷暴'};
+    const en={0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Foggy',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Showers',81:'Moderate showers',82:'Heavy showers',95:'Thunderstorm',96:'Hail storm',99:'Heavy hail storm'};
+    const dict=state.settings.lang==='zh'?zh:en;
+    return dict[code]||dict[0];
+  }
 
   /* ---- Inline switcher overlay (for Alt+1 on this page) ---- */
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
