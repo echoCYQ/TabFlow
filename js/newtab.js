@@ -37,7 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
       searchPlaceholderBookmarks:'搜索收藏（标题、URL、域名）...', searchHintTabs:'标签页', searchHintBookmarks:'收藏',
       bmByDomain:'按域名', bmByFolder:'按文件夹',
       nowPlaying:'正在播放', noAudio:'暂无播放', muted:'已静音', mute:'静音', unmute:'取消静音',
-      home:'首页', homeWelcome:'欢迎回来', homeNoAudio:'当前没有播放中的音频'
+      home:'首页', homeWelcome:'欢迎回来', homeNoAudio:'当前没有播放中的音频',
+      todayLabel:'今日', todayBrowsed:'浏览页面', todayNewTabs:'打开标签', topSite:'最常访问',
+      playlist:'播放列表', prevTrack:'上一个', nextTrack:'下一个', playPause:'播放/暂停', loadingStats:'统计中...'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -75,7 +77,9 @@ document.addEventListener('DOMContentLoaded', () => {
       searchPlaceholderBookmarks:'Search bookmarks by title, URL, or domain...', searchHintTabs:'Tabs', searchHintBookmarks:'Bookmarks',
       bmByDomain:'By domain', bmByFolder:'By folder',
       nowPlaying:'Now Playing', noAudio:'No audio playing', muted:'Muted', mute:'Mute', unmute:'Unmute',
-      home:'Home', homeWelcome:'Welcome back', homeNoAudio:'No audio is currently playing'
+      home:'Home', homeWelcome:'Welcome back', homeNoAudio:'No audio is currently playing',
+      todayLabel:'Today', todayBrowsed:'pages viewed', todayNewTabs:'tabs opened', topSite:'Top site',
+      playlist:'Playlist', prevTrack:'Previous', nextTrack:'Next', playPause:'Play/Pause', loadingStats:'Loading stats...'
     }
   };
 
@@ -90,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}
+    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null
   };
 
   const $=id=>document.getElementById(id);
@@ -336,11 +340,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const monthNames=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const dateStr=state.settings.lang==='zh'?`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]}${n.getDate()}日`:`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]} ${n.getDate()}`;
     const dset=new Set();tabs.forEach(t=>{try{dset.add(new URL(t.url).hostname)}catch(e){}});
-    const h=t().homeWelcome;
     const hero=document.createElement('div');hero.className='home-hero';
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
-      <div class="home-hero-content">
+      <div class="home-hero-left">
         <div class="home-hero-greeting">${getGreeting()}</div>
         <div class="home-hero-date">${dateStr}</div>
         <div class="home-hero-stats">
@@ -349,8 +352,15 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
           ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
         </div>
+      </div>
+      <div class="home-hero-right">
+        <div class="home-today-card" id="homeTodayCard">
+          <div class="home-today-title">${t().todayLabel}</div>
+          <div class="home-today-loading">${t().loadingStats}</div>
+        </div>
       </div>`;
     c.appendChild(hero);
+    loadTodayStats().then(populateTodayCard);
 
     const body=document.createElement('div');body.className='home-body';
     const main=document.createElement('div');main.className='home-main';
@@ -370,37 +380,109 @@ document.addEventListener('DOMContentLoaded', () => {
     if(audible.length)startAudioPoll();
   }
 
+  async function loadTodayStats(){
+    const startToday=new Date();startToday.setHours(0,0,0,0);
+    const start=startToday.getTime();
+    let visits=0,topDomain='',topDomainCount=0;
+    try{
+      const items=await chrome.history.search({startTime:start,endTime:Date.now()+5000,maxResults:2000});
+      visits=items.length;
+      const dc={};
+      items.forEach(it=>{try{const h=new URL(it.url).hostname;dc[h]=(dc[h]||0)+1}catch(e){}});
+      const top=Object.entries(dc).sort((a,b)=>b[1]-a[1])[0];
+      if(top){topDomain=top[0];topDomainCount=top[1];}
+    }catch(e){}
+    const newTabs=state.tabs.filter(t=>(state.tabTimestamps[t.id]||0)>=start).length;
+    return{visits,topDomain,topDomainCount,newTabs};
+  }
+  function populateTodayCard(s){
+    const card=document.getElementById('homeTodayCard');if(!card)return;
+    card.innerHTML=`
+      <div class="home-today-title">${t().todayLabel}</div>
+      <div class="home-today-stats">
+        <div class="home-today-stat"><span class="home-today-num">${s.visits}</span><span class="home-today-label">${t().todayBrowsed}</span></div>
+        <div class="home-today-stat"><span class="home-today-num">${s.newTabs}</span><span class="home-today-label">${t().todayNewTabs}</span></div>
+      </div>
+      ${s.topDomain?`<div class="home-today-top"><img class="home-today-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(s.topDomain)}&sz=32" onerror="this.style.display='none'"/><span class="home-today-top-label">${t().topSite}</span><span class="home-today-top-val">${esc(s.topDomain)}</span><span class="home-today-top-count">${s.topDomainCount}</span></div>`:''}`;
+  }
+
   function buildAudioPanel(audible){
     const panel=document.createElement('div');panel.className='audio-panel';panel.id='homeAudioPanel';
-    panel.innerHTML=`<div class="audio-panel-header"><span class="audio-panel-eq"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></span><span>${t().nowPlaying}</span></div><div class="audio-panel-body"></div>`;
-    const bd=panel.querySelector('.audio-panel-body');
-    audible.forEach((tab,ai)=>{
-      const info=state.audioMedia[tab.id]||{currentTime:0,duration:0,paused:false};
-      const isMuted=tab.mutedInfo&&tab.mutedInfo.muted;
-      let domain='';try{domain=new URL(tab.url).hostname}catch(e){}
-      const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):(isMuted?0:35);
-      const card=document.createElement('div');card.className='audio-card';card.dataset.tabId=tab.id;
-      card.style.animationDelay=`${ai*.06}s`;
-      card.innerHTML=`
-        <div class="audio-card-top">
-          <img class="audio-card-fav" src="${getFav(tab)}" onerror="this.style.display='none'"/>
-          <div class="audio-card-info"><div class="audio-card-title">${esc((tab.title||'').substring(0,42))}</div><div class="audio-card-domain">${esc(domain)}</div></div>
-          <button class="audio-mute-btn${isMuted?' muted':''}" data-tab-id="${tab.id}" data-muted="${isMuted}" title="${isMuted?t().unmute:t().mute}">${isMuted?'🔇':'🔊'}</button>
-        </div>
-        <div class="audio-progress"><div class="audio-progress-bar" style="width:${pct}%"></div></div>
-        <div class="audio-time"><span class="audio-cur">${fmtTime(info.currentTime)}</span><span class="audio-dur">${fmtTime(info.duration)}</span></div>`;
-      card.addEventListener('click',e=>{if(e.target.closest('.audio-mute-btn'))return;msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId})});
-      bd.appendChild(card);
+    let featured=audible.find(t=>t.id===state.audioCurrentId)||audible.find(t=>t.active)||audible[0];
+    state.audioCurrentId=featured.id;
+    const info=state.audioMedia[featured.id]||{currentTime:0,duration:0,paused:false,artwork:null};
+    const isMuted=featured.mutedInfo&&featured.mutedInfo.muted;
+    let domain='';try{domain=new URL(featured.url).hostname}catch(e){}
+    const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;
+    const cover=info.artwork||(featured.favIconUrl&&featured.favIconUrl.startsWith('http')?featured.favIconUrl:null);
+    const playing=featured.audible&&!isMuted;
+
+    panel.innerHTML=`
+      <div class="audio-panel-header"><span class="audio-panel-eq"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></span><span>${t().nowPlaying}</span></div>
+      <div class="audio-cover ${cover?'has-img':'no-img'}">
+        <div class="audio-cover-ph"><img src="${getFav(featured)}" onerror="this.style.display='none'"/><span>${esc((featured.title||'?').trim().substring(0,1)||'?')}</span></div>
+        ${cover?`<img class="audio-cover-img" src="${esc(cover)}" onerror="this.parentNode.classList.remove('has-img');this.parentNode.classList.add('no-img');this.remove()"/>`:''}
+        <div class="audio-cover-eq${playing?'':' paused'}"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></div>
+      </div>
+      <div class="audio-np">
+        <div class="audio-np-title">${esc((featured.title||'').substring(0,50))}</div>
+        <div class="audio-np-domain">${esc(domain)}</div>
+      </div>
+      <div class="audio-progress" id="audioProgress" data-tab-id="${featured.id}"><div class="audio-progress-bar" style="width:${pct}%"></div><div class="audio-progress-knob" style="left:${pct}%"></div></div>
+      <div class="audio-time"><span class="audio-cur">${fmtTime(info.currentTime)}</span><span class="audio-dur">${fmtTime(info.duration)}</span></div>
+      <div class="audio-controls">
+        <button class="audio-ctrl" id="audioPrev" title="${t().prevTrack}"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M4 4h2v12H4zM18 4v12l-9-6z"/></svg></button>
+        <button class="audio-ctrl audio-play" id="audioPlay" title="${t().playPause}">${playing?'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><rect x="5" y="4" width="3.5" height="12"/><rect x="11.5" y="4" width="3.5" height="12"/></svg>':'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><path d="M6 4l11 6-11 6z"/></svg>'}</button>
+        <button class="audio-ctrl" id="audioNext" title="${t().nextTrack}"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M14 4h2v12h-2zM2 4l9 6-9 6z"/></svg></button>
+        <button class="audio-ctrl audio-mute-feat${isMuted?' muted':''}" id="audioMute" title="${isMuted?t().unmute:t().mute}">${isMuted?'🔇':'🔊'}</button>
+      </div>
+      <div class="audio-playlist">
+        <div class="audio-playlist-header"><span>${t().playlist}</span><span class="audio-playlist-count">${audible.length}</span></div>
+        <div class="audio-playlist-body"></div>
+      </div>`;
+
+    const plBody=panel.querySelector('.audio-playlist-body');
+    audible.forEach((tab,i)=>{
+      const isFeat=tab.id===featured.id;
+      const item=document.createElement('div');item.className='audio-pl-item'+(isFeat?' active':'');
+      item.dataset.tabId=tab.id;
+      let d='';try{d=new URL(tab.url).hostname}catch(e){}
+      item.innerHTML=`<span class="audio-pl-idx">${isFeat?'<span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span>':i+1}</span><img class="audio-pl-fav" src="${getFav(tab)}" onerror="this.style.display='none'"/><div class="audio-pl-info"><div class="audio-pl-title">${esc((tab.title||'').substring(0,38))}</div><div class="audio-pl-domain">${esc(d)}</div></div>`;
+      item.addEventListener('click',()=>{state.audioCurrentId=tab.id;msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId});rebuildAudioPanel()});
+      plBody.appendChild(item);
     });
-    panel.querySelectorAll('.audio-mute-btn').forEach(btn=>{
-      btn.addEventListener('click',e=>{
-        e.stopPropagation();
-        const muted=btn.dataset.muted==='true';
-        msg({action:'muteTab',tabId:+btn.dataset.tabId,muted:!muted});
-        btn.dataset.muted=String(!muted);btn.textContent=!muted?'🔇':'🔊';btn.title=!muted?t().unmute:t().mute;btn.classList.toggle('muted',!muted);
-      });
+
+    panel.querySelector('#audioPrev').addEventListener('click',()=>{
+      const idx=audible.findIndex(t=>t.id===featured.id);
+      const prev=audible[(idx-1+audible.length)%audible.length];
+      state.audioCurrentId=prev.id;msg({action:'switchToTab',tabId:prev.id,windowId:prev.windowId});rebuildAudioPanel();
+    });
+    panel.querySelector('#audioNext').addEventListener('click',()=>{
+      const idx=audible.findIndex(t=>t.id===featured.id);
+      const next=audible[(idx+1)%audible.length];
+      state.audioCurrentId=next.id;msg({action:'switchToTab',tabId:next.id,windowId:next.windowId});rebuildAudioPanel();
+    });
+    panel.querySelector('#audioPlay').addEventListener('click',()=>{msg({action:'mediaTogglePlay',tabId:featured.id})});
+    panel.querySelector('#audioMute').addEventListener('click',()=>{
+      msg({action:'muteTab',tabId:featured.id,muted:!isMuted});
+    });
+    const prog=panel.querySelector('#audioProgress');
+    prog.addEventListener('click',e=>{
+      const rect=prog.getBoundingClientRect();
+      const ratio=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+      msg({action:'mediaSeek',tabId:featured.id,ratio});
     });
     return panel;
+  }
+
+  function rebuildAudioPanel(){
+    const col=document.querySelector('.home-audio-col');
+    const audible=state.tabs.filter(t=>t.audible);
+    if(!audible.length){render();return}
+    const fresh=buildAudioPanel(audible);
+    if(!col){render();return}
+    const old=col.querySelector('#homeAudioPanel');
+    if(old)old.replaceWith(fresh);else col.appendChild(fresh);
   }
 
   let audioPollTimer=null;
@@ -416,14 +498,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function updateAudioPanel(){
     const panel=document.getElementById('homeAudioPanel');if(!panel)return;
-    Object.keys(state.audioMedia).forEach(id=>{
-      const card=panel.querySelector(`.audio-card[data-tab-id="${id}"]`);if(!card)return;
-      const info=state.audioMedia[id];
-      const bar=card.querySelector('.audio-progress-bar');
-      const cur=card.querySelector('.audio-cur');const dur=card.querySelector('.audio-dur');
-      if(bar){const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;bar.style.width=pct+'%';}
-      if(cur)cur.textContent=fmtTime(info.currentTime);
-      if(dur)dur.textContent=fmtTime(info.duration);
+    const featId=state.audioCurrentId;
+    const info=state.audioMedia[featId];
+    const featTab=state.tabs.find(t=>t.id===featId);
+    const isMuted=featTab&&featTab.mutedInfo&&featTab.mutedInfo.muted;
+    if(info){
+      const bar=panel.querySelector('.audio-progress-bar');
+      const knob=panel.querySelector('.audio-progress-knob');
+      const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;
+      if(bar)bar.style.width=pct+'%';if(knob)knob.style.left=pct+'%';
+      const cur=panel.querySelector('.audio-cur');if(cur)cur.textContent=fmtTime(info.currentTime);
+      const dur=panel.querySelector('.audio-dur');if(dur)dur.textContent=fmtTime(info.duration);
+      const playing=featTab&&featTab.audible&&!isMuted;
+      const playBtn=panel.querySelector('#audioPlay');
+      if(playBtn)playBtn.innerHTML=playing
+        ?'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><rect x="5" y="4" width="3.5" height="12"/><rect x="11.5" y="4" width="3.5" height="12"/></svg>'
+        :'<svg viewBox="0 0 20 20" width="22" height="22" fill="currentColor"><path d="M6 4l11 6-11 6z"/></svg>';
+      const eq=panel.querySelector('.audio-cover-eq');if(eq)eq.classList.toggle('paused',!playing);
+      const cover=panel.querySelector('.audio-cover');
+      if(cover&&info.artwork&&!cover.classList.contains('has-img')){
+        const img=document.createElement('img');img.className='audio-cover-img';img.src=info.artwork;
+        img.onerror=function(){this.parentNode.classList.remove('has-img');this.parentNode.classList.add('no-img');this.remove()};
+        cover.classList.remove('no-img');cover.classList.add('has-img');cover.insertBefore(img,cover.querySelector('.audio-cover-ph'));
+      }
+    }
+    // mute btn
+    const muteBtn=panel.querySelector('#audioMute');
+    if(muteBtn&&featTab){muteBtn.classList.toggle('muted',!!isMuted);muteBtn.textContent=isMuted?'🔇':'🔊';muteBtn.title=isMuted?t().unmute:t().mute;}
+    // playlist active eq
+    panel.querySelectorAll('.audio-pl-item').forEach(it=>{
+      const a=+it.dataset.tabId===featId;if(a)it.classList.add('active');else it.classList.remove('active');
     });
   }
   function fmtTime(s){if(!s||!isFinite(s))return'--:--';const m=Math.floor(s/60);const sec=Math.floor(s%60);return m+':'+(sec<10?'0':'')+sec;}

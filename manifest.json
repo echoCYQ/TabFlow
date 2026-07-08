@@ -9,7 +9,8 @@
     "bookmarks",
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "history"
   ],
   "host_permissions": [
     "<all_urls>"

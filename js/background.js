@@ -168,6 +168,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.update(message.tabId, { muted: message.muted });
     sendResponse({ success: true });
   }
+  if (message.action === 'mediaTogglePlay') {
+    chrome.scripting.executeScript({
+      target: { tabId: message.tabId, allFrames: true },
+      func: () => {
+        const ms = Array.from(document.querySelectorAll('audio, video'));
+        const m = ms.find(x => !x.paused) || ms.find(x => x.currentTime > 0) || ms[0];
+        if (!m) return;
+        if (m.paused) m.play().catch(() => {}); else m.pause();
+      }
+    }).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
+    return true;
+  }
+  if (message.action === 'mediaSeek') {
+    chrome.scripting.executeScript({
+      target: { tabId: message.tabId, allFrames: true },
+      func: (ratio) => {
+        const ms = Array.from(document.querySelectorAll('audio, video'));
+        const m = ms.find(x => !x.paused) || ms.find(x => x.currentTime > 0) || ms[0];
+        if (m && isFinite(m.duration) && m.duration > 0) m.currentTime = ratio * m.duration;
+      },
+      args: [message.ratio]
+    }).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
+    return true;
+  }
   if (message.action === 'getMediaInfo') {
     chrome.scripting.executeScript({
       target: { tabId: message.tabId, allFrames: true },
@@ -176,11 +200,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         let best = medias.find(m => !m.paused && !m.ended);
         if (!best) best = medias.find(m => m.currentTime > 0);
         if (!best && medias.length) best = medias[0];
-        if (!best) return null;
+        const ogImg = document.querySelector('meta[property="og:image"]')?.content || document.querySelector('meta[name="og:image"]')?.content;
+        const twImg = document.querySelector('meta[name="twitter:image"]')?.content;
+        const poster = best?.poster;
+        const artwork = poster || ogImg || twImg || null;
+        if (!best && !artwork) return null;
         return {
-          currentTime: best.currentTime || 0,
-          duration: isFinite(best.duration) ? best.duration : 0,
-          paused: best.paused, ended: best.ended
+          currentTime: best ? (best.currentTime || 0) : 0,
+          duration: (best && isFinite(best.duration)) ? best.duration : 0,
+          paused: best ? best.paused : true,
+          ended: best ? best.ended : false,
+          artwork
         };
       }
     }).then(results => {
