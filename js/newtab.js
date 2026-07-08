@@ -36,7 +36,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sWeatherCity:'天气城市', weatherCityPlaceholder:'输入城市名（英文）...', weatherCityNone:'未设置',
       searchPlaceholderBookmarks:'搜索收藏（标题、URL、域名）...', searchHintTabs:'标签页', searchHintBookmarks:'收藏',
       bmByDomain:'按域名', bmByFolder:'按文件夹',
-      nowPlaying:'正在播放', noAudio:'暂无播放', muted:'已静音', mute:'静音', unmute:'取消静音'
+      nowPlaying:'正在播放', noAudio:'暂无播放', muted:'已静音', mute:'静音', unmute:'取消静音',
+      home:'首页', homeWelcome:'欢迎回来', homeNoAudio:'当前没有播放中的音频'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -73,13 +74,14 @@ document.addEventListener('DOMContentLoaded', () => {
       sWeatherCity:'Weather City', weatherCityPlaceholder:'Enter city name...', weatherCityNone:'Not set',
       searchPlaceholderBookmarks:'Search bookmarks by title, URL, or domain...', searchHintTabs:'Tabs', searchHintBookmarks:'Bookmarks',
       bmByDomain:'By domain', bmByFolder:'By folder',
-      nowPlaying:'Now Playing', noAudio:'No audio playing', muted:'Muted', mute:'Mute', unmute:'Unmute'
+      nowPlaying:'Now Playing', noAudio:'No audio playing', muted:'Muted', mute:'Mute', unmute:'Unmute',
+      home:'Home', homeWelcome:'Welcome back', homeNoAudio:'No audio is currently playing'
     }
   };
 
   const DEFAULTS = {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
-    cardGap:8, cardCols:5, particles:true, defaultView:'all',
+    cardGap:8, cardCols:5, particles:true, defaultView:'home',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true
@@ -88,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder'
+    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}
   };
 
   const $=id=>document.getElementById(id);
@@ -301,6 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---- Render ---- */
   function render(){
     const tabs=getFilteredTabs(); updateStats(tabs); updateAudioIndicator(); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
+    if(state.view!=='home')stopAudioPoll();
     content.innerHTML='';
 
     if(state.view==='bookmarks'){
@@ -315,6 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
     content.appendChild(container);
 
     switch(state.view){
+      case 'home':renderHome(tabs,container);break;
       case 'domain':renderByDomain(tabs,container);break;
       case 'time':renderByTime(tabs,container);break;
       case 'windows':renderByWindow(tabs,container);break;
@@ -322,6 +326,108 @@ document.addEventListener('DOMContentLoaded', () => {
       default:renderAll(tabs,container);
     }
   }
+
+  function renderHome(tabs,c){
+    c.className='home-container';
+    const audible=tabs.filter(t=>t.audible);
+    const dupes=findDupes(tabs);
+    const n=new Date();
+    const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const monthNames=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const dateStr=state.settings.lang==='zh'?`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]}${n.getDate()}日`:`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]} ${n.getDate()}`;
+    const dset=new Set();tabs.forEach(t=>{try{dset.add(new URL(t.url).hostname)}catch(e){}});
+    const h=t().homeWelcome;
+    const hero=document.createElement('div');hero.className='home-hero';
+    hero.innerHTML=`
+      <div class="home-hero-glow"></div>
+      <div class="home-hero-content">
+        <div class="home-hero-greeting">${getGreeting()}</div>
+        <div class="home-hero-date">${dateStr}</div>
+        <div class="home-hero-stats">
+          <div class="home-stat"><span class="home-stat-num">${tabs.length}</span><span class="home-stat-label">${t().tabs}</span></div>
+          <div class="home-stat"><span class="home-stat-num">${state.windows.length}</span><span class="home-stat-label">${t().windowsUnit}</span></div>
+          <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
+          ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
+        </div>
+      </div>`;
+    c.appendChild(hero);
+
+    const body=document.createElement('div');body.className='home-body';
+    const main=document.createElement('div');main.className='home-main';
+    const grid=document.createElement('div');grid.className='home-grid';
+    const sorted=[...tabs].sort((a,b)=>(b.active?1:0)-(a.active?1:0));
+    sorted.forEach((tab,i)=>grid.appendChild(makeTabCard(tab,i,dupes,null)));
+    main.appendChild(grid);
+    body.appendChild(main);
+
+    if(audible.length){
+      const col=document.createElement('div');col.className='home-audio-col';
+      col.appendChild(buildAudioPanel(audible));
+      body.appendChild(col);
+    }
+    c.appendChild(body);
+
+    if(audible.length)startAudioPoll();
+  }
+
+  function buildAudioPanel(audible){
+    const panel=document.createElement('div');panel.className='audio-panel';panel.id='homeAudioPanel';
+    panel.innerHTML=`<div class="audio-panel-header"><span class="audio-panel-eq"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span></span><span>${t().nowPlaying}</span></div><div class="audio-panel-body"></div>`;
+    const bd=panel.querySelector('.audio-panel-body');
+    audible.forEach((tab,ai)=>{
+      const info=state.audioMedia[tab.id]||{currentTime:0,duration:0,paused:false};
+      const isMuted=tab.mutedInfo&&tab.mutedInfo.muted;
+      let domain='';try{domain=new URL(tab.url).hostname}catch(e){}
+      const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):(isMuted?0:35);
+      const card=document.createElement('div');card.className='audio-card';card.dataset.tabId=tab.id;
+      card.style.animationDelay=`${ai*.06}s`;
+      card.innerHTML=`
+        <div class="audio-card-top">
+          <img class="audio-card-fav" src="${getFav(tab)}" onerror="this.style.display='none'"/>
+          <div class="audio-card-info"><div class="audio-card-title">${esc((tab.title||'').substring(0,42))}</div><div class="audio-card-domain">${esc(domain)}</div></div>
+          <button class="audio-mute-btn${isMuted?' muted':''}" data-tab-id="${tab.id}" data-muted="${isMuted}" title="${isMuted?t().unmute:t().mute}">${isMuted?'🔇':'🔊'}</button>
+        </div>
+        <div class="audio-progress"><div class="audio-progress-bar" style="width:${pct}%"></div></div>
+        <div class="audio-time"><span class="audio-cur">${fmtTime(info.currentTime)}</span><span class="audio-dur">${fmtTime(info.duration)}</span></div>`;
+      card.addEventListener('click',e=>{if(e.target.closest('.audio-mute-btn'))return;msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId})});
+      bd.appendChild(card);
+    });
+    panel.querySelectorAll('.audio-mute-btn').forEach(btn=>{
+      btn.addEventListener('click',e=>{
+        e.stopPropagation();
+        const muted=btn.dataset.muted==='true';
+        msg({action:'muteTab',tabId:+btn.dataset.tabId,muted:!muted});
+        btn.dataset.muted=String(!muted);btn.textContent=!muted?'🔇':'🔊';btn.title=!muted?t().unmute:t().mute;btn.classList.toggle('muted',!muted);
+      });
+    });
+    return panel;
+  }
+
+  let audioPollTimer=null;
+  function startAudioPoll(){stopAudioPoll();audioPollTimer=setInterval(pollAudioMedia,1000);pollAudioMedia();}
+  function stopAudioPoll(){if(audioPollTimer){clearInterval(audioPollTimer);audioPollTimer=null}}
+  async function pollAudioMedia(){
+    const audible=state.tabs.filter(t=>t.audible);
+    if(!audible.length){stopAudioPoll();return;}
+    await Promise.all(audible.map(async tab=>{
+      try{const res=await msg({action:'getMediaInfo',tabId:tab.id});if(res&&res.info)state.audioMedia[tab.id]=res.info;else delete state.audioMedia[tab.id];}catch(e){}
+    }));
+    updateAudioPanel();
+  }
+  function updateAudioPanel(){
+    const panel=document.getElementById('homeAudioPanel');if(!panel)return;
+    Object.keys(state.audioMedia).forEach(id=>{
+      const card=panel.querySelector(`.audio-card[data-tab-id="${id}"]`);if(!card)return;
+      const info=state.audioMedia[id];
+      const bar=card.querySelector('.audio-progress-bar');
+      const cur=card.querySelector('.audio-cur');const dur=card.querySelector('.audio-dur');
+      if(bar){const pct=info.duration?Math.min(100,info.currentTime/info.duration*100):0;bar.style.width=pct+'%';}
+      if(cur)cur.textContent=fmtTime(info.currentTime);
+      if(dur)dur.textContent=fmtTime(info.duration);
+    });
+  }
+  function fmtTime(s){if(!s||!isFinite(s))return'--:--';const m=Math.floor(s/60);const sec=Math.floor(s%60);return m+':'+(sec<10?'0':'')+sec;}
+  function getGreeting(){const h=new Date().getHours();let g=t().eveningGreet;if(h<6)g=t().lateGreet;else if(h<12)g=t().morningGreet;else if(h<18)g=t().noonGreet;return g;}
 
   function renderAll(tabs,c){
     const card = makeWinCard(t().allTabs,tabs.length,null,tabs);

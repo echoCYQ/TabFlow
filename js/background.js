@@ -168,6 +168,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.update(message.tabId, { muted: message.muted });
     sendResponse({ success: true });
   }
+  if (message.action === 'getMediaInfo') {
+    chrome.scripting.executeScript({
+      target: { tabId: message.tabId, allFrames: true },
+      func: () => {
+        const medias = Array.from(document.querySelectorAll('audio, video'));
+        let best = medias.find(m => !m.paused && !m.ended);
+        if (!best) best = medias.find(m => m.currentTime > 0);
+        if (!best && medias.length) best = medias[0];
+        if (!best) return null;
+        return {
+          currentTime: best.currentTime || 0,
+          duration: isFinite(best.duration) ? best.duration : 0,
+          paused: best.paused, ended: best.ended
+        };
+      }
+    }).then(results => {
+      let info = null;
+      for (const r of results) {
+        if (r.result && !r.result.paused) { info = r.result; break; }
+      }
+      if (!info) { for (const r of results) { if (r.result) { info = r.result; break; } } }
+      sendResponse({ info });
+    }).catch(() => sendResponse({ info: null }));
+    return true;
+  }
 });
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));
