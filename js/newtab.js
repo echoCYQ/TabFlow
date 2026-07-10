@@ -405,6 +405,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const showStats=s.showTodayStats!==false;
     const showAudio=s.showAudioPanel!==false;
     const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
+
+    const topRow=document.createElement('div');topRow.className='home-top-row';
+
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
       <div class="home-hero-greeting">${getGreeting()}</div>
@@ -414,23 +417,19 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="home-stat"><span class="home-stat-num">${state.windows.length}</span><span class="home-stat-label">${t().windowsUnit}</span></div>
         <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
         ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
-      </div>`;
-    c.appendChild(hero);
+      </div>
+      ${showWeather?`<div class="home-hero-weather" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
+      ${showStats?`<div class="home-hero-today" id="homeTodayCard"><div class="home-today-loading">${t().loadingStats}</div></div>`:''}`;
+    topRow.appendChild(hero);
 
     if(showTodo){
-      const todoSection=document.createElement('div');
-      todoSection.className='home-todo-section';
-      todoSection.id='homeTodoWrap';
-      c.appendChild(todoSection);
-      window.TabFlowTodo.renderHomeWidget(todoSection);
+      const todoCol=document.createElement('div');
+      todoCol.className='home-todo-col';
+      todoCol.id='homeTodoWrap';
+      topRow.appendChild(todoCol);
+      window.TabFlowTodo.renderHomeWidget(todoCol);
     }
-
-    if(showWeather||showStats){
-      const infoRow=document.createElement('div');infoRow.className='home-info-row';
-      if(showWeather)infoRow.innerHTML+=`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`;
-      if(showStats)infoRow.innerHTML+=`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`;
-      c.appendChild(infoRow);
-    }
+    c.appendChild(topRow);
     if(showWeather)loadHomeWeather();
     if(showStats)loadTodayStats().then(populateTodayCard);
 
@@ -455,27 +454,45 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadTodayStats(){
     const startToday=new Date();startToday.setHours(0,0,0,0);
     const start=startToday.getTime();
-    let visits=0,topDomain='',topDomainCount=0;
+    let visits=0,topDomain='',topDomainCount=0,domainCount=0;
+    const topDomains=[];
+    const activeHours=new Set();
     try{
       const items=await chrome.history.search({startTime:start,endTime:Date.now()+5000,maxResults:2000});
       visits=items.length;
       const dc={};
-      items.forEach(it=>{try{const h=new URL(it.url).hostname;dc[h]=(dc[h]||0)+1}catch(e){}});
-      const top=Object.entries(dc).sort((a,b)=>b[1]-a[1])[0];
-      if(top){topDomain=top[0];topDomainCount=top[1];}
+      items.forEach(it=>{
+        try{const h=new URL(it.url).hostname;dc[h]=(dc[h]||0)+1}catch(e){}
+        if(it.lastVisitTime){activeHours.add(new Date(it.lastVisitTime).getHours())}
+      });
+      domainCount=Object.keys(dc).length;
+      const sorted=Object.entries(dc).sort((a,b)=>b[1]-a[1]);
+      if(sorted[0]){topDomain=sorted[0][0];topDomainCount=sorted[0][1];}
+      sorted.slice(0,3).forEach(([d,c])=>topDomains.push({domain:d,count:c}));
     }catch(e){}
     const newTabs=state.tabs.filter(t=>(state.tabTimestamps[t.id]||0)>=start).length;
-    return{visits,topDomain,topDomainCount,newTabs};
+    return{visits,topDomain,topDomainCount,newTabs,domainCount,activeHours:activeHours.size,topDomains};
   }
   function populateTodayCard(s){
     const card=document.getElementById('homeTodayCard');if(!card)return;
+    const zh=state.settings.lang==='zh';
+    let topDomainsHTML='';
+    if(s.topDomains&&s.topDomains.length){
+      topDomainsHTML=s.topDomains.map(d=>`
+        <div class="hero-top-site">
+          <img class="hero-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(d.domain)}&sz=32" onerror="this.style.display='none'"/>
+          <span class="hero-top-name">${esc(d.domain)}</span>
+          <span class="hero-top-count">${d.count}</span>
+        </div>`).join('');
+    }
     card.innerHTML=`
-      <div class="home-today-title">${t().todayLabel}</div>
-      <div class="home-today-stats">
-        <div class="home-today-stat"><span class="home-today-num">${s.visits}</span><span class="home-today-label">${t().todayBrowsed}</span></div>
-        <div class="home-today-stat"><span class="home-today-num">${s.newTabs}</span><span class="home-today-label">${t().todayNewTabs}</span></div>
+      <div class="hero-stats-grid">
+        <div class="hero-stat-item"><span class="hero-stat-icon">📊</span><span class="hero-stat-val">${s.visits}</span><span class="hero-stat-lbl">${zh?'今日浏览':'Browsed'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">📑</span><span class="hero-stat-val">${s.newTabs}</span><span class="hero-stat-lbl">${zh?'新开标签':'New Tabs'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">🌐</span><span class="hero-stat-val">${s.domainCount||0}</span><span class="hero-stat-lbl">${zh?'访问站点':'Sites'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">⏱</span><span class="hero-stat-val">${s.activeHours||0}h</span><span class="hero-stat-lbl">${zh?'活跃时段':'Active'}</span></div>
       </div>
-      ${s.topDomain?`<div class="home-today-top"><img class="home-today-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(s.topDomain)}&sz=32" onerror="this.style.display='none'"/><span class="home-today-top-label">${t().topSite}</span><span class="home-today-top-val">${esc(s.topDomain)}</span><span class="home-today-top-count">${s.topDomainCount}</span></div>`:''}`;
+      ${topDomainsHTML?`<div class="hero-top-sites"><span class="hero-top-title">${zh?'常访问':'Top Sites'}</span>${topDomainsHTML}</div>`:''}`;
   }
 
 

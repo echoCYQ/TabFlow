@@ -647,17 +647,28 @@ window.TabFlowTodo = (function() {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return (PRIORITY_MAP[b.priority]||0) - (PRIORITY_MAP[a.priority]||0);
       })
-      .slice(0, 5);
+      .slice(0, 8);
     const pendingCount = todoState.todos.filter(t => !t.done).length;
+    const doneCount = todoState.todos.filter(t => t.done).length;
 
     container.innerHTML = `
-      <div class="todo-card">
-        <div class="todo-header">
-          <span class="todo-title">${_t().todoTitle}</span>
-          <span class="todo-count">${pendingCount}</span>
+      <div class="todo-col-card">
+        <div class="todo-col-header">
+          <div class="todo-col-title-row">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M7 10l2 2 4-4"/></svg>
+            <span class="todo-col-title">${_t().todoTitle}</span>
+          </div>
+          <div class="todo-col-counts">
+            <span class="todo-col-pending">${pendingCount}</span>
+            <span class="todo-col-done">${doneCount} ✓</span>
+          </div>
         </div>
-        <div class="todo-list" id="homeWidgetTodoList"></div>
-        <div class="td-widget-footer">
+        <div class="todo-col-input-row">
+          <input class="todo-col-input" id="todoColInput" placeholder="${zh?'快速添加待办…':'Quick add…'}"/>
+          <button class="todo-col-add-btn" id="todoColAddBtn">+</button>
+        </div>
+        <div class="todo-col-list" id="homeWidgetTodoList"></div>
+        <div class="todo-col-footer">
           <button class="td-widget-viewall" id="todoViewAll">${zh?'查看全部 →':'View all →'}</button>
         </div>
       </div>`;
@@ -668,20 +679,26 @@ window.TabFlowTodo = (function() {
     } else {
       pending.forEach((todo, i) => {
         const item = document.createElement('div');
-        item.className = 'todo-item' + (todo.done ? ' done' : '');
-        item.style.animationDelay = `${i * 0.03}s`;
+        item.className = 'todo-col-item' + (todo.done ? ' done' : '');
+        item.style.animationDelay = `${i * 0.04}s`;
+        const pCls = todo.priority === 'high' ? 'p-high' : todo.priority === 'mid' ? 'p-mid' : 'p-low';
         const due = todo.dueDate ? formatDue(todo.dueDate) : null;
         item.innerHTML = `
           <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
-          <div class="todo-content">
-            <span class="todo-text">${_esc(todo.title)}</span>
-            <div class="todo-meta">
-              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" style="font-size:9px;padding:0 5px">${todo.type}</span>
-              ${due ? `<span class="td-due ${due.cls}">${due.text}</span>` : ''}
+          <div class="todo-col-body">
+            <span class="todo-col-text">${_esc(todo.title)}</span>
+            <div class="todo-col-meta">
+              <span class="todo-col-prio ${pCls}"></span>
+              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" style="font-size:9px;padding:0 5px">${todo.type||''}</span>
+              ${due ? `<span class="td-due ${due.cls}" style="font-size:9px">${due.text}</span>` : ''}
             </div>
-          </div>`;
+          </div>
+          <button class="todo-col-edit" title="${zh?'编辑':'Edit'}">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 2.5l2 2L5 13H3v-2z"/></svg>
+          </button>`;
         const cb = item.querySelector('input[type="checkbox"]');
-        cb.addEventListener('change', async () => {
+        cb.addEventListener('change', async (e) => {
+          e.stopPropagation();
           todo.done = cb.checked;
           todo.status = todo.done ? 'completed' : 'pending';
           todo.completedAt = todo.done ? Date.now() : null;
@@ -689,9 +706,35 @@ window.TabFlowTodo = (function() {
           await saveTodos();
           renderHomeWidget(container);
         });
+        item.querySelector('.todo-col-edit').addEventListener('click', (e) => {
+          e.stopPropagation();
+          showTodoModal(todo, null);
+        });
+        item.querySelector('.todo-col-body').addEventListener('click', () => {
+          showTodoModal(todo, null);
+        });
         listEl.appendChild(item);
       });
     }
+
+    const input = container.querySelector('#todoColInput');
+    const addBtn = container.querySelector('#todoColAddBtn');
+    const doAdd = async () => {
+      const val = input.value.trim();
+      if (!val) return;
+      const newTodo = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+        title: val, desc: '', type: zh?'其他':'other', priority: 'mid',
+        status: 'pending', dueDate: null, remindAt: null, tags: [],
+        subtasks: [], attachments: [], done: false, pinned: false,
+        createdAt: Date.now(), updatedAt: Date.now(), completedAt: null
+      };
+      todoState.todos.unshift(newTodo);
+      await saveTodos();
+      renderHomeWidget(container);
+    };
+    addBtn.addEventListener('click', doAdd);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
 
     container.querySelector('#todoViewAll').addEventListener('click', () => {
       if (_onNavigate) _onNavigate('todo');
