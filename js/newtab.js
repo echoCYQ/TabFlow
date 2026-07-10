@@ -407,9 +407,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
     const heroRightHTML=(showWeather||showStats||showTodo)?`
       <div class="home-hero-right">
+        ${showTodo?`<div class="home-todo-wrap" id="homeTodoWrap"></div>`:''}
         ${showWeather?`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
         ${showStats?`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
-        ${showTodo?`<div class="home-todo-wrap" id="homeTodoWrap"></div>`:''}
       </div>`:'';
     hero.innerHTML=`
       <div class="home-hero-glow"></div>

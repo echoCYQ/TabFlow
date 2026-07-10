@@ -182,16 +182,17 @@ window.TabFlowTodo = (function() {
     const zh = _state.settings.lang === 'zh';
     const bar = document.createElement('div'); bar.className = 'td-stats-bar';
     const items = [
-      { n: s.total, l: zh?'全部':'Total', c:'' },
-      { n: s.pending, l: zh?'待办':'Pending', c:'pending' },
-      { n: s.completed, l: zh?'已完成':'Done', c:'completed' },
-      { n: s.dueToday, l: zh?'今日到期':'Due Today', c:'due-today' },
-      { n: s.overdue, l: zh?'已逾期':'Overdue', c:'overdue' }
+      { n: s.total, l: zh?'全部':'Total', c:'', icon:'📋' },
+      { n: s.pending, l: zh?'待办':'Pending', c:'pending', icon:'⏳' },
+      { n: s.completed, l: zh?'已完成':'Done', c:'completed', icon:'✅' },
+      { n: s.dueToday, l: zh?'今日到期':'Due Today', c:'due-today', icon:'📅' },
+      { n: s.overdue, l: zh?'已逾期':'Overdue', c:'overdue', icon:'🔥' }
     ];
-    items.forEach(it => {
+    items.forEach((it, i) => {
       const card = document.createElement('div');
       card.className = 'td-stat-card' + (it.c ? ' td-stat-' + it.c : '');
-      card.innerHTML = `<span class="td-stat-num">${it.n}</span><span class="td-stat-label">${it.l}</span>`;
+      card.style.animationDelay = `${i * 0.06}s`;
+      card.innerHTML = `<div class="td-stat-icon">${it.icon}</div><div class="td-stat-info"><span class="td-stat-num">${it.n}</span><span class="td-stat-label">${it.l}</span></div>`;
       bar.appendChild(card);
     });
     parent.appendChild(bar);
@@ -371,19 +372,27 @@ window.TabFlowTodo = (function() {
     card.className = 'td-card' + (todo.done ? ' td-done' : '') + (todo.pinned ? ' td-pinned' : '') +
       (todoState.selectedIds.has(todo.id) ? ' td-selected' : '') +
       (todo.dueDate && !todo.done && new Date(todo.dueDate).getTime() < Date.now() ? ' td-overdue' : '');
-    card.style.animationDelay = `${idx * 0.03}s`;
+    card.style.animationDelay = `${idx * 0.05}s`;
     card.draggable = true;
     card.dataset.todoId = todo.id;
 
-    // Drag events
+    // Drag events with visual feedback
     card.addEventListener('dragstart', e => {
       e.dataTransfer.setData('text/plain', todo.id);
-      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      requestAnimationFrame(() => card.classList.add('dragging'));
     });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      document.querySelectorAll('.td-card.drag-above,.td-card.drag-below').forEach(c => c.classList.remove('drag-above','drag-below'));
+    });
 
     const priorityBar = document.createElement('div');
     priorityBar.className = 'td-priority-bar td-priority-' + todo.priority;
+
+    // Drag handle
+    const dragHandle = document.createElement('div'); dragHandle.className = 'td-drag-handle';
+    dragHandle.innerHTML = '<svg viewBox="0 0 8 14" width="8" height="14"><circle cx="2" cy="2" r="1" fill="currentColor"/><circle cx="6" cy="2" r="1" fill="currentColor"/><circle cx="2" cy="7" r="1" fill="currentColor"/><circle cx="6" cy="7" r="1" fill="currentColor"/><circle cx="2" cy="12" r="1" fill="currentColor"/><circle cx="6" cy="12" r="1" fill="currentColor"/></svg>';
 
     const check = document.createElement('label'); check.className = 'todo-check';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = todo.done;
@@ -425,7 +434,7 @@ window.TabFlowTodo = (function() {
 
     if (!compact && todo.desc) {
       const desc = document.createElement('div'); desc.className = 'td-card-desc';
-      desc.textContent = todo.desc.length > 80 ? todo.desc.slice(0,80) + '...' : todo.desc;
+      desc.textContent = todo.desc.length > 100 ? todo.desc.slice(0,100) + '...' : todo.desc;
       body.appendChild(desc);
     }
 
@@ -434,20 +443,22 @@ window.TabFlowTodo = (function() {
       const due = formatDue(todo.dueDate);
       if (due) {
         const dueEl = document.createElement('span'); dueEl.className = 'td-due ' + due.cls;
-        dueEl.textContent = due.text;
+        dueEl.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="4.5"/><path d="M6 4v2.5l1.5 1"/></svg> ${due.text}`;
         meta.appendChild(dueEl);
       }
     }
     if (todo.subtasks && todo.subtasks.length) {
       const stDone = todo.subtasks.filter(s => s.done).length;
       const stEl = document.createElement('span'); stEl.className = 'td-subtask-progress';
-      stEl.textContent = `${stDone}/${todo.subtasks.length}`;
+      stEl.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/><path d="M4 6l1.5 1.5 3-3"/></svg> ${stDone}/${todo.subtasks.length}`;
       meta.appendChild(stEl);
     }
     if (todo.tags && todo.tags.length) {
-      const tagsEl = document.createElement('span'); tagsEl.className = 'td-card-tags';
-      tagsEl.textContent = todo.tags.slice(0,3).join(', ');
-      meta.appendChild(tagsEl);
+      todo.tags.slice(0,3).forEach(tag => {
+        const tagEl = document.createElement('span'); tagEl.className = 'td-card-tag';
+        tagEl.textContent = '#' + tag;
+        meta.appendChild(tagEl);
+      });
     }
     if (!compact) {
       const timeEl = document.createElement('span'); timeEl.className = 'td-card-time';
@@ -459,10 +470,10 @@ window.TabFlowTodo = (function() {
     const actions = document.createElement('div'); actions.className = 'td-actions';
     const zh = _state.settings.lang === 'zh';
     const actionDefs = [
-      { icon:'✎', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
-      { icon: todo.pinned ? '◉' : '○', tip:zh?'置顶':'Pin', fn: async () => { todo.pinned = !todo.pinned; todo.updatedAt = Date.now(); await saveTodos(); renderTodoPage(container); }},
-      { icon:'⧉', tip:zh?'复制':'Copy', fn: () => { navigator.clipboard.writeText(todo.title).catch(()=>{}); }},
-      { icon:'✕', tip:zh?'删除':'Delete', cls:'delete', fn: async () => {
+      { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 1.5l3 3-9 9H2.5v-3l9-9z"/></svg>', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
+      { icon: todo.pinned ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" stroke="none"><circle cx="8" cy="8" r="4"/></svg>' : '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="4"/></svg>', tip:zh?'置顶':'Pin', fn: async () => { todo.pinned = !todo.pinned; todo.updatedAt = Date.now(); await saveTodos(); renderTodoPage(container); }},
+      { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="9" height="12" rx="1.5"/><path d="M2 5v9a1.5 1.5 0 001.5 1.5H12"/></svg>', tip:zh?'复制':'Copy', fn: () => { navigator.clipboard.writeText(todo.title).catch(()=>{}); }},
+      { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M6 4V3h4v1M5 4v9.5a1 1 0 001 1h4a1 1 0 001-1V4"/></svg>', tip:zh?'删除':'Delete', cls:'delete', fn: async () => {
         if (todo.attachments) { for (const att of todo.attachments) await deleteAttachment(att.dataKey); }
         if (todo.remindAt) _msg({ action:'clearTodoReminder', todoId: todo.id });
         todoState.todos = todoState.todos.filter(t => t.id !== todo.id);
@@ -472,19 +483,20 @@ window.TabFlowTodo = (function() {
     actionDefs.forEach(a => {
       const btn = document.createElement('button');
       btn.className = 'td-action-btn' + (a.cls ? ' td-action-' + a.cls : '');
-      btn.title = a.tip; btn.textContent = a.icon;
+      btn.title = a.tip; btn.innerHTML = a.icon;
       btn.addEventListener('click', e => { e.stopPropagation(); a.fn(); });
       actions.appendChild(btn);
     });
 
     card.appendChild(priorityBar);
+    card.appendChild(dragHandle);
     card.appendChild(selectCb);
     card.appendChild(check);
     card.appendChild(body);
     card.appendChild(actions);
 
     card.addEventListener('click', e => {
-      if (e.target.closest('.td-action-btn') || e.target.closest('.todo-check') || e.target.closest('.td-select-cb')) return;
+      if (e.target.closest('.td-action-btn') || e.target.closest('.todo-check') || e.target.closest('.td-select-cb') || e.target.closest('.td-drag-handle')) return;
       showTodoModal(todo, container);
     });
 
@@ -494,10 +506,25 @@ window.TabFlowTodo = (function() {
   /* ---- Render: List View ---- */
   function renderListView(parent, todos, container) {
     const list = document.createElement('div'); list.className = 'td-list';
-    // Drag & drop reorder
-    list.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+    // Drag & drop reorder with visual indicator
+    list.addEventListener('dragover', e => {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      const target = e.target.closest('.td-card');
+      list.querySelectorAll('.td-card.drag-above,.td-card.drag-below').forEach(c => c.classList.remove('drag-above','drag-below'));
+      if (target && !target.classList.contains('dragging')) {
+        const rect = target.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        target.classList.add(e.clientY < mid ? 'drag-above' : 'drag-below');
+      }
+    });
+    list.addEventListener('dragleave', e => {
+      if (!list.contains(e.relatedTarget)) {
+        list.querySelectorAll('.td-card.drag-above,.td-card.drag-below').forEach(c => c.classList.remove('drag-above','drag-below'));
+      }
+    });
     list.addEventListener('drop', async e => {
       e.preventDefault();
+      list.querySelectorAll('.td-card.drag-above,.td-card.drag-below').forEach(c => c.classList.remove('drag-above','drag-below'));
       const dragId = e.dataTransfer.getData('text/plain');
       const target = e.target.closest('.td-card');
       if (!target || target.dataset.todoId === dragId) return;
@@ -578,6 +605,21 @@ window.TabFlowTodo = (function() {
     }
     container.innerHTML = '';
     const page = document.createElement('div'); page.className = 'td-page';
+    const zh = _state.settings.lang === 'zh';
+
+    // Page header with title
+    const header = document.createElement('div'); header.className = 'td-page-header';
+    header.innerHTML = `
+      <div class="td-page-title-area">
+        <div class="td-page-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+        <div>
+          <h2 class="td-page-title">${zh?'待办事项':'Todos'}</h2>
+          <p class="td-page-subtitle">${zh?'管理你的任务和计划':'Manage your tasks and plans'}</p>
+        </div>
+      </div>`;
+    page.appendChild(header);
 
     renderStatsBar(page);
     renderToolbar(page, container);
