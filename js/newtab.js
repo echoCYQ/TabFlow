@@ -405,27 +405,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const showStats=s.showTodayStats!==false;
     const showAudio=s.showAudioPanel!==false;
     const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
-    const heroRightHTML=(showWeather||showStats)?`
-      <div class="home-hero-right">
-        ${showWeather?`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
-        ${showStats?`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
-      </div>`:'';
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
-      <div class="home-hero-left">
-        <div class="home-hero-greeting">${getGreeting()}</div>
-        <div class="home-hero-date">${dateStr}</div>
-        <div class="home-hero-stats">
-          <div class="home-stat"><span class="home-stat-num">${tabs.length}</span><span class="home-stat-label">${t().tabs}</span></div>
-          <div class="home-stat"><span class="home-stat-num">${state.windows.length}</span><span class="home-stat-label">${t().windowsUnit}</span></div>
-          <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
-          ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
-        </div>
-      </div>
-      ${heroRightHTML}`;
+      <div class="home-hero-greeting">${getGreeting()}</div>
+      <div class="home-hero-date">${dateStr}</div>
+      <div class="home-hero-stats">
+        <div class="home-stat"><span class="home-stat-num">${tabs.length}</span><span class="home-stat-label">${t().tabs}</span></div>
+        <div class="home-stat"><span class="home-stat-num">${state.windows.length}</span><span class="home-stat-label">${t().windowsUnit}</span></div>
+        <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
+        ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
+      </div>`;
     c.appendChild(hero);
-    if(showWeather)loadHomeWeather();
-    if(showStats)loadTodayStats().then(populateTodayCard);
 
     if(showTodo){
       const todoSection=document.createElement('div');
@@ -434,6 +424,15 @@ document.addEventListener('DOMContentLoaded', () => {
       c.appendChild(todoSection);
       window.TabFlowTodo.renderHomeWidget(todoSection);
     }
+
+    if(showWeather||showStats){
+      const infoRow=document.createElement('div');infoRow.className='home-info-row';
+      if(showWeather)infoRow.innerHTML+=`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`;
+      if(showStats)infoRow.innerHTML+=`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`;
+      c.appendChild(infoRow);
+    }
+    if(showWeather)loadHomeWeather();
+    if(showStats)loadTodayStats().then(populateTodayCard);
 
     const body=document.createElement('div');body.className='home-body';
     const main=document.createElement('div');main.className='home-main';
