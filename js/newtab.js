@@ -41,7 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {
       todayLabel:'今日', todayBrowsed:'浏览页面', todayNewTabs:'打开标签', topSite:'最常访问',
       playlist:'播放列表', prevTrack:'上一个', nextTrack:'下一个', playPause:'播放/暂停', loadingStats:'统计中...',
       sHomeModules:'首页模块', sShowWeather:'显示天气', sShowTodayStats:'显示今日统计', sShowAudioPanel:'显示音频面板',
-      weatherNow:'当前天气', forecastToday:'今日预报'
+      weatherNow:'当前天气', forecastToday:'今日预报',
+      sWeatherRefresh:'天气刷新间隔', todoTitle:'待办事项', todoAdd:'添加待办...', todoEmpty:'暂无待办事项',
+      todoCreated:'创建', todoCompleted:'完成', todoDelete:'删除', sShowTodo:'显示待办', weatherCached:'已缓存'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -83,7 +85,9 @@ document.addEventListener('DOMContentLoaded', () => {
       todayLabel:'Today', todayBrowsed:'pages viewed', todayNewTabs:'tabs opened', topSite:'Top site',
       playlist:'Playlist', prevTrack:'Previous', nextTrack:'Next', playPause:'Play/Pause', loadingStats:'Loading stats...',
       sHomeModules:'Home Modules', sShowWeather:'Show weather', sShowTodayStats:'Show today stats', sShowAudioPanel:'Show audio panel',
-      weatherNow:'Current', forecastToday:'Today\'s forecast'
+      weatherNow:'Current', forecastToday:'Today\'s forecast',
+      sWeatherRefresh:'Refresh interval', todoTitle:'To-Do', todoAdd:'Add todo...', todoEmpty:'No todos yet',
+      todoCreated:'Created', todoCompleted:'Done', todoDelete:'Delete', sShowTodo:'Show todo list', weatherCached:'Cached'
     }
   };
 
@@ -93,13 +97,14 @@ document.addEventListener('DOMContentLoaded', () => {
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true,
-    showWeather:true, showTodayStats:true, showAudioPanel:true
+    showWeather:true, showTodayStats:true, showAudioPanel:true,
+    weatherRefreshInterval:30, showTodoList:true
   };
 
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null
+    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, todos:[]
   };
 
   const $=id=>document.getElementById(id);
@@ -111,6 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function init() {
     updateClock(); setInterval(updateClock,1000);
     loadTabTimestamps();
+    loadTodos();
     await loadSettings();
     applyAllSettings();
     await loadTabs();
@@ -184,6 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('altReleaseToggle',s.altReleaseClose);
     syncCB('showSeconds',s.showSeconds); syncCB('showDateToggle',s.showDate);
     syncCB('showWeatherToggle',s.showWeather); syncCB('showTodayStatsToggle',s.showTodayStats); syncCB('showAudioPanelToggle',s.showAudioPanel);
+    syncCB('showTodoToggle',s.showTodoList); syncTG('weatherRefreshGroup',String(s.weatherRefreshInterval||30));
     const cityDisplay=$('weatherCityDisplay');
     if(cityDisplay)cityDisplay.textContent=s.weatherCity||t().weatherCityNone;
 
@@ -216,6 +223,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function recordTimestamps(){const n=Date.now();state.tabs.forEach(t=>{if(!state.tabTimestamps[t.id])state.tabTimestamps[t.id]=n});const ids=new Set(state.tabs.map(t=>t.id));Object.keys(state.tabTimestamps).forEach(id=>{if(!ids.has(+id))delete state.tabTimestamps[id]});saveTabTimestamps()}
   function loadTabTimestamps(){try{const s=localStorage.getItem('tf_ts');if(s)state.tabTimestamps=JSON.parse(s)}catch(e){}}
   function saveTabTimestamps(){try{localStorage.setItem('tf_ts',JSON.stringify(state.tabTimestamps))}catch(e){}}
+
+  /* ---- Todos ---- */
+  function loadTodos(){try{const r=localStorage.getItem('tf_todos');state.todos=r?JSON.parse(r):[]}catch(e){state.todos=[]}}
+  function saveTodos(){try{localStorage.setItem('tf_todos',JSON.stringify(state.todos))}catch(e){}}
 
   /* ---- Events ---- */
   function bindEvents() {
@@ -263,6 +274,8 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showWeatherToggle',v=>{state.settings.showWeather=v;applyAndSave();render()});
     bindCB('showTodayStatsToggle',v=>{state.settings.showTodayStats=v;applyAndSave();render()});
     bindCB('showAudioPanelToggle',v=>{state.settings.showAudioPanel=v;applyAndSave();render()});
+    bindCB('showTodoToggle',v=>{state.settings.showTodoList=v;applyAndSave();render()});
+    bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
 
     const weatherCityDisplay=$('weatherCityDisplay');
     const weatherCitySetting=$('weatherCitySetting');
@@ -279,6 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(result){
           state.settings.weatherLat=result.lat;state.settings.weatherLon=result.lon;state.settings.weatherCity=result.displayName;
           saveSettings();weatherCityDisplay.textContent=result.displayName;
+          localStorage.removeItem('tf_weather_cache');
         }
         weatherCitySetting.classList.remove('editing');weatherCityInput.value='';
       });
@@ -376,6 +390,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if(showWeather)loadHomeWeather();
     if(showStats)loadTodayStats().then(populateTodayCard);
 
+    if(s.showTodoList!==false){
+      const todoSection=document.createElement('div');todoSection.className='home-todo-section';
+      renderTodoWidget(todoSection);
+      c.appendChild(todoSection);
+    }
+
     const body=document.createElement('div');body.className='home-body';
     const main=document.createElement('div');main.className='home-main';
     const grid=document.createElement('div');grid.className='home-grid';
@@ -420,6 +440,85 @@ document.addEventListener('DOMContentLoaded', () => {
       ${s.topDomain?`<div class="home-today-top"><img class="home-today-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(s.topDomain)}&sz=32" onerror="this.style.display='none'"/><span class="home-today-top-label">${t().topSite}</span><span class="home-today-top-val">${esc(s.topDomain)}</span><span class="home-today-top-count">${s.topDomainCount}</span></div>`:''}`;
   }
 
+  function renderTodoWidget(container){
+    loadTodos();
+    const todos=state.todos;
+    container.innerHTML=`
+      <div class="todo-card">
+        <div class="todo-header">
+          <span class="todo-title">${t().todoTitle}</span>
+          <span class="todo-count">${todos.filter(x=>!x.done).length}</span>
+        </div>
+        <div class="todo-input-row">
+          <input class="todo-input" type="text" placeholder="${t().todoAdd}" id="todoInput"/>
+          <button class="todo-add-btn" id="todoAddBtn">+</button>
+        </div>
+        <div class="todo-list" id="todoList"></div>
+      </div>`;
+    const listEl=container.querySelector('#todoList');
+    const inputEl=container.querySelector('#todoInput');
+    const addBtn=container.querySelector('#todoAddBtn');
+    const countEl=container.querySelector('.todo-count');
+
+    function renderItems(){
+      listEl.innerHTML='';
+      const all=[...todos].sort((a,b)=>a.done-b.done||b.createdAt-a.createdAt);
+      if(!all.length){listEl.innerHTML=`<div class="todo-empty">${t().todoEmpty}</div>`;return}
+      all.forEach((todo,i)=>{
+        const item=document.createElement('div');
+        item.className='todo-item'+(todo.done?' done':'');
+        item.style.animationDelay=`${i*.03}s`;
+        const cr=new Date(todo.createdAt);
+        const crStr=`${p(cr.getHours())}:${p(cr.getMinutes())}`;
+        let cpStr='';
+        if(todo.completedAt){const cp=new Date(todo.completedAt);cpStr=`${p(cp.getHours())}:${p(cp.getMinutes())}`}
+        item.innerHTML=`
+          <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
+          <div class="todo-content">
+            <span class="todo-text">${esc(todo.text)}</span>
+            <div class="todo-meta">
+              <span>${t().todoCreated} ${crStr}</span>
+              ${todo.done&&cpStr?`<span>${t().todoCompleted} ${cpStr}</span>`:''}
+            </div>
+          </div>
+          <button class="todo-delete" title="${t().todoDelete}">&times;</button>`;
+        item.querySelector('input[type="checkbox"]').addEventListener('change',()=>{
+          todo.done=!todo.done;todo.completedAt=todo.done?Date.now():null;
+          saveTodos();renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
+        });
+        item.querySelector('.todo-delete').addEventListener('click',()=>{
+          const idx=state.todos.indexOf(todo);if(idx>=0)state.todos.splice(idx,1);
+          saveTodos();renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
+        });
+        listEl.appendChild(item);
+      });
+    }
+    renderItems();
+    function addTodo(){
+      const text=inputEl.value.trim();if(!text)return;
+      state.todos.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),text,createdAt:Date.now(),completedAt:null,done:false});
+      saveTodos();inputEl.value='';renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
+    }
+    addBtn.addEventListener('click',addTodo);
+    inputEl.addEventListener('keydown',e=>{if(e.key==='Enter')addTodo()});
+  }
+
+  /* ---- Weather cache ---- */
+  function getWeatherCache(lat,lon){
+    try{
+      const raw=localStorage.getItem('tf_weather_cache');
+      if(!raw)return null;
+      const cache=JSON.parse(raw);
+      const interval=(state.settings.weatherRefreshInterval||30)*60000;
+      if(Date.now()-cache.timestamp>interval)return null;
+      if(Math.abs(cache.lat-lat)>0.05||Math.abs(cache.lon-lon)>0.05)return null;
+      return cache.data;
+    }catch(e){return null}
+  }
+  function setWeatherCache(lat,lon,data){
+    try{localStorage.setItem('tf_weather_cache',JSON.stringify({lat,lon,data,timestamp:Date.now()}))}catch(e){}
+  }
+
   async function loadHomeWeather(){
     const card=document.getElementById('homeWeatherCard');if(!card)return;
     const s=state.settings;
@@ -433,38 +532,47 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
     }
+    const cached=getWeatherCache(lat,lon);
+    if(cached){renderHomeWeatherData(card,cached,cityName,true);return}
     try{
-      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`);
+      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
       const data=await res.json();
-      const cur=data.current;const daily=data.daily;
-      const icon=getWeatherIcon(cur.weather_code);
-      const desc=getWeatherDesc(cur.weather_code);
-      const dayNames=s.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-      let forecastHTML='';
-      if(daily&&daily.time){
-        for(let i=1;i<daily.time.length&&i<=3;i++){
-          const d=new Date(daily.time[i]);
-          forecastHTML+=`<div class="hw-forecast-day"><span class="hw-fc-name">${dayNames[d.getDay()]}</span><span class="hw-fc-icon">${getWeatherIcon(daily.weather_code[i])}</span><span class="hw-fc-temp">${Math.round(daily.temperature_2m_min[i])}°/${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
-        }
-      }
-      card.innerHTML=`
-        <div class="hw-header">
-          <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
-          <span>${esc(cityName||t().location)}</span>
-        </div>
-        <div class="hw-current">
-          <span class="hw-icon">${icon}</span>
-          <span class="hw-temp">${Math.round(cur.temperature_2m)}°</span>
-          <span class="hw-desc">${desc}</span>
-        </div>
-        <div class="hw-details">
-          <span>${t().humidity} ${cur.relative_humidity_2m}%</span>
-          <span>${t().wind} ${cur.wind_speed_10m}km/h</span>
-        </div>
-        ${forecastHTML?`<div class="hw-forecast">${forecastHTML}</div>`:''}`;
+      setWeatherCache(lat,lon,data);
+      renderHomeWeatherData(card,data,cityName,false);
     }catch(e){
       card.innerHTML=`<div class="home-weather-empty">${t().weatherFail}</div>`;
     }
+  }
+
+  function renderHomeWeatherData(card,data,cityName,fromCache){
+    const s=state.settings;
+    const cur=data.current;const daily=data.daily;
+    const icon=getWeatherIcon(cur.weather_code);
+    const desc=getWeatherDesc(cur.weather_code);
+    const dayNames=s.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    let forecastHTML='';
+    if(daily&&daily.time){
+      for(let i=1;i<daily.time.length&&i<=3;i++){
+        const d=new Date(daily.time[i]);
+        forecastHTML+=`<div class="hw-forecast-day"><span class="hw-fc-name">${dayNames[d.getDay()]}</span><span class="hw-fc-icon">${getWeatherIcon(daily.weather_code[i])}</span><span class="hw-fc-temp">${Math.round(daily.temperature_2m_min[i])}°/${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
+      }
+    }
+    card.innerHTML=`
+      <div class="hw-header">
+        <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
+        <span>${esc(cityName||t().location)}</span>
+        ${fromCache?`<span class="hw-cache-badge">${t().weatherCached}</span>`:''}
+      </div>
+      <div class="hw-current">
+        <span class="hw-icon">${icon}</span>
+        <span class="hw-temp">${Math.round(cur.temperature_2m)}°</span>
+        <span class="hw-desc">${desc}</span>
+      </div>
+      <div class="hw-details">
+        <span>${t().humidity} ${cur.relative_humidity_2m}%</span>
+        <span>${t().wind} ${cur.wind_speed_10m}km/h</span>
+      </div>
+      ${forecastHTML?`<div class="hw-forecast">${forecastHTML}</div>`:''}`;
   }
 
   function buildAudioPanel(audible){
@@ -1173,6 +1281,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state.settings.weatherLon=result.lon;
       state.settings.weatherCity=result.displayName;
       saveSettings();
+      localStorage.removeItem('tf_weather_cache');
       const cityDisplay=$('weatherCityDisplay');
       if(cityDisplay)cityDisplay.textContent=result.displayName;
       await fetchWeatherByCoords(result.lat,result.lon,container);
@@ -1215,41 +1324,46 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function fetchWeatherByCoords(lat,lon,container){
+    const cached=getWeatherCache(lat,lon);
+    if(cached){renderPopupWeatherData(cached,container);return}
     try{
       const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
       const data=await res.json();
-      const cur=data.current;
-      const daily=data.daily;
-      const wCode=cur.weather_code;
-      const icon=getWeatherIcon(wCode);
-      const desc=getWeatherDesc(wCode);
-
-      let forecastHTML='';
-      if(daily&&daily.time){
-        const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-        for(let i=1;i<daily.time.length&&i<=4;i++){
-          const d=new Date(daily.time[i]);
-          const dayName=dayNames[d.getDay()];
-          const fIcon=getWeatherIcon(daily.weather_code[i]);
-          forecastHTML+=`<div class="forecast-day"><span class="forecast-name">${dayName}</span><span class="forecast-icon">${fIcon}</span><span class="forecast-temp">${Math.round(daily.temperature_2m_min[i])}° / ${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
-        }
-      }
-
-      container.innerHTML=`
-        <div class="weather-current">
-          <div class="weather-icon-big">${icon}</div>
-          <div class="weather-temp">${Math.round(cur.temperature_2m)}°C</div>
-          <div class="weather-desc">${desc}</div>
-        </div>
-        <div class="weather-details">
-          <div class="weather-detail"><span class="wd-label">${t().feelsLike}</span><span class="wd-value">${Math.round(cur.apparent_temperature)}°C</span></div>
-          <div class="weather-detail"><span class="wd-label">${t().humidity}</span><span class="wd-value">${cur.relative_humidity_2m}%</span></div>
-          <div class="weather-detail"><span class="wd-label">${t().wind}</span><span class="wd-value">${cur.wind_speed_10m} km/h</span></div>
-        </div>
-        ${forecastHTML?`<div class="weather-forecast-title">${t().forecast}</div><div class="weather-forecast">${forecastHTML}</div>`:''}`;
+      setWeatherCache(lat,lon,data);
+      renderPopupWeatherData(data,container);
     }catch(e){
       container.innerHTML=`<div class="weather-fail">${t().weatherFail}</div>`;
     }
+  }
+
+  function renderPopupWeatherData(data,container){
+    const cur=data.current;
+    const daily=data.daily;
+    const wCode=cur.weather_code;
+    const icon=getWeatherIcon(wCode);
+    const desc=getWeatherDesc(wCode);
+    let forecastHTML='';
+    if(daily&&daily.time){
+      const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      for(let i=1;i<daily.time.length&&i<=4;i++){
+        const d=new Date(daily.time[i]);
+        const dayName=dayNames[d.getDay()];
+        const fIcon=getWeatherIcon(daily.weather_code[i]);
+        forecastHTML+=`<div class="forecast-day"><span class="forecast-name">${dayName}</span><span class="forecast-icon">${fIcon}</span><span class="forecast-temp">${Math.round(daily.temperature_2m_min[i])}° / ${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
+      }
+    }
+    container.innerHTML=`
+      <div class="weather-current">
+        <div class="weather-icon-big">${icon}</div>
+        <div class="weather-temp">${Math.round(cur.temperature_2m)}°C</div>
+        <div class="weather-desc">${desc}</div>
+      </div>
+      <div class="weather-details">
+        <div class="weather-detail"><span class="wd-label">${t().feelsLike}</span><span class="wd-value">${Math.round(cur.apparent_temperature)}°C</span></div>
+        <div class="weather-detail"><span class="wd-label">${t().humidity}</span><span class="wd-value">${cur.relative_humidity_2m}%</span></div>
+        <div class="weather-detail"><span class="wd-label">${t().wind}</span><span class="wd-value">${cur.wind_speed_10m} km/h</span></div>
+      </div>
+      ${forecastHTML?`<div class="weather-forecast-title">${t().forecast}</div><div class="weather-forecast">${forecastHTML}</div>`:''}`;
   }
 
   function getWeatherIcon(code){
