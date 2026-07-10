@@ -721,7 +721,10 @@ window.TabFlowTodo = (function() {
     const addBtn = container.querySelector('#todoColAddBtn');
     const doAdd = async () => {
       const val = input.value.trim();
-      if (!val) return;
+      if (!val) {
+        showTodoModal(null, null);
+        return;
+      }
       const newTodo = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
         title: val, desc: '', type: zh?'其他':'other', priority: 'mid',
@@ -731,6 +734,7 @@ window.TabFlowTodo = (function() {
       };
       todoState.todos.unshift(newTodo);
       await saveTodos();
+      input.value = '';
       renderHomeWidget(container);
     };
     addBtn.addEventListener('click', doAdd);
@@ -977,6 +981,8 @@ window.TabFlowTodo = (function() {
       await saveTodos();
       closeModal();
       if (pageContainer) renderTodoPage(pageContainer);
+      const homeWrap = document.getElementById('homeTodoWrap');
+      if (homeWrap) renderHomeWidget(homeWrap);
     });
 
     // Focus title
