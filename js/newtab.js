@@ -364,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
     content.innerHTML='';
 
     if(state.view==='todo'){
-      const tc=document.createElement('div');tc.className='group-container';content.appendChild(tc);
+      const tc=document.createElement('div');tc.className='td-page-container';content.appendChild(tc);
       if(window.TabFlowTodo)window.TabFlowTodo.renderTodoPage(tc);
       updateTodoBadge();return;
     }

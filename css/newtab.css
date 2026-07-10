@@ -1023,6 +1023,7 @@ body::before {
 }
 
 /* ===== Todo Page ===== */
+.td-page-container{width:100%}
 .td-page{display:flex;flex-direction:column;gap:20px;padding:4px 0 20px}
 
 /* Page Header */
