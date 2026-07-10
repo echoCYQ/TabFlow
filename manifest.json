@@ -20,8 +20,8 @@
   "commands": {
     "quick-switch": {
       "suggested_key": {
-        "default": "Alt+`",
-        "mac": "Alt+`"
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
       },
       "description": "快速切换标签页"
     }
