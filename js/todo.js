@@ -191,7 +191,7 @@ window.TabFlowTodo = (function() {
     };
   }
 
-  /* ---- Render: Analytics Panel (right side) ---- */
+  /* ---- Render: Analytics Panel (right side, expanded) ---- */
   function renderAnalytics(parent) {
     const zh = _state.settings.lang === 'zh';
     const todos = todoState.todos;
@@ -199,25 +199,40 @@ window.TabFlowTodo = (function() {
     if (!total) return;
 
     const panel = document.createElement('div'); panel.className = 'td-analytics';
+    const now = Date.now();
 
-    // Completion rate
+    // 1. Completion rate ring
     const done = todos.filter(t => t.done).length;
     const pct = total ? Math.round(done / total * 100) : 0;
     const circumference = 2 * Math.PI * 36;
     const offset = circumference - (pct / 100) * circumference;
 
-    // Priority distribution
+    // 2. Priority distribution
     const prioCounts = { high:0, mid:0, low:0 };
     todos.forEach(t => { if (!t.done) prioCounts[t.priority] = (prioCounts[t.priority]||0) + 1; });
     const pendingTotal = todos.filter(t => !t.done).length || 1;
 
-    // Type distribution
+    // 3. Type distribution (donut)
     const typeCounts = {};
     todos.forEach(t => { typeCounts[t.type] = (typeCounts[t.type]||0) + 1; });
     const typeEntries = Object.entries(typeCounts).sort((a,b) => b[1] - a[1]);
+    const typeColors = { '工作':'#3b82f6', '生活':'#10b981', '学习':'#f59e0b', '其他':'#94a3b8' };
 
-    // Recent 7 days activity
-    const now = Date.now();
+    // Donut segments
+    let donutSVG = '';
+    const donutR = 30, donutC = 2 * Math.PI * donutR;
+    let accumulated = 0;
+    typeEntries.forEach(([type, count]) => {
+      const fraction = count / total;
+      const dashLen = fraction * donutC;
+      const dashOff = -accumulated * donutC;
+      donutSVG += `<circle cx="40" cy="40" r="${donutR}" fill="none" stroke="${typeColors[type]||'#64748b'}" stroke-width="8"
+        stroke-dasharray="${dashLen} ${donutC - dashLen}" stroke-dashoffset="${dashOff}"
+        transform="rotate(-90 40 40)" style="transition:all .6s ease"/>`;
+      accumulated += fraction;
+    });
+
+    // 4. Recent 7 days activity
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now - i * 86400000);
@@ -225,9 +240,56 @@ window.TabFlowTodo = (function() {
       const start = d.getTime(), end = start + 86400000;
       const created = todos.filter(t => t.createdAt >= start && t.createdAt < end).length;
       const completed = todos.filter(t => t.completedAt && t.completedAt >= start && t.completedAt < end).length;
-      days.push({ label: (d.getMonth()+1)+'/'+d.getDate(), created, completed });
+      days.push({ label: (d.getMonth()+1)+'/'+d.getDate(), created, completed, dayName: ['日','一','二','三','四','五','六'][d.getDay()] });
     }
     const maxDay = Math.max(...days.map(d => Math.max(d.created, d.completed)), 1);
+
+    // 5. Streak calculation
+    let streak = 0;
+    for (let i = 0; i < 60; i++) {
+      const d = new Date(now - i * 86400000);
+      d.setHours(0,0,0,0);
+      const start = d.getTime(), end = start + 86400000;
+      const hasActivity = todos.some(t => (t.completedAt && t.completedAt >= start && t.completedAt < end) || (t.createdAt >= start && t.createdAt < end));
+      if (hasActivity) streak++; else break;
+    }
+
+    // 6. Overdue analysis
+    const overdueList = todos.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() < now);
+    const urgentOverdue = overdueList.filter(t => (now - new Date(t.dueDate).getTime()) < 86400000).length;
+    const severeOverdue = overdueList.filter(t => (now - new Date(t.dueDate).getTime()) >= 86400000).length;
+
+    // 7. Tag distribution
+    const tagCounts = {};
+    todos.forEach(t => { (t.tags||[]).forEach(tag => { tagCounts[tag] = (tagCounts[tag]||0) + 1; }); });
+    const tagEntries = Object.entries(tagCounts).sort((a,b) => b[1] - a[1]).slice(0, 8);
+    const tagMax = tagEntries.length ? tagEntries[0][1] : 1;
+
+    // 8. Weekly productivity (last 4 weeks)
+    const weeks = [];
+    for (let w = 3; w >= 0; w--) {
+      const weekStart = new Date(now - (w * 7 + 6) * 86400000);
+      weekStart.setHours(0,0,0,0);
+      const weekEnd = weekStart.getTime() + 7 * 86400000;
+      const created = todos.filter(t => t.createdAt >= weekStart.getTime() && t.createdAt < weekEnd).length;
+      const completed = todos.filter(t => t.completedAt && t.completedAt >= weekStart.getTime() && t.completedAt < weekEnd).length;
+      weeks.push({ label: `W${4-w}`, created, completed });
+    }
+    const maxWeek = Math.max(...weeks.map(w => Math.max(w.created, w.completed)), 1);
+
+    // 9. Average completion time
+    const completedTodos = todos.filter(t => t.done && t.completedAt && t.createdAt);
+    let avgTime = 0;
+    if (completedTodos.length) {
+      const totalMs = completedTodos.reduce((sum, t) => sum + (t.completedAt - t.createdAt), 0);
+      avgTime = totalMs / completedTodos.length;
+    }
+    function fmtDuration(ms) {
+      const h = ms / 3600000;
+      if (h < 1) return Math.round(ms/60000) + (zh?'分':'m');
+      if (h < 24) return Math.round(h) + (zh?'时':'h');
+      return Math.round(h/24) + (zh?'天':'d');
+    }
 
     panel.innerHTML = `
       <div class="td-ana-section">
@@ -244,6 +306,22 @@ window.TabFlowTodo = (function() {
         </div>
         <div class="td-ana-ring-label">${done}/${total} ${zh?'已完成':'done'}</div>
       </div>
+
+      <div class="td-ana-row">
+        <div class="td-ana-mini-card">
+          <span class="td-ana-mini-val">${streak}</span>
+          <span class="td-ana-mini-label">${zh?'连续天数':'Day Streak'}</span>
+        </div>
+        <div class="td-ana-mini-card">
+          <span class="td-ana-mini-val">${avgTime ? fmtDuration(avgTime) : '-'}</span>
+          <span class="td-ana-mini-label">${zh?'平均耗时':'Avg Time'}</span>
+        </div>
+        <div class="td-ana-mini-card">
+          <span class="td-ana-mini-val">${overdueList.length}</span>
+          <span class="td-ana-mini-label">${zh?'逾期':'Overdue'}</span>
+        </div>
+      </div>
+
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'优先级分布':'Priority'}</div>
         <div class="td-ana-bars">
@@ -255,54 +333,110 @@ window.TabFlowTodo = (function() {
           }).join('')}
         </div>
       </div>
+
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'类型分布':'Types'}</div>
-        <div class="td-ana-type-list">
-          ${typeEntries.map(([type, count]) => {
-            const cls = TYPE_CLASSES[type]||'other';
-            return `<div class="td-ana-type-row"><span class="td-type-badge td-type-${cls}" style="font-size:10px;padding:1px 8px">${type}</span><span class="td-ana-type-count">${count}</span></div>`;
-          }).join('')}
+        <div class="td-ana-donut-wrap">
+          <svg viewBox="0 0 80 80" class="td-ana-donut">
+            <circle cx="40" cy="40" r="${donutR}" fill="none" stroke="rgba(255,255,255,.04)" stroke-width="8"/>
+            ${donutSVG}
+          </svg>
+          <div class="td-ana-donut-legend">
+            ${typeEntries.map(([type, count]) => {
+              const cls = TYPE_CLASSES[type]||'other';
+              const color = typeColors[type]||'#64748b';
+              return `<div class="td-ana-legend-row"><span class="td-ana-legend-dot" style="background:${color}"></span><span class="td-ana-legend-text">${type}</span><span class="td-ana-legend-num">${count}</span></div>`;
+            }).join('')}
+          </div>
         </div>
       </div>
+
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'近7天活动':'7-Day Activity'}</div>
         <div class="td-ana-chart">
           ${days.map(d => `
             <div class="td-ana-chart-col">
               <div class="td-ana-chart-bars">
-                <div class="td-ana-chart-bar created" style="height:${Math.round(d.created/maxDay*40)}px" title="${zh?'新建':'Created'}: ${d.created}"></div>
-                <div class="td-ana-chart-bar completed" style="height:${Math.round(d.completed/maxDay*40)}px" title="${zh?'完成':'Done'}: ${d.completed}"></div>
+                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(d.created/maxDay*48),2)}px" title="${zh?'新建':'Created'}: ${d.created}"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(d.completed/maxDay*48),2)}px" title="${zh?'完成':'Done'}: ${d.completed}"></div>
               </div>
-              <span class="td-ana-chart-label">${d.label}</span>
+              <span class="td-ana-chart-label">${zh?d.dayName:d.label}</span>
             </div>`).join('')}
         </div>
         <div class="td-ana-legend">
           <span class="td-ana-legend-item"><span class="td-ana-dot created"></span>${zh?'新建':'Created'}</span>
           <span class="td-ana-legend-item"><span class="td-ana-dot completed"></span>${zh?'完成':'Done'}</span>
         </div>
-      </div>`;
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'周趋势 (近4周)':'Weekly Trend'}</div>
+        <div class="td-ana-weekly">
+          ${weeks.map(w => `
+            <div class="td-ana-week-col">
+              <div class="td-ana-week-bars">
+                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(w.created/maxWeek*40),2)}px"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(w.completed/maxWeek*40),2)}px"></div>
+              </div>
+              <span class="td-ana-chart-label">${w.label}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      ${overdueList.length ? `
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'逾期分析':'Overdue Analysis'}</div>
+        <div class="td-ana-overdue">
+          <div class="td-ana-overdue-row">
+            <span class="td-ana-overdue-dot urgent"></span>
+            <span class="td-ana-overdue-label">${zh?'24h内':'< 24h'}</span>
+            <span class="td-ana-overdue-val">${urgentOverdue}</span>
+          </div>
+          <div class="td-ana-overdue-row">
+            <span class="td-ana-overdue-dot severe"></span>
+            <span class="td-ana-overdue-label">${zh?'超过1天':'> 1 day'}</span>
+            <span class="td-ana-overdue-val">${severeOverdue}</span>
+          </div>
+        </div>
+      </div>` : ''}
+
+      ${tagEntries.length ? `
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'标签分布':'Tags'}</div>
+        <div class="td-ana-tags">
+          ${tagEntries.map(([tag, count]) => {
+            const opacity = 0.4 + 0.6 * (count / tagMax);
+            return `<span class="td-ana-tag" style="opacity:${opacity}">#${tag} <b>${count}</b></span>`;
+          }).join('')}
+        </div>
+      </div>` : ''}`;
 
     parent.appendChild(panel);
   }
 
-  /* ---- Render: Stats Bar ---- */
+  /* ---- Render: Stats Bar (compact inline) ---- */
   function renderStatsBar(parent) {
     const s = getStats();
     const zh = _state.settings.lang === 'zh';
     const bar = document.createElement('div'); bar.className = 'td-stats-bar';
     const items = [
-      { n: s.total, l: zh?'全部':'Total', c:'', icon:'📋' },
-      { n: s.pending, l: zh?'待办':'Pending', c:'pending', icon:'⏳' },
-      { n: s.completed, l: zh?'已完成':'Done', c:'completed', icon:'✅' },
-      { n: s.dueToday, l: zh?'今日到期':'Due Today', c:'due-today', icon:'📅' },
-      { n: s.overdue, l: zh?'已逾期':'Overdue', c:'overdue', icon:'🔥' }
+      { n: s.total, l: zh?'全部':'All', c:'total', filter:'all' },
+      { n: s.pending, l: zh?'待办':'Todo', c:'pending', filter:'pending' },
+      { n: s.completed, l: zh?'已完成':'Done', c:'completed', filter:'completed' },
+      { n: s.dueToday, l: zh?'今日':'Today', c:'due-today', filter:'today' },
+      { n: s.overdue, l: zh?'逾期':'Late', c:'overdue', filter:'overdue' }
     ];
     items.forEach((it, i) => {
-      const card = document.createElement('div');
-      card.className = 'td-stat-card' + (it.c ? ' td-stat-' + it.c : '');
-      card.style.animationDelay = `${i * 0.06}s`;
-      card.innerHTML = `<div class="td-stat-icon">${it.icon}</div><div class="td-stat-info"><span class="td-stat-num">${it.n}</span><span class="td-stat-label">${it.l}</span></div>`;
-      bar.appendChild(card);
+      const chip = document.createElement('button');
+      chip.className = 'td-stat-chip td-stat-' + it.c;
+      chip.innerHTML = `<span class="td-stat-label">${it.l}</span><span class="td-stat-num">${it.n}</span>`;
+      chip.addEventListener('click', () => {
+        if (it.filter === 'today') { todoState.filter.time = 'today'; todoState.filter.status = 'all'; }
+        else if (it.filter === 'all') { todoState.filter.status = 'all'; todoState.filter.time = 'all'; }
+        else { todoState.filter.status = it.filter; todoState.filter.time = 'all'; }
+        renderTodoPage(parent.closest('.td-page-container') || parent.parentElement);
+      });
+      bar.appendChild(chip);
     });
     parent.appendChild(bar);
   }

@@ -1045,21 +1045,19 @@ body::before {
 .td-page-subtitle{font-size:12px;color:var(--text-muted);margin:2px 0 0}
 
 /* Stats Bar */
-.td-stats-bar{display:flex;gap:14px;flex-wrap:wrap;animation:tdFadeUp .5s .08s cubic-bezier(.22,1,.36,1) backwards}
-.td-stat-card{
-  flex:1;min-width:120px;padding:16px 20px;
-  background:rgba(255,255,255,.025);border:1px solid var(--border);
-  border-radius:var(--radius);display:flex;align-items:center;gap:14px;
-  transition:all .3s cubic-bezier(.22,1,.36,1);
-  animation:tdScaleIn .4s cubic-bezier(.22,1,.36,1) backwards;
+.td-stats-bar{display:flex;gap:8px;flex-wrap:wrap;animation:tdFadeUp .5s .08s cubic-bezier(.22,1,.36,1) backwards}
+.td-stat-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 14px;
+  background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:20px;cursor:pointer;transition:all .25s;font-family:inherit;
 }
-.td-stat-card:hover{border-color:rgba(255,255,255,.12);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
-.td-stat-icon{font-size:22px;line-height:1}
-.td-stat-info{display:flex;flex-direction:column;gap:1px}
-.td-stat-num{font-size:24px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums;line-height:1.1}
-.td-stat-label{font-size:11px;color:var(--text-muted);font-weight:500}
+.td-stat-chip:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.06)}
+.td-stat-chip .td-stat-label{font-size:11px;color:var(--text-muted);font-weight:500}
+.td-stat-chip .td-stat-num{font-size:13px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
 .td-stat-overdue .td-stat-num{color:#ef4444}
 .td-stat-due-today .td-stat-num{color:#f59e0b}
+.td-stat-completed .td-stat-num{color:#10b981}
+.td-stat-pending .td-stat-num{color:var(--accent-light)}
 .td-stat-completed .td-stat-num{color:#10b981}
 
 /* Toolbar */
@@ -1460,16 +1458,26 @@ body::before {
 /* ===== Two-column: list + analytics ===== */
 .td-main-row{display:flex;gap:20px;align-items:flex-start}
 .td-list-col{flex:1;min-width:0}
-.td-ana-col{width:clamp(220px,20vw,300px);flex-shrink:0;position:sticky;top:12px}
+.td-ana-col{width:clamp(280px,25vw,380px);flex-shrink:0;position:sticky;top:12px}
 
 /* ===== Analytics Panel ===== */
 .td-analytics{
-  display:flex;flex-direction:column;gap:16px;
+  display:flex;flex-direction:column;gap:18px;
   padding:20px;background:rgba(255,255,255,.02);border:1px solid var(--border);
   border-radius:var(--radius);animation:tdFadeUp .5s .2s cubic-bezier(.22,1,.36,1) backwards;
 }
 .td-ana-section{display:flex;flex-direction:column;gap:8px}
 .td-ana-title{font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+
+/* Mini stat cards row */
+.td-ana-row{display:flex;gap:8px}
+.td-ana-mini-card{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:10px 6px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:10px;
+}
+.td-ana-mini-val{font-size:18px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.td-ana-mini-label{font-size:9px;color:var(--text-muted);font-weight:500;text-align:center}
 
 /* Completion ring */
 .td-ana-ring-wrap{position:relative;width:80px;height:80px;margin:0 auto}
@@ -1488,24 +1496,51 @@ body::before {
 .td-ana-bar-fill{height:100%;border-radius:4px;transition:width .6s ease;min-width:2px}
 .td-ana-bar-val{font-size:10px;color:var(--text-secondary);font-weight:600;width:18px;text-align:right;font-variant-numeric:tabular-nums}
 
-/* Type distribution */
-.td-ana-type-list{display:flex;flex-direction:column;gap:5px}
-.td-ana-type-row{display:flex;align-items:center;justify-content:space-between}
-.td-ana-type-count{font-size:12px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
+/* Type donut */
+.td-ana-donut-wrap{display:flex;align-items:center;gap:14px}
+.td-ana-donut{width:64px;height:64px;flex-shrink:0}
+.td-ana-donut-legend{display:flex;flex-direction:column;gap:4px;flex:1}
+.td-ana-legend-row{display:flex;align-items:center;gap:6px}
+.td-ana-legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.td-ana-legend-text{font-size:11px;color:var(--text-secondary);flex:1}
+.td-ana-legend-num{font-size:12px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
 
 /* 7-day chart */
 .td-ana-chart{display:flex;gap:4px;align-items:flex-end;padding:4px 0}
 .td-ana-chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
-.td-ana-chart-bars{display:flex;gap:2px;align-items:flex-end;height:44px}
-.td-ana-chart-bar{width:8px;border-radius:2px;min-height:2px;transition:height .4s ease}
+.td-ana-chart-bars{display:flex;gap:2px;align-items:flex-end;height:52px}
+.td-ana-chart-bar{width:10px;border-radius:3px;min-height:2px;transition:height .4s ease}
 .td-ana-chart-bar.created{background:var(--accent)}
 .td-ana-chart-bar.completed{background:#10b981}
-.td-ana-chart-label{font-size:8px;color:var(--text-muted)}
+.td-ana-chart-label{font-size:9px;color:var(--text-muted)}
 .td-ana-legend{display:flex;gap:12px;justify-content:center;margin-top:4px}
 .td-ana-legend-item{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text-muted)}
 .td-ana-dot{width:6px;height:6px;border-radius:50%}
 .td-ana-dot.created{background:var(--accent)}
 .td-ana-dot.completed{background:#10b981}
+
+/* Weekly trend */
+.td-ana-weekly{display:flex;gap:8px;align-items:flex-end;padding:4px 0}
+.td-ana-week-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.td-ana-week-bars{display:flex;gap:3px;align-items:flex-end;height:44px}
+
+/* Overdue analysis */
+.td-ana-overdue{display:flex;flex-direction:column;gap:6px}
+.td-ana-overdue-row{display:flex;align-items:center;gap:8px}
+.td-ana-overdue-dot{width:8px;height:8px;border-radius:50%}
+.td-ana-overdue-dot.urgent{background:#f59e0b}
+.td-ana-overdue-dot.severe{background:#ef4444}
+.td-ana-overdue-label{flex:1;font-size:11px;color:var(--text-secondary)}
+.td-ana-overdue-val{font-size:13px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
+
+/* Tag cloud */
+.td-ana-tags{display:flex;flex-wrap:wrap;gap:6px}
+.td-ana-tag{
+  font-size:11px;color:var(--accent-light);
+  padding:3px 8px;background:rgba(255,255,255,.04);border-radius:10px;
+  white-space:nowrap;
+}
+.td-ana-tag b{font-weight:700;margin-left:3px;color:var(--text-primary)}
 
 /* ===== Color Selector ===== */
 .td-color-selector{display:flex;flex-wrap:wrap;gap:6px}
@@ -1518,10 +1553,11 @@ body::before {
 .td-color-dot.active{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.25)}
 
 /* Responsive */
-@media(max-width:900px){
+@media(max-width:1000px){
   .td-main-row{flex-direction:column}
   .td-ana-col{width:100%;position:static}
   .td-analytics{flex-direction:row;flex-wrap:wrap}
-  .td-ana-section{flex:1;min-width:140px}
+  .td-ana-section{flex:1;min-width:160px}
+  .td-ana-row{min-width:100%}
   .td-page-header-right{width:100%}
 }
