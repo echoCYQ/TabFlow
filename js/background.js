@@ -279,4 +279,6 @@ chrome.alarms.onAlarm.addListener(alarm => {
       });
     }
   });
-});.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));
+});
+
+chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));
