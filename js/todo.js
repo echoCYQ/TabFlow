@@ -17,12 +17,27 @@ window.TabFlowTodo = (function() {
   const PRIORITY_COLORS = { high:'#ef4444', mid:'#f59e0b', low:'#10b981' };
   const TYPE_CLASSES = { '工作':'work', '生活':'life', '学习':'study', '其他':'other' };
 
+  const COLOR_PRESETS = [
+    { name:'默认', value:'' },
+    { name:'薰衣草', value:'#8b5cf6' },
+    { name:'天蓝', value:'#3b82f6' },
+    { name:'翡翠', value:'#10b981' },
+    { name:'琥珀', value:'#f59e0b' },
+    { name:'玫瑰', value:'#f43f5e' },
+    { name:'珊瑚', value:'#fb923c' },
+    { name:'青色', value:'#06b6d4' },
+    { name:'粉色', value:'#ec4899' },
+    { name:'薄荷', value:'#34d399' },
+    { name:'靛蓝', value:'#6366f1' },
+    { name:'石板', value:'#64748b' }
+  ];
+
   function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
   function makeTodo(overrides) {
     const now = Date.now();
     return Object.assign({
-      id: genId(), title:'', desc:'', type:'其他', priority:'low',
+      id: genId(), title:'', desc:'', type:'其他', priority:'low', color:'',
       status:'pending', dueDate:null, remindAt:null, tags:[], subtasks:[],
       attachments:[], done:false, pinned:false, createdAt:now, updatedAt:now, completedAt:null
     }, overrides);
@@ -174,6 +189,100 @@ window.TabFlowTodo = (function() {
       dueToday: todos.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() >= todayStart.getTime() && new Date(t.dueDate).getTime() < todayEnd).length,
       overdue: todos.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() < now).length
     };
+  }
+
+  /* ---- Render: Analytics Panel (right side) ---- */
+  function renderAnalytics(parent) {
+    const zh = _state.settings.lang === 'zh';
+    const todos = todoState.todos;
+    const total = todos.length;
+    if (!total) return;
+
+    const panel = document.createElement('div'); panel.className = 'td-analytics';
+
+    // Completion rate
+    const done = todos.filter(t => t.done).length;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    const circumference = 2 * Math.PI * 36;
+    const offset = circumference - (pct / 100) * circumference;
+
+    // Priority distribution
+    const prioCounts = { high:0, mid:0, low:0 };
+    todos.forEach(t => { if (!t.done) prioCounts[t.priority] = (prioCounts[t.priority]||0) + 1; });
+    const pendingTotal = todos.filter(t => !t.done).length || 1;
+
+    // Type distribution
+    const typeCounts = {};
+    todos.forEach(t => { typeCounts[t.type] = (typeCounts[t.type]||0) + 1; });
+    const typeEntries = Object.entries(typeCounts).sort((a,b) => b[1] - a[1]);
+
+    // Recent 7 days activity
+    const now = Date.now();
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now - i * 86400000);
+      d.setHours(0,0,0,0);
+      const start = d.getTime(), end = start + 86400000;
+      const created = todos.filter(t => t.createdAt >= start && t.createdAt < end).length;
+      const completed = todos.filter(t => t.completedAt && t.completedAt >= start && t.completedAt < end).length;
+      days.push({ label: (d.getMonth()+1)+'/'+d.getDate(), created, completed });
+    }
+    const maxDay = Math.max(...days.map(d => Math.max(d.created, d.completed)), 1);
+
+    panel.innerHTML = `
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'完成率':'Completion'}</div>
+        <div class="td-ana-ring-wrap">
+          <svg viewBox="0 0 80 80" class="td-ana-ring">
+            <circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="6"/>
+            <circle cx="40" cy="40" r="36" fill="none" stroke="var(--accent)" stroke-width="6"
+              stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"
+              stroke-linecap="round" transform="rotate(-90 40 40)"
+              style="transition:stroke-dashoffset .8s ease"/>
+          </svg>
+          <span class="td-ana-ring-pct">${pct}%</span>
+        </div>
+        <div class="td-ana-ring-label">${done}/${total} ${zh?'已完成':'done'}</div>
+      </div>
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'优先级分布':'Priority'}</div>
+        <div class="td-ana-bars">
+          ${PRIORITIES.map(p => {
+            const c = prioCounts[p]||0;
+            const w = Math.round(c/pendingTotal*100);
+            const labels = {high:zh?'高':'H',mid:zh?'中':'M',low:zh?'低':'L'};
+            return `<div class="td-ana-bar-row"><span class="td-ana-bar-label">${labels[p]}</span><div class="td-ana-bar-track"><div class="td-ana-bar-fill" style="width:${w}%;background:${PRIORITY_COLORS[p]}"></div></div><span class="td-ana-bar-val">${c}</span></div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'类型分布':'Types'}</div>
+        <div class="td-ana-type-list">
+          ${typeEntries.map(([type, count]) => {
+            const cls = TYPE_CLASSES[type]||'other';
+            return `<div class="td-ana-type-row"><span class="td-type-badge td-type-${cls}" style="font-size:10px;padding:1px 8px">${type}</span><span class="td-ana-type-count">${count}</span></div>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'近7天活动':'7-Day Activity'}</div>
+        <div class="td-ana-chart">
+          ${days.map(d => `
+            <div class="td-ana-chart-col">
+              <div class="td-ana-chart-bars">
+                <div class="td-ana-chart-bar created" style="height:${Math.round(d.created/maxDay*40)}px" title="${zh?'新建':'Created'}: ${d.created}"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.round(d.completed/maxDay*40)}px" title="${zh?'完成':'Done'}: ${d.completed}"></div>
+              </div>
+              <span class="td-ana-chart-label">${d.label}</span>
+            </div>`).join('')}
+        </div>
+        <div class="td-ana-legend">
+          <span class="td-ana-legend-item"><span class="td-ana-dot created"></span>${zh?'新建':'Created'}</span>
+          <span class="td-ana-legend-item"><span class="td-ana-dot completed"></span>${zh?'完成':'Done'}</span>
+        </div>
+      </div>`;
+
+    parent.appendChild(panel);
   }
 
   /* ---- Render: Stats Bar ---- */
@@ -489,6 +598,11 @@ window.TabFlowTodo = (function() {
     });
 
     card.appendChild(priorityBar);
+    if (todo.color) {
+      card.style.borderLeftColor = todo.color;
+      card.style.borderLeftWidth = '3px';
+      card.style.boxShadow = `inset 3px 0 12px ${todo.color}22`;
+    }
     card.appendChild(dragHandle);
     card.appendChild(selectCb);
     card.appendChild(check);
@@ -607,7 +721,7 @@ window.TabFlowTodo = (function() {
     const page = document.createElement('div'); page.className = 'td-page';
     const zh = _state.settings.lang === 'zh';
 
-    // Page header with title
+    // Page header with title + date range filter on the right
     const header = document.createElement('div'); header.className = 'td-page-header';
     header.innerHTML = `
       <div class="td-page-title-area">
@@ -618,24 +732,52 @@ window.TabFlowTodo = (function() {
           <h2 class="td-page-title">${zh?'待办事项':'Todos'}</h2>
           <p class="td-page-subtitle">${zh?'管理你的任务和计划':'Manage your tasks and plans'}</p>
         </div>
+      </div>
+      <div class="td-page-header-right">
+        <div class="td-date-filter">
+          <button class="td-date-btn${todoState.filter.time==='all'?' active':''}" data-time="all">${zh?'全部':'All'}</button>
+          <button class="td-date-btn${todoState.filter.time==='today'?' active':''}" data-time="today">${zh?'今天':'Today'}</button>
+          <button class="td-date-btn${todoState.filter.time==='week'?' active':''}" data-time="week">${zh?'本周':'Week'}</button>
+          <button class="td-date-btn${todoState.filter.time==='month'?' active':''}" data-time="month">${zh?'本月':'Month'}</button>
+        </div>
+        <div class="td-type-filter">
+          <button class="td-type-tab${todoState.filter.type==='all'?' active':''}" data-type="all">${zh?'全部':'All'}</button>
+          ${TYPES.map(t => `<button class="td-type-tab td-type-${TYPE_CLASSES[t]||'other'}${todoState.filter.type===t?' active':''}" data-type="${t}">${t}</button>`).join('')}
+        </div>
       </div>`;
+    header.querySelectorAll('.td-date-btn').forEach(btn => {
+      btn.addEventListener('click', () => { todoState.filter.time = btn.dataset.time; renderTodoPage(container); });
+    });
+    header.querySelectorAll('.td-type-tab').forEach(btn => {
+      btn.addEventListener('click', () => { todoState.filter.type = btn.dataset.type; renderTodoPage(container); });
+    });
     page.appendChild(header);
 
     renderStatsBar(page);
     renderToolbar(page, container);
     renderActionsBar(page, container);
 
+    // Two-column layout: list left, analytics right
+    const mainRow = document.createElement('div'); mainRow.className = 'td-main-row';
+    const listCol = document.createElement('div'); listCol.className = 'td-list-col';
+
     const filtered = getFilteredTodos();
     const sorted = getSortedTodos(filtered);
 
     if (!sorted.length) {
-      renderEmptyState(page);
+      renderEmptyState(listCol);
     } else if (todoState.viewMode === 'kanban') {
-      renderKanbanView(page, sorted, container);
+      renderKanbanView(listCol, sorted, container);
     } else {
-      renderListView(page, sorted, container);
+      renderListView(listCol, sorted, container);
     }
+    mainRow.appendChild(listCol);
 
+    const anaCol = document.createElement('div'); anaCol.className = 'td-ana-col';
+    renderAnalytics(anaCol);
+    mainRow.appendChild(anaCol);
+
+    page.appendChild(mainRow);
     container.appendChild(page);
   }
 
@@ -683,19 +825,21 @@ window.TabFlowTodo = (function() {
         item.style.animationDelay = `${i * 0.04}s`;
         const pCls = todo.priority === 'high' ? 'p-high' : todo.priority === 'mid' ? 'p-mid' : 'p-low';
         const due = todo.dueDate ? formatDue(todo.dueDate) : null;
+        const colorStyle = todo.color ? ` style="border-left:3px solid ${todo.color}"` : '';
         item.innerHTML = `
           <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
           <div class="todo-col-body">
             <span class="todo-col-text">${_esc(todo.title)}</span>
             <div class="todo-col-meta">
               <span class="todo-col-prio ${pCls}"></span>
-              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" style="font-size:9px;padding:0 5px">${todo.type||''}</span>
+              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'} todo-col-type-btn" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px;cursor:pointer" title="${zh?'点击切换类型':'Click to change type'}">${todo.type||''}</span>
               ${due ? `<span class="td-due ${due.cls}" style="font-size:9px">${due.text}</span>` : ''}
             </div>
           </div>
           <button class="todo-col-edit" title="${zh?'编辑':'Edit'}">
             <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 2.5l2 2L5 13H3v-2z"/></svg>
           </button>`;
+        if (todo.color) item.style.borderLeft = `3px solid ${todo.color}`;
         const cb = item.querySelector('input[type="checkbox"]');
         cb.addEventListener('change', async (e) => {
           e.stopPropagation();
@@ -706,6 +850,17 @@ window.TabFlowTodo = (function() {
           await saveTodos();
           renderHomeWidget(container);
         });
+        const typeBtn = item.querySelector('.todo-col-type-btn');
+        if (typeBtn) {
+          typeBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const idx = TYPES.indexOf(todo.type);
+            todo.type = TYPES[(idx + 1) % TYPES.length];
+            todo.updatedAt = Date.now();
+            await saveTodos();
+            renderHomeWidget(container);
+          });
+        }
         item.querySelector('.todo-col-edit').addEventListener('click', (e) => {
           e.stopPropagation();
           showTodoModal(todo, null);
@@ -753,7 +908,7 @@ window.TabFlowTodo = (function() {
     overlay.className = 'td-modal-overlay';
 
     const data = isEdit ? { ...todo, tags:[...(todo.tags||[])], subtasks:(todo.subtasks||[]).map(s=>({...s})), attachments:[...(todo.attachments||[])] }
-      : { title:'', desc:'', type:'其他', priority:'low', dueDate:null, remindAt:null, tags:[], subtasks:[], attachments:[] };
+      : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:null, remindAt:null, tags:[], subtasks:[], attachments:[] };
 
     overlay.innerHTML = `
     <div class="td-modal-panel">
@@ -779,6 +934,10 @@ window.TabFlowTodo = (function() {
             <label class="td-form-label">${zh?'优先级':'Priority'}</label>
             <div class="td-priority-selector" id="tdPrioritySelector"></div>
           </div>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'显示颜色':'Color'}</label>
+          <div class="td-color-selector" id="tdColorSelector"></div>
         </div>
         <div class="td-form-row">
           <div class="td-form-group td-form-half">
@@ -838,6 +997,26 @@ window.TabFlowTodo = (function() {
         btn.classList.add('active'); data.priority = p;
       });
       prioSelector.appendChild(btn);
+    });
+
+    // Color selector
+    const colorSelector = overlay.querySelector('#tdColorSelector');
+    COLOR_PRESETS.forEach(preset => {
+      const dot = document.createElement('button');
+      dot.className = 'td-color-dot' + ((data.color||'') === preset.value ? ' active' : '');
+      if (preset.value) {
+        dot.style.background = preset.value;
+      } else {
+        dot.style.background = 'rgba(255,255,255,.08)';
+        dot.innerHTML = '∅';
+      }
+      dot.title = preset.name;
+      dot.addEventListener('click', () => {
+        colorSelector.querySelectorAll('.td-color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        data.color = preset.value;
+      });
+      colorSelector.appendChild(dot);
     });
 
     // Tags
@@ -966,10 +1145,10 @@ window.TabFlowTodo = (function() {
 
       const now = Date.now();
       if (isEdit) {
-        Object.assign(todo, { title, desc, type: data.type, priority: data.priority,
+        Object.assign(todo, { title, desc, type: data.type, priority: data.priority, color: data.color,
           dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments, updatedAt: now });
       } else {
-        const newTodo = makeTodo({ title, desc, type: data.type, priority: data.priority,
+        const newTodo = makeTodo({ title, desc, type: data.type, priority: data.priority, color: data.color,
           dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments });
         todoState.todos.unshift(newTodo);
         if (remindAt) _msg({ action:'setTodoReminder', todoId: newTodo.id, remindAt });
