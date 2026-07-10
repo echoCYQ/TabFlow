@@ -406,22 +406,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const showAudio=s.showAudioPanel!==false;
     const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
 
-    const topRow=document.createElement('div');topRow.className='home-top-row';
-
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
-      <div class="home-hero-greeting">${getGreeting()}</div>
-      <div class="home-hero-date">${dateStr}</div>
-      <div class="home-hero-stats">
-        <div class="home-stat"><span class="home-stat-num">${tabs.length}</span><span class="home-stat-label">${t().tabs}</span></div>
-        <div class="home-stat"><span class="home-stat-num">${state.windows.length}</span><span class="home-stat-label">${t().windowsUnit}</span></div>
-        <div class="home-stat"><span class="home-stat-num">${dset.size}</span><span class="home-stat-label">${t().domainsUnit}</span></div>
-        ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
+      <div class="home-hero-row">
+        <span class="home-hero-greeting">${getGreeting()}</span>
+        <span class="home-hero-sep">·</span>
+        <span class="home-hero-date">${dateStr}</span>
+        <div class="home-hero-counts">
+          <span class="home-hc">${tabs.length} ${t().tabs}</span>
+          <span class="home-hc">${state.windows.length} ${t().windowsUnit}</span>
+          <span class="home-hc">${dset.size} ${t().domainsUnit}</span>
+          ${audible.length?`<span class="home-hc audio">${audible.length} ${t().nowPlaying}</span>`:''}
+        </div>
       </div>
-      ${showWeather?`<div class="home-hero-weather" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
-      ${showStats?`<div class="home-hero-today" id="homeTodayCard"><div class="home-today-loading">${t().loadingStats}</div></div>`:''}`;
-    topRow.appendChild(hero);
+      <div class="home-hero-modules">
+        ${showWeather?`<div class="home-hero-weather" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
+        ${showStats?`<div class="home-hero-today" id="homeTodayCard"><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
+      </div>`;
 
+    const topRow=document.createElement('div');topRow.className='home-top-row';
     if(showTodo){
       const todoCol=document.createElement('div');
       todoCol.className='home-todo-col';
@@ -429,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
       topRow.appendChild(todoCol);
       window.TabFlowTodo.renderHomeWidget(todoCol);
     }
+    topRow.appendChild(hero);
     c.appendChild(topRow);
     if(showWeather)loadHomeWeather();
     if(showStats)loadTodayStats().then(populateTodayCard);
