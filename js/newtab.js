@@ -39,7 +39,9 @@ document.addEventListener('DOMContentLoaded', () => {
       nowPlaying:'正在播放', noAudio:'暂无播放', muted:'已静音', mute:'静音', unmute:'取消静音',
       home:'首页', homeWelcome:'欢迎回来', homeNoAudio:'当前没有播放中的音频',
       todayLabel:'今日', todayBrowsed:'浏览页面', todayNewTabs:'打开标签', topSite:'最常访问',
-      playlist:'播放列表', prevTrack:'上一个', nextTrack:'下一个', playPause:'播放/暂停', loadingStats:'统计中...'
+      playlist:'播放列表', prevTrack:'上一个', nextTrack:'下一个', playPause:'播放/暂停', loadingStats:'统计中...',
+      sHomeModules:'首页模块', sShowWeather:'显示天气', sShowTodayStats:'显示今日统计', sShowAudioPanel:'显示音频面板',
+      weatherNow:'当前天气', forecastToday:'今日预报'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -79,7 +81,9 @@ document.addEventListener('DOMContentLoaded', () => {
       nowPlaying:'Now Playing', noAudio:'No audio playing', muted:'Muted', mute:'Mute', unmute:'Unmute',
       home:'Home', homeWelcome:'Welcome back', homeNoAudio:'No audio is currently playing',
       todayLabel:'Today', todayBrowsed:'pages viewed', todayNewTabs:'tabs opened', topSite:'Top site',
-      playlist:'Playlist', prevTrack:'Previous', nextTrack:'Next', playPause:'Play/Pause', loadingStats:'Loading stats...'
+      playlist:'Playlist', prevTrack:'Previous', nextTrack:'Next', playPause:'Play/Pause', loadingStats:'Loading stats...',
+      sHomeModules:'Home Modules', sShowWeather:'Show weather', sShowTodayStats:'Show today stats', sShowAudioPanel:'Show audio panel',
+      weatherNow:'Current', forecastToday:'Today\'s forecast'
     }
   };
 
@@ -88,7 +92,8 @@ document.addEventListener('DOMContentLoaded', () => {
     cardGap:8, cardCols:5, particles:true, defaultView:'home',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true,
-    showSeconds:false, showDate:true
+    showSeconds:false, showDate:true,
+    showWeather:true, showTodayStats:true, showAudioPanel:true
   };
 
   const state = {
@@ -178,6 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showTime',s.showTime); syncCB('showActive',s.showActive); syncCB('highlightDupes',s.highlightDupes);
     syncCB('altReleaseToggle',s.altReleaseClose);
     syncCB('showSeconds',s.showSeconds); syncCB('showDateToggle',s.showDate);
+    syncCB('showWeatherToggle',s.showWeather); syncCB('showTodayStatsToggle',s.showTodayStats); syncCB('showAudioPanelToggle',s.showAudioPanel);
     const cityDisplay=$('weatherCityDisplay');
     if(cityDisplay)cityDisplay.textContent=s.weatherCity||t().weatherCityNone;
 
@@ -254,6 +260,9 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('highlightDupes',v=>{state.settings.highlightDupes=v;applyAndSave();render()});
     bindCB('showSeconds',v=>{state.settings.showSeconds=v;applyAndSave();updateClock()});
     bindCB('showDateToggle',v=>{state.settings.showDate=v;applyAndSave();updateClock()});
+    bindCB('showWeatherToggle',v=>{state.settings.showWeather=v;applyAndSave();render()});
+    bindCB('showTodayStatsToggle',v=>{state.settings.showTodayStats=v;applyAndSave();render()});
+    bindCB('showAudioPanelToggle',v=>{state.settings.showAudioPanel=v;applyAndSave();render()});
 
     const weatherCityDisplay=$('weatherCityDisplay');
     const weatherCitySetting=$('weatherCitySetting');
@@ -336,11 +345,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const audible=tabs.filter(t=>t.audible);
     const dupes=findDupes(tabs);
     const n=new Date();
-    const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const monthNames=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const dateStr=state.settings.lang==='zh'?`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]}${n.getDate()}日`:`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]} ${n.getDate()}`;
+    const s=state.settings;
+    const dayNames=s.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const monthNames=s.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const dateStr=s.lang==='zh'?`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]}${n.getDate()}日`:`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]} ${n.getDate()}`;
     const dset=new Set();tabs.forEach(t=>{try{dset.add(new URL(t.url).hostname)}catch(e){}});
     const hero=document.createElement('div');hero.className='home-hero';
+    const showWeather=s.showWeather!==false;
+    const showStats=s.showTodayStats!==false;
+    const showAudio=s.showAudioPanel!==false;
+    const heroRightHTML=(showWeather||showStats)?`
+      <div class="home-hero-right">
+        ${showWeather?`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
+        ${showStats?`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
+      </div>`:'';
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
       <div class="home-hero-left">
@@ -353,14 +371,10 @@ document.addEventListener('DOMContentLoaded', () => {
           ${audible.length?`<div class="home-stat audio-stat"><span class="home-stat-num">${audible.length}</span><span class="home-stat-label">${t().nowPlaying}</span></div>`:''}
         </div>
       </div>
-      <div class="home-hero-right">
-        <div class="home-today-card" id="homeTodayCard">
-          <div class="home-today-title">${t().todayLabel}</div>
-          <div class="home-today-loading">${t().loadingStats}</div>
-        </div>
-      </div>`;
+      ${heroRightHTML}`;
     c.appendChild(hero);
-    loadTodayStats().then(populateTodayCard);
+    if(showWeather)loadHomeWeather();
+    if(showStats)loadTodayStats().then(populateTodayCard);
 
     const body=document.createElement('div');body.className='home-body';
     const main=document.createElement('div');main.className='home-main';
@@ -370,14 +384,14 @@ document.addEventListener('DOMContentLoaded', () => {
     main.appendChild(grid);
     body.appendChild(main);
 
-    if(audible.length){
+    if(showAudio&&audible.length){
       const col=document.createElement('div');col.className='home-audio-col';
       col.appendChild(buildAudioPanel(audible));
       body.appendChild(col);
     }
     c.appendChild(body);
 
-    if(audible.length && !audioPollTimer)startAudioPoll();
+    if(showAudio&&audible.length&&!audioPollTimer)startAudioPoll();
   }
 
   async function loadTodayStats(){
@@ -404,6 +418,53 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="home-today-stat"><span class="home-today-num">${s.newTabs}</span><span class="home-today-label">${t().todayNewTabs}</span></div>
       </div>
       ${s.topDomain?`<div class="home-today-top"><img class="home-today-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(s.topDomain)}&sz=32" onerror="this.style.display='none'"/><span class="home-today-top-label">${t().topSite}</span><span class="home-today-top-val">${esc(s.topDomain)}</span><span class="home-today-top-count">${s.topDomainCount}</span></div>`:''}`;
+  }
+
+  async function loadHomeWeather(){
+    const card=document.getElementById('homeWeatherCard');if(!card)return;
+    const s=state.settings;
+    let lat=s.weatherLat,lon=s.weatherLon,cityName=s.weatherCity;
+    if(!lat||!lon){
+      try{
+        const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:5000}));
+        lat=pos.coords.latitude;lon=pos.coords.longitude;
+      }catch(e){
+        card.innerHTML=`<div class="home-weather-empty"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg><span>${t().weatherCityNone}</span></div>`;
+        return;
+      }
+    }
+    try{
+      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4`);
+      const data=await res.json();
+      const cur=data.current;const daily=data.daily;
+      const icon=getWeatherIcon(cur.weather_code);
+      const desc=getWeatherDesc(cur.weather_code);
+      const dayNames=s.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      let forecastHTML='';
+      if(daily&&daily.time){
+        for(let i=1;i<daily.time.length&&i<=3;i++){
+          const d=new Date(daily.time[i]);
+          forecastHTML+=`<div class="hw-forecast-day"><span class="hw-fc-name">${dayNames[d.getDay()]}</span><span class="hw-fc-icon">${getWeatherIcon(daily.weather_code[i])}</span><span class="hw-fc-temp">${Math.round(daily.temperature_2m_min[i])}°/${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
+        }
+      }
+      card.innerHTML=`
+        <div class="hw-header">
+          <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
+          <span>${esc(cityName||t().location)}</span>
+        </div>
+        <div class="hw-current">
+          <span class="hw-icon">${icon}</span>
+          <span class="hw-temp">${Math.round(cur.temperature_2m)}°</span>
+          <span class="hw-desc">${desc}</span>
+        </div>
+        <div class="hw-details">
+          <span>${t().humidity} ${cur.relative_humidity_2m}%</span>
+          <span>${t().wind} ${cur.wind_speed_10m}km/h</span>
+        </div>
+        ${forecastHTML?`<div class="hw-forecast">${forecastHTML}</div>`:''}`;
+    }catch(e){
+      card.innerHTML=`<div class="home-weather-empty">${t().weatherFail}</div>`;
+    }
   }
 
   function buildAudioPanel(audible){
@@ -1219,83 +1280,140 @@ document.addEventListener('DOMContentLoaded', () => {
   function buildSwitcherOverlay(data) {
     if (document.getElementById('tabflow-switcher-root')) return;
 
+    const GROUP_COLORS = {grey:'#9ca3af',blue:'#3b82f6',red:'#ef4444',yellow:'#eab308',green:'#22c55e',pink:'#ec4899',purple:'#a855f7',cyan:'#06b6d4',orange:'#f97316'};
     const windows = data.windows || [];
+    const tabGroups = data.tabGroups || [];
     const altRelease = data.settings?.altReleaseClose !== false;
-    let flatTabs = [], selIdx = 0, altDown = true;
+    let selWinIdx = windows.findIndex(w => w.focused);
+    if (selWinIdx < 0) selWinIdx = 0;
+    let selGroupId = null, selTabIdx = 0, altDown = true;
+    let dragTabId = null, dragSrcWinId = null;
 
     const root = document.createElement('div');
     root.id = 'tabflow-switcher-root';
     root.innerHTML = `
-      <div class="tf-panel">
+      <div class="tf-panel tf-panel-3col">
         <div class="tf-header">
-          <div class="tf-title">快速切换</div>
-          <input class="tf-search" type="text" placeholder="搜索..." autofocus/>
-          <div class="tf-hint"><b>Alt</b> 松开关闭 &nbsp; <b>↑↓</b> 导航 &nbsp; <b>Enter</b> 切换</div>
+          <div class="tf-title">TabFlow</div>
+          <input class="tf-search" type="text" placeholder="搜索标签页..." autofocus/>
+          <div class="tf-hint"><b>↑↓</b> 导航 &nbsp; <b>←→</b> 窗口 &nbsp; <b>Enter</b> 切换 &nbsp; <b>Esc</b> 关闭</div>
         </div>
-        <div class="tf-body"></div>
+        <div class="tf-columns">
+          <div class="tf-col tf-col-groups"><div class="tf-col-title">标签组</div><div class="tf-col-body" id="tfGroupList"></div></div>
+          <div class="tf-col tf-col-windows"><div class="tf-col-title">窗口</div><div class="tf-col-body" id="tfWindowList"></div></div>
+          <div class="tf-col tf-col-tabs"><div class="tf-col-title" id="tfTabsTitle">标签页</div><div class="tf-col-body" id="tfTabList"></div></div>
+        </div>
       </div>`;
     document.body.appendChild(root);
 
-    const body = root.querySelector('.tf-body');
     const search = root.querySelector('.tf-search');
+    const groupListEl = root.querySelector('#tfGroupList');
+    const windowListEl = root.querySelector('#tfWindowList');
+    const tabListEl = root.querySelector('#tfTabList');
+    const tabsTitleEl = root.querySelector('#tfTabsTitle');
     root.addEventListener('click', e => { if (e.target === root) closeSw(); });
 
-    function renderSw() {
+    function getVisibleTabs() {
       const q = search.value.toLowerCase();
-      body.innerHTML = ''; flatTabs = []; let idx = 0;
-      windows.forEach((win, wi) => {
-        let tabs = win.tabs || [];
-        if (q) tabs = tabs.filter(t => (t.title||'').toLowerCase().includes(q) || (t.url||'').toLowerCase().includes(q));
-        if (!tabs.length) return;
-        const lbl = document.createElement('div'); lbl.className = 'tf-win-label';
-        lbl.textContent = `窗口 ${wi+1}${win.focused?' (当前)':''} — ${tabs.length} 个标签`;
-        body.appendChild(lbl);
-        const grid = document.createElement('div'); grid.className = 'tf-grid';
-        tabs.forEach(tab => {
-          const i = idx++; flatTabs.push(tab);
-          const card = document.createElement('div'); card.className = 'tf-card';
-          if (tab.active) card.classList.add('is-active');
-          if (i === selIdx) card.classList.add('selected');
-          card.style.animationDelay = `${i*.03}s`; card.dataset.idx = i;
-          const fav = getFav(tab);
-          card.innerHTML = `<div class="tf-thumb">${tab.thumb?`<img src="${tab.thumb}"/>`:`<div class="tf-thumb-ph"><img class="tf-ph-icon" src="${fav}" onerror="this.replaceWith(document.createTextNode('🌐'))"/></div>`}<span class="tf-card-active">当前</span><button class="tf-card-close">&times;</button></div><div class="tf-card-footer"><img class="tf-card-icon" src="${fav}" onerror="this.style.display='none'"/><span class="tf-card-title">${esc(tab.title||'新标签页')}</span>${i<9?`<span class="tf-card-idx">${i+1}</span>`:''}</div>`;
-          card.addEventListener('click', e => {
-            if (e.target.closest('.tf-card-close')) {
-              e.stopPropagation(); msg({action:'closeTab',tabId:tab.id});
-              card.style.transform='scale(.85)'; card.style.opacity='0';
-              setTimeout(()=>card.remove(),180); return;
-            }
-            msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId||win.id}); closeSw();
-          });
-          grid.appendChild(card);
-        });
-        body.appendChild(grid);
-      });
-      if (!flatTabs.length) body.innerHTML = '<div class="tf-empty">没有匹配的标签页</div>';
+      let tabs = [];
+      if (selGroupId !== null) {
+        windows.forEach(w => (w.tabs||[]).forEach(t => { if (t.groupId === selGroupId) tabs.push(t); }));
+      } else {
+        const win = windows[selWinIdx];
+        if (win) tabs = [...(win.tabs||[])];
+      }
+      if (q) tabs = tabs.filter(t => (t.title||'').toLowerCase().includes(q) || (t.url||'').toLowerCase().includes(q));
+      return tabs;
     }
 
+    function renderGroups() {
+      groupListEl.innerHTML = '';
+      if (!tabGroups.length) { groupListEl.innerHTML = '<div class="tf-col-empty">无标签组</div>'; return; }
+      tabGroups.forEach((g, i) => {
+        const color = GROUP_COLORS[g.color] || GROUP_COLORS.grey;
+        const title = (g.title && g.title.trim()) ? g.title : `组 ${i+1}`;
+        let count = 0;
+        windows.forEach(w => (w.tabs||[]).forEach(t => { if (t.groupId === g.id) count++; }));
+        if (!count) return;
+        const item = document.createElement('div');
+        item.className = 'tf-group-item' + (selGroupId === g.id ? ' active' : '');
+        item.innerHTML = `<span class="tf-group-dot" style="background:${color}"></span><span class="tf-group-name">${esc(title)}</span><span class="tf-group-count">${count}</span>`;
+        item.addEventListener('click', () => { selGroupId = selGroupId === g.id ? null : g.id; selTabIdx = 0; renderAll(); });
+        item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('tf-drop-target'); });
+        item.addEventListener('dragleave', () => item.classList.remove('tf-drop-target'));
+        item.addEventListener('drop', e => { e.preventDefault(); item.classList.remove('tf-drop-target'); if (dragTabId) { msg({action:'moveTabToGroup',tabId:dragTabId,groupId:g.id}); setTimeout(closeSw,300); } });
+        groupListEl.appendChild(item);
+      });
+    }
+
+    function renderWindows() {
+      windowListEl.innerHTML = '';
+      windows.forEach((win, i) => {
+        const item = document.createElement('div');
+        item.className = 'tf-win-item' + (selGroupId === null && i === selWinIdx ? ' active' : '');
+        item.innerHTML = `<div class="tf-win-item-icon">${win.focused ? '★' : '◇'}</div><div class="tf-win-item-info"><span class="tf-win-item-name">窗口 ${i+1}${win.focused?' (当前)':''}</span><span class="tf-win-item-count">${(win.tabs||[]).length} 个标签</span></div>`;
+        item.addEventListener('click', () => { selGroupId = null; selWinIdx = i; selTabIdx = 0; renderAll(); });
+        item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('tf-drop-target'); });
+        item.addEventListener('dragleave', () => item.classList.remove('tf-drop-target'));
+        item.addEventListener('drop', e => { e.preventDefault(); item.classList.remove('tf-drop-target'); if (dragTabId && dragSrcWinId !== win.id) { msg({action:'moveTab',tabId:dragTabId,windowId:win.id,index:-1}); setTimeout(closeSw,300); } });
+        windowListEl.appendChild(item);
+      });
+    }
+
+    function renderTabs() {
+      const tabs = getVisibleTabs();
+      tabListEl.innerHTML = '';
+      if (selGroupId !== null) { const g = tabGroups.find(g => g.id === selGroupId); tabsTitleEl.textContent = g ? (g.title || '标签组') : '标签组'; }
+      else { const win = windows[selWinIdx]; tabsTitleEl.textContent = win ? `窗口 ${selWinIdx+1}${win.focused?' (当前)':''}` : '标签页'; }
+      if (!tabs.length) { tabListEl.innerHTML = '<div class="tf-col-empty">没有匹配的标签页</div>'; return; }
+      if (selTabIdx >= tabs.length) selTabIdx = tabs.length - 1;
+      tabs.forEach((tab, i) => {
+        let domain = ''; try { domain = new URL(tab.url).hostname; } catch(e) {}
+        const fav = getFav(tab);
+        const item = document.createElement('div');
+        item.className = 'tf-tab-item' + (i === selTabIdx ? ' selected' : '') + (tab.active ? ' is-active' : '');
+        item.dataset.idx = i; item.draggable = true;
+        item.innerHTML = `<img class="tf-tab-fav" src="${fav}" onerror="this.style.display='none'"/><div class="tf-tab-info"><div class="tf-tab-name">${esc((tab.title||'').substring(0,60))}</div><div class="tf-tab-url">${esc(domain)}</div></div>${tab.active?'<span class="tf-tab-active-badge">活跃</span>':''}<button class="tf-tab-close">&times;</button>`;
+        item.addEventListener('dragstart', e => { dragTabId = tab.id; dragSrcWinId = tab.windowId; e.dataTransfer.setData('text/plain',JSON.stringify({tabId:tab.id})); item.classList.add('tf-dragging'); });
+        item.addEventListener('dragend', () => { item.classList.remove('tf-dragging'); dragTabId = null; dragSrcWinId = null; });
+        item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('tf-drop-target'); });
+        item.addEventListener('dragleave', () => item.classList.remove('tf-drop-target'));
+        item.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); item.classList.remove('tf-drop-target'); if (dragTabId && dragTabId !== tab.id) { msg({action:'moveTab',tabId:dragTabId,windowId:tab.windowId,index:tab.index}); setTimeout(closeSw,300); } });
+        item.addEventListener('click', e => {
+          if (e.target.closest('.tf-tab-close')) { e.stopPropagation(); msg({action:'closeTab',tabId:tab.id}); item.classList.add('tf-removing'); setTimeout(()=>item.remove(),200); return; }
+          msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId}); closeSw();
+        });
+        tabListEl.appendChild(item);
+      });
+    }
+
+    function renderAll() { renderGroups(); renderWindows(); renderTabs(); }
+
     function updSel() {
-      root.querySelectorAll('.tf-card').forEach(el => {
+      tabListEl.querySelectorAll('.tf-tab-item').forEach(el => {
         const i = +el.dataset.idx;
-        el.classList.toggle('selected', i === selIdx);
-        if (i === selIdx) el.scrollIntoView({block:'nearest',behavior:'smooth'});
+        el.classList.toggle('selected', i === selTabIdx);
+        if (i === selTabIdx) el.scrollIntoView({block:'nearest',behavior:'smooth'});
       });
     }
 
     function closeSw() {
       root.classList.add('closing');
       msg({action:'closeSwitcher'});
-      setTimeout(() => root.remove(), 220);
+      setTimeout(() => root.remove(), 250);
       document.removeEventListener('keydown', onKD, true);
       document.removeEventListener('keyup', onKU, true);
     }
 
     function onKD(e) {
       if (e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSw();return}
-      if (e.key==='ArrowDown'||e.key==='ArrowRight'||(e.key==='Tab'&&!e.shiftKey)){e.preventDefault();e.stopPropagation();if(flatTabs.length){selIdx=(selIdx+1)%flatTabs.length;updSel()}return}
-      if (e.key==='ArrowUp'||e.key==='ArrowLeft'||(e.key==='Tab'&&e.shiftKey)){e.preventDefault();e.stopPropagation();if(flatTabs.length){selIdx=(selIdx-1+flatTabs.length)%flatTabs.length;updSel()}return}
-      if (e.key==='Enter'){e.preventDefault();e.stopPropagation();const t=flatTabs[selIdx];if(t){msg({action:'switchToTab',tabId:t.id,windowId:t.windowId});closeSw()}return}
-      if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key>='1'&&e.key<='9'&&document.activeElement!==search){const t=flatTabs[+e.key-1];if(t){msg({action:'switchToTab',tabId:t.id,windowId:t.windowId});closeSw()}}
+      const tabs = getVisibleTabs();
+      if (e.key==='ArrowDown'||(e.key==='Tab'&&!e.shiftKey)){e.preventDefault();e.stopPropagation();if(tabs.length){selTabIdx=(selTabIdx+1)%tabs.length;updSel()}return}
+      if (e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)){e.preventDefault();e.stopPropagation();if(tabs.length){selTabIdx=(selTabIdx-1+tabs.length)%tabs.length;updSel()}return}
+      if (e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();if(selGroupId!==null){selGroupId=null}else{selWinIdx=(selWinIdx+1)%windows.length}selTabIdx=0;renderAll();return}
+      if (e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();if(selGroupId!==null){selGroupId=null}else{selWinIdx=(selWinIdx-1+windows.length)%windows.length}selTabIdx=0;renderAll();return}
+      if (e.key==='Enter'){e.preventDefault();e.stopPropagation();const tab=tabs[selTabIdx];if(tab){msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId});closeSw()}return}
+      if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key>='1'&&e.key<='9'&&document.activeElement!==search){const tab=tabs[+e.key-1];if(tab){msg({action:'switchToTab',tabId:tab.id,windowId:tab.windowId});closeSw()}}
     }
     function onKU(e) { if (e.key==='Alt'&&altDown&&altRelease) closeSw(); }
 
@@ -1303,9 +1421,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keyup', onKU, true);
     search.addEventListener('focus', () => { altDown = false; });
     search.addEventListener('blur', () => { altDown = true; });
-    search.addEventListener('input', () => { selIdx = 0; renderSw(); });
+    search.addEventListener('input', () => { selTabIdx = 0; renderTabs(); });
 
-    renderSw();
+    renderAll();
     setTimeout(() => search.focus(), 50);
   }
 });

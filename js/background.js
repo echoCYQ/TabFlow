@@ -46,12 +46,16 @@ async function openSwitcher() {
   }
 
   const windows = await chrome.windows.getAll({ populate: true });
+  const hasTabGroups = typeof chrome.tabGroups !== 'undefined';
+  let tabGroups = [];
+  try { if (hasTabGroups) tabGroups = await chrome.tabGroups.query({}); } catch(e) {}
   const winData = windows.filter(w => w.type === 'normal').map(w => ({
     id: w.id, focused: w.focused,
     tabs: w.tabs.map(t => ({
       id: t.id, title: t.title, url: t.url,
       favIconUrl: t.favIconUrl || '', active: t.active,
       windowId: t.windowId, index: t.index,
+      groupId: t.groupId || -1,
       thumb: tabThumbnails[t.id] || ''
     }))
   }));
@@ -62,7 +66,7 @@ async function openSwitcher() {
     settings = data.tabflow_settings || {};
   } catch(e) {}
 
-  const switcherData = { windows: winData, settings };
+  const switcherData = { windows: winData, tabGroups, settings };
 
   // Inject CSS + switcher overlay into the active tab
   try {
@@ -147,6 +151,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'moveTab') {
     chrome.tabs.move(message.tabId, { windowId: message.windowId, index: message.index ?? -1 });
     sendResponse({ success: true });
+  }
+  if (message.action === 'moveTabToGroup') {
+    chrome.tabs.group({ tabIds: [message.tabId], groupId: message.groupId }).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
+    return true;
+  }
+  if (message.action === 'ungroupTab') {
+    chrome.tabs.ungroup(message.tabId).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
+    return true;
   }
   if (message.action === 'getSettings') {
     chrome.storage.local.get('tabflow_settings').then(data => {
