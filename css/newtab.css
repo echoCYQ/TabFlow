@@ -855,13 +855,23 @@ body::before {
 .hw-fc-temp{font-size:10px;color:var(--text-secondary);white-space:nowrap}
 .home-hero-right{position:relative;z-index:1;flex-shrink:0;display:flex;align-items:stretch;gap:12px}
 
-/* ===== Todo Widget ===== */
-.home-todo-section{animation:homeFade .5s .15s cubic-bezier(.22,1,.36,1) backwards}
+/* ===== Todo Widget (inside hero) ===== */
+.home-todo-wrap{
+  min-width:200px;max-width:260px;animation:homeFade .6s .15s cubic-bezier(.22,1,.36,1) backwards;
+}
+.home-todo-wrap .todo-card{
+  background:rgba(255,255,255,.04);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:14px 16px;transition:border-color .3s;
+  height:100%;display:flex;flex-direction:column;
+  backdrop-filter:blur(8px);
+}
 .todo-card{
   background:rgba(255,255,255,.025);border:1px solid var(--border);
   border-radius:var(--radius);padding:16px 20px;transition:border-color .3s;
 }
 .todo-card:hover{border-color:rgba(255,255,255,.12)}
+.home-todo-wrap .todo-list{max-height:160px;flex:1}
+.home-todo-wrap .todo-header{margin-bottom:8px}
 .todo-header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .todo-title{font-size:13px;font-weight:600;color:var(--text-primary)}
 .todo-count{

@@ -404,10 +404,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const showWeather=s.showWeather!==false;
     const showStats=s.showTodayStats!==false;
     const showAudio=s.showAudioPanel!==false;
-    const heroRightHTML=(showWeather||showStats)?`
+    const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
+    const heroRightHTML=(showWeather||showStats||showTodo)?`
       <div class="home-hero-right">
         ${showWeather?`<div class="home-weather-card" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
         ${showStats?`<div class="home-today-card" id="homeTodayCard"><div class="home-today-title">${t().todayLabel}</div><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
+        ${showTodo?`<div class="home-todo-wrap" id="homeTodoWrap"></div>`:''}
       </div>`:'';
     hero.innerHTML=`
       <div class="home-hero-glow"></div>
@@ -425,11 +427,9 @@ document.addEventListener('DOMContentLoaded', () => {
     c.appendChild(hero);
     if(showWeather)loadHomeWeather();
     if(showStats)loadTodayStats().then(populateTodayCard);
-
-    if(s.showTodoList!==false&&window.TabFlowTodo){
-      const todoSection=document.createElement('div');todoSection.className='home-todo-section';
-      window.TabFlowTodo.renderHomeWidget(todoSection);
-      c.appendChild(todoSection);
+    if(showTodo){
+      const todoWrap=document.getElementById('homeTodoWrap');
+      if(todoWrap)window.TabFlowTodo.renderHomeWidget(todoWrap);
     }
 
     const body=document.createElement('div');body.className='home-body';
