@@ -1,0 +1,963 @@
+window.TabFlowTodo = (function() {
+  let _msg, _t, _esc, _state, _onNavigate, _updateBadge;
+  let db = null;
+
+  const todoState = {
+    todos: [],
+    filter: { status:'all', type:'all', time:'all', priority:'all', search:'' },
+    sort: { field:'createdAt', asc:false },
+    viewMode: 'list',
+    selectedIds: new Set(),
+    batchMode: false
+  };
+
+  const TYPES = ['工作','生活','学习','其他'];
+  const PRIORITIES = ['high','mid','low'];
+  const PRIORITY_MAP = { high:3, mid:2, low:1 };
+  const PRIORITY_COLORS = { high:'#ef4444', mid:'#f59e0b', low:'#10b981' };
+  const TYPE_CLASSES = { '工作':'work', '生活':'life', '学习':'study', '其他':'other' };
+
+  function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  function makeTodo(overrides) {
+    const now = Date.now();
+    return Object.assign({
+      id: genId(), title:'', desc:'', type:'其他', priority:'low',
+      status:'pending', dueDate:null, remindAt:null, tags:[], subtasks:[],
+      attachments:[], done:false, pinned:false, createdAt:now, updatedAt:now, completedAt:null
+    }, overrides);
+  }
+
+  /* ---- IndexedDB ---- */
+  function initDB() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('TabFlowDB', 1);
+        req.onupgradeneeded = e => { e.target.result.createObjectStore('attachments'); };
+        req.onsuccess = e => { db = e.target.result; resolve(); };
+        req.onerror = () => resolve();
+      } catch(e) { resolve(); }
+    });
+  }
+  function saveAttachment(key, blob) {
+    if (!db) return Promise.resolve();
+    return new Promise(r => { const tx = db.transaction('attachments','readwrite'); tx.objectStore('attachments').put(blob, key); tx.oncomplete = () => r(); tx.onerror = () => r(); });
+  }
+  function getAttachment(key) {
+    if (!db) return Promise.resolve(null);
+    return new Promise(r => { const tx = db.transaction('attachments','readonly'); const req = tx.objectStore('attachments').get(key); req.onsuccess = () => r(req.result || null); req.onerror = () => r(null); });
+  }
+  function deleteAttachment(key) {
+    if (!db) return Promise.resolve();
+    return new Promise(r => { const tx = db.transaction('attachments','readwrite'); tx.objectStore('attachments').delete(key); tx.oncomplete = () => r(); tx.onerror = () => r(); });
+  }
+
+  /* ---- Data ---- */
+  async function loadTodos() {
+    const res = await _msg({ action: 'getTodos' });
+    todoState.todos = (res && res.todos) || [];
+    if (_updateBadge) _updateBadge();
+  }
+
+  async function saveTodos() {
+    await _msg({ action: 'saveTodos', todos: todoState.todos });
+    if (_updateBadge) _updateBadge();
+  }
+
+  async function migrateLegacy() {
+    try {
+      const raw = localStorage.getItem('tf_todos');
+      if (!raw) return;
+      const old = JSON.parse(raw);
+      if (!Array.isArray(old) || !old.length) return;
+      const res = await _msg({ action: 'getTodos' });
+      if (res && res.todos && res.todos.length) return;
+      const migrated = old.map(o => makeTodo({
+        id: o.id, title: o.text || '', done: !!o.done,
+        status: o.done ? 'completed' : 'pending',
+        createdAt: o.createdAt || Date.now(),
+        updatedAt: o.createdAt || Date.now(),
+        completedAt: o.completedAt || null
+      }));
+      todoState.todos = migrated;
+      await saveTodos();
+      localStorage.removeItem('tf_todos');
+    } catch(e) {}
+  }
+
+  /* ---- Helpers ---- */
+  function getPendingCount() { return todoState.todos.filter(t => !t.done).length; }
+
+  function formatDue(dueDate) {
+    if (!dueDate) return null;
+    const now = Date.now(), due = new Date(dueDate).getTime(), diff = due - now;
+    const lang = _state.settings.lang;
+    if (diff < 0) {
+      const h = Math.abs(diff) / 3600000;
+      if (h < 1) return { text: lang==='zh' ? '已逾期' : 'Overdue', cls: 'overdue' };
+      if (h < 24) return { text: lang==='zh' ? `已逾期${Math.floor(h)}小时` : `${Math.floor(h)}h overdue`, cls: 'overdue' };
+      return { text: lang==='zh' ? `已逾期${Math.floor(h/24)}天` : `${Math.floor(h/24)}d overdue`, cls: 'overdue' };
+    }
+    const h = diff / 3600000;
+    if (h < 1) return { text: lang==='zh' ? `还剩${Math.floor(diff/60000)}分钟` : `${Math.floor(diff/60000)}m left`, cls: 'urgent' };
+    if (h < 24) return { text: lang==='zh' ? `还剩${Math.floor(h)}小时` : `${Math.floor(h)}h left`, cls: 'urgent' };
+    if (h < 72) return { text: lang==='zh' ? `还剩${Math.floor(h/24)}天` : `${Math.floor(h/24)}d left`, cls: '' };
+    return { text: new Date(dueDate).toLocaleDateString(), cls: '' };
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + 'B';
+    if (bytes < 1048576) return (bytes/1024).toFixed(1) + 'KB';
+    return (bytes/1048576).toFixed(1) + 'MB';
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function formatTime(ts) {
+    const d = new Date(ts);
+    return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  /* ---- Filters & Sorting ---- */
+  function getFilteredTodos() {
+    let list = [...todoState.todos];
+    const f = todoState.filter;
+    if (f.status === 'pending') list = list.filter(t => !t.done);
+    else if (f.status === 'completed') list = list.filter(t => t.done);
+    else if (f.status === 'overdue') list = list.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() < Date.now());
+
+    if (f.type !== 'all') list = list.filter(t => t.type === f.type);
+
+    if (f.time === 'today') {
+      const s = new Date(); s.setHours(0,0,0,0); const e = s.getTime() + 86400000;
+      list = list.filter(t => (t.dueDate && new Date(t.dueDate).getTime() >= s.getTime() && new Date(t.dueDate).getTime() < e) || (!t.dueDate && t.createdAt >= s.getTime()));
+    } else if (f.time === 'week') {
+      const s = new Date(); s.setHours(0,0,0,0); s.setDate(s.getDate() - s.getDay()); const e = s.getTime() + 604800000;
+      list = list.filter(t => { const d = t.dueDate ? new Date(t.dueDate).getTime() : t.createdAt; return d >= s.getTime() && d < e; });
+    } else if (f.time === 'month') {
+      const s = new Date(); s.setHours(0,0,0,0); s.setDate(1); const e = new Date(s.getFullYear(), s.getMonth()+1, 1).getTime();
+      list = list.filter(t => { const d = t.dueDate ? new Date(t.dueDate).getTime() : t.createdAt; return d >= s.getTime() && d < e; });
+    }
+
+    if (f.priority !== 'all') list = list.filter(t => t.priority === f.priority);
+
+    if (f.search) {
+      const q = f.search.toLowerCase();
+      list = list.filter(t => (t.title||'').toLowerCase().includes(q) || (t.desc||'').toLowerCase().includes(q));
+    }
+    return list;
+  }
+
+  function getSortedTodos(todos) {
+    const s = todoState.sort;
+    const sorted = [...todos].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      let va, vb;
+      if (s.field === 'priority') { va = PRIORITY_MAP[a.priority]||0; vb = PRIORITY_MAP[b.priority]||0; }
+      else if (s.field === 'dueDate') { va = a.dueDate ? new Date(a.dueDate).getTime() : Infinity; vb = b.dueDate ? new Date(b.dueDate).getTime() : Infinity; }
+      else { va = a.createdAt || 0; vb = b.createdAt || 0; }
+      return s.asc ? va - vb : vb - va;
+    });
+    return sorted;
+  }
+
+  /* ---- Stats ---- */
+  function getStats() {
+    const todos = todoState.todos;
+    const now = Date.now();
+    const todayStart = new Date(); todayStart.setHours(0,0,0,0);
+    const todayEnd = todayStart.getTime() + 86400000;
+    return {
+      total: todos.length,
+      pending: todos.filter(t => !t.done).length,
+      completed: todos.filter(t => t.done).length,
+      dueToday: todos.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() >= todayStart.getTime() && new Date(t.dueDate).getTime() < todayEnd).length,
+      overdue: todos.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() < now).length
+    };
+  }
+
+  /* ---- Render: Stats Bar ---- */
+  function renderStatsBar(parent) {
+    const s = getStats();
+    const zh = _state.settings.lang === 'zh';
+    const bar = document.createElement('div'); bar.className = 'td-stats-bar';
+    const items = [
+      { n: s.total, l: zh?'全部':'Total', c:'' },
+      { n: s.pending, l: zh?'待办':'Pending', c:'pending' },
+      { n: s.completed, l: zh?'已完成':'Done', c:'completed' },
+      { n: s.dueToday, l: zh?'今日到期':'Due Today', c:'due-today' },
+      { n: s.overdue, l: zh?'已逾期':'Overdue', c:'overdue' }
+    ];
+    items.forEach(it => {
+      const card = document.createElement('div');
+      card.className = 'td-stat-card' + (it.c ? ' td-stat-' + it.c : '');
+      card.innerHTML = `<span class="td-stat-num">${it.n}</span><span class="td-stat-label">${it.l}</span>`;
+      bar.appendChild(card);
+    });
+    parent.appendChild(bar);
+  }
+
+  /* ---- Render: Toolbar ---- */
+  function renderToolbar(parent, container) {
+    const zh = _state.settings.lang === 'zh';
+    const toolbar = document.createElement('div'); toolbar.className = 'td-toolbar';
+
+    // Filter buttons
+    const filterGroup = document.createElement('div'); filterGroup.className = 'td-filter-group';
+    const filters = [
+      { key:'status', label:zh?'状态':'Status', opts:[{v:'all',l:zh?'全部':'All'},{v:'pending',l:zh?'待办':'Pending'},{v:'completed',l:zh?'已完成':'Done'},{v:'overdue',l:zh?'逾期':'Overdue'}]},
+      { key:'type', label:zh?'类型':'Type', opts:[{v:'all',l:zh?'全部':'All'},{v:'工作',l:zh?'工作':'Work'},{v:'生活',l:zh?'生活':'Life'},{v:'学习',l:zh?'学习':'Study'},{v:'其他',l:zh?'其他':'Other'}]},
+      { key:'time', label:zh?'时间':'Time', opts:[{v:'all',l:zh?'全部':'All'},{v:'today',l:zh?'今天':'Today'},{v:'week',l:zh?'本周':'This Week'},{v:'month',l:zh?'本月':'This Month'}]},
+      { key:'priority', label:zh?'优先级':'Priority', opts:[{v:'all',l:zh?'全部':'All'},{v:'high',l:zh?'高':'High'},{v:'mid',l:zh?'中':'Mid'},{v:'low',l:zh?'低':'Low'}]}
+    ];
+    filters.forEach(f => {
+      const btn = document.createElement('div'); btn.className = 'td-filter-wrap';
+      const trigger = document.createElement('button');
+      trigger.className = 'td-filter-btn' + (todoState.filter[f.key] !== 'all' ? ' active' : '');
+      const cur = f.opts.find(o => o.v === todoState.filter[f.key]);
+      trigger.textContent = f.label + (todoState.filter[f.key] !== 'all' ? ': ' + (cur ? cur.l : '') : '');
+      const dropdown = document.createElement('div'); dropdown.className = 'td-filter-dropdown';
+      f.opts.forEach(o => {
+        const item = document.createElement('button');
+        item.className = 'td-filter-opt' + (todoState.filter[f.key] === o.v ? ' active' : '');
+        item.textContent = o.l;
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          todoState.filter[f.key] = o.v;
+          dropdown.classList.remove('open');
+          renderTodoPage(container);
+        });
+        dropdown.appendChild(item);
+      });
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.td-filter-dropdown.open').forEach(d => { if (d !== dropdown) d.classList.remove('open'); });
+        dropdown.classList.toggle('open');
+      });
+      btn.appendChild(trigger);
+      btn.appendChild(dropdown);
+      filterGroup.appendChild(btn);
+    });
+    toolbar.appendChild(filterGroup);
+
+    // Search
+    const search = document.createElement('input');
+    search.className = 'td-search';
+    search.type = 'text';
+    search.placeholder = zh ? '搜索待办...' : 'Search todos...';
+    search.value = todoState.filter.search;
+    let searchTimer;
+    search.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { todoState.filter.search = search.value; renderTodoPage(container); }, 200);
+    });
+    toolbar.appendChild(search);
+
+    // Sort
+    const sortWrap = document.createElement('div'); sortWrap.className = 'td-sort-wrap';
+    const sortBtn = document.createElement('button'); sortBtn.className = 'td-sort-btn';
+    const sortLabels = { createdAt: zh?'创建时间':'Created', dueDate: zh?'到期时间':'Due Date', priority: zh?'优先级':'Priority' };
+    sortBtn.textContent = (zh?'排序: ':'Sort: ') + sortLabels[todoState.sort.field] + (todoState.sort.asc ? ' ↑' : ' ↓');
+    const sortDropdown = document.createElement('div'); sortDropdown.className = 'td-filter-dropdown';
+    ['createdAt','dueDate','priority'].forEach(field => {
+      const item = document.createElement('button');
+      item.className = 'td-filter-opt' + (todoState.sort.field === field ? ' active' : '');
+      item.textContent = sortLabels[field];
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (todoState.sort.field === field) todoState.sort.asc = !todoState.sort.asc;
+        else { todoState.sort.field = field; todoState.sort.asc = false; }
+        sortDropdown.classList.remove('open');
+        renderTodoPage(container);
+      });
+      sortDropdown.appendChild(item);
+    });
+    sortBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.td-filter-dropdown.open').forEach(d => { if(d!==sortDropdown) d.classList.remove('open'); });
+      sortDropdown.classList.toggle('open');
+    });
+    sortWrap.appendChild(sortBtn);
+    sortWrap.appendChild(sortDropdown);
+    toolbar.appendChild(sortWrap);
+
+    // View toggle
+    const viewToggle = document.createElement('div'); viewToggle.className = 'td-view-toggle';
+    [{ m:'list', l:zh?'列表':'List', icon:'≡' },{ m:'kanban', l:zh?'看板':'Kanban', icon:'❑' }].forEach(v => {
+      const btn2 = document.createElement('button');
+      btn2.className = 'td-view-btn' + (todoState.viewMode === v.m ? ' active' : '');
+      btn2.innerHTML = `<span>${v.icon}</span> ${v.l}`;
+      btn2.addEventListener('click', () => { todoState.viewMode = v.m; renderTodoPage(container); });
+      viewToggle.appendChild(btn2);
+    });
+    toolbar.appendChild(viewToggle);
+
+    parent.appendChild(toolbar);
+
+    // Close dropdowns on outside click
+    setTimeout(() => {
+      const handler = (e) => {
+        if (!e.target.closest('.td-filter-wrap') && !e.target.closest('.td-sort-wrap')) {
+          document.querySelectorAll('.td-filter-dropdown.open').forEach(d => d.classList.remove('open'));
+        }
+      };
+      document.addEventListener('click', handler, { once: false });
+      parent._dropdownHandler = handler;
+    });
+  }
+
+  /* ---- Render: Actions Bar ---- */
+  function renderActionsBar(parent, container) {
+    const zh = _state.settings.lang === 'zh';
+    const bar = document.createElement('div'); bar.className = 'td-actions-bar';
+
+    const addBtn = document.createElement('button'); addBtn.className = 'td-add-btn';
+    addBtn.innerHTML = `<span>+</span> ${zh?'新建待办':'New Todo'}`;
+    addBtn.addEventListener('click', () => showTodoModal(null, container));
+    bar.appendChild(addBtn);
+
+    if (todoState.selectedIds.size > 0) {
+      const batchBar = document.createElement('div'); batchBar.className = 'td-batch-bar';
+      batchBar.innerHTML = `<span class="td-batch-count">${zh?'已选 ':'Selected: '}${todoState.selectedIds.size}</span>`;
+      const batchComplete = document.createElement('button'); batchComplete.className = 'td-batch-btn td-batch-complete';
+      batchComplete.textContent = zh ? '批量完成' : 'Complete All';
+      batchComplete.addEventListener('click', async () => {
+        todoState.selectedIds.forEach(id => {
+          const todo = todoState.todos.find(t => t.id === id);
+          if (todo) { todo.done = true; todo.status = 'completed'; todo.completedAt = Date.now(); todo.updatedAt = Date.now(); }
+        });
+        todoState.selectedIds.clear();
+        await saveTodos(); renderTodoPage(container);
+      });
+      const batchDelete = document.createElement('button'); batchDelete.className = 'td-batch-btn td-batch-delete';
+      batchDelete.textContent = zh ? '批量删除' : 'Delete All';
+      batchDelete.addEventListener('click', async () => {
+        const ids = new Set(todoState.selectedIds);
+        for (const todo of todoState.todos) {
+          if (ids.has(todo.id) && todo.attachments) {
+            for (const att of todo.attachments) await deleteAttachment(att.dataKey);
+          }
+        }
+        todoState.todos = todoState.todos.filter(t => !ids.has(t.id));
+        todoState.selectedIds.clear();
+        await saveTodos(); renderTodoPage(container);
+      });
+      batchBar.appendChild(batchComplete);
+      batchBar.appendChild(batchDelete);
+      const cancelBatch = document.createElement('button'); cancelBatch.className = 'td-batch-btn';
+      cancelBatch.textContent = zh ? '取消' : 'Cancel';
+      cancelBatch.addEventListener('click', () => { todoState.selectedIds.clear(); renderTodoPage(container); });
+      batchBar.appendChild(cancelBatch);
+      bar.appendChild(batchBar);
+    }
+
+    const rightActions = document.createElement('div'); rightActions.className = 'td-right-actions';
+    const exportBtn = document.createElement('button'); exportBtn.className = 'td-action-bar-btn';
+    exportBtn.textContent = zh ? '导出' : 'Export';
+    exportBtn.addEventListener('click', exportData);
+    const importBtn = document.createElement('button'); importBtn.className = 'td-action-bar-btn';
+    importBtn.textContent = zh ? '导入' : 'Import';
+    importBtn.addEventListener('click', () => importData());
+    rightActions.appendChild(exportBtn);
+    rightActions.appendChild(importBtn);
+    bar.appendChild(rightActions);
+
+    parent.appendChild(bar);
+  }
+
+  /* ---- Render: Todo Item ---- */
+  function renderTodoItem(todo, idx, container, compact) {
+    const card = document.createElement('div');
+    card.className = 'td-card' + (todo.done ? ' td-done' : '') + (todo.pinned ? ' td-pinned' : '') +
+      (todoState.selectedIds.has(todo.id) ? ' td-selected' : '') +
+      (todo.dueDate && !todo.done && new Date(todo.dueDate).getTime() < Date.now() ? ' td-overdue' : '');
+    card.style.animationDelay = `${idx * 0.03}s`;
+    card.draggable = true;
+    card.dataset.todoId = todo.id;
+
+    // Drag events
+    card.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', todo.id);
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+
+    const priorityBar = document.createElement('div');
+    priorityBar.className = 'td-priority-bar td-priority-' + todo.priority;
+
+    const check = document.createElement('label'); check.className = 'todo-check';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = todo.done;
+    const mark = document.createElement('span'); mark.className = 'todo-check-mark';
+    check.appendChild(cb); check.appendChild(mark);
+    cb.addEventListener('change', async () => {
+      todo.done = cb.checked;
+      todo.status = todo.done ? 'completed' : 'pending';
+      todo.completedAt = todo.done ? Date.now() : null;
+      todo.updatedAt = Date.now();
+      if (todo.done) { card.classList.add('completing'); }
+      await saveTodos();
+      setTimeout(() => renderTodoPage(container), todo.done ? 400 : 0);
+    });
+
+    // Select checkbox for batch
+    const selectCb = document.createElement('input');
+    selectCb.type = 'checkbox'; selectCb.className = 'td-select-cb';
+    selectCb.checked = todoState.selectedIds.has(todo.id);
+    selectCb.addEventListener('change', () => {
+      if (selectCb.checked) todoState.selectedIds.add(todo.id);
+      else todoState.selectedIds.delete(todo.id);
+      renderTodoPage(container);
+    });
+
+    const body = document.createElement('div'); body.className = 'td-card-body';
+    const titleRow = document.createElement('div'); titleRow.className = 'td-card-title-row';
+    const title = document.createElement('span'); title.className = 'td-card-title';
+    title.textContent = todo.title;
+    titleRow.appendChild(title);
+
+    if (todo.type) {
+      const badge = document.createElement('span');
+      badge.className = 'td-type-badge td-type-' + (TYPE_CLASSES[todo.type] || 'other');
+      badge.textContent = todo.type;
+      titleRow.appendChild(badge);
+    }
+    body.appendChild(titleRow);
+
+    if (!compact && todo.desc) {
+      const desc = document.createElement('div'); desc.className = 'td-card-desc';
+      desc.textContent = todo.desc.length > 80 ? todo.desc.slice(0,80) + '...' : todo.desc;
+      body.appendChild(desc);
+    }
+
+    const meta = document.createElement('div'); meta.className = 'td-card-meta';
+    if (todo.dueDate) {
+      const due = formatDue(todo.dueDate);
+      if (due) {
+        const dueEl = document.createElement('span'); dueEl.className = 'td-due ' + due.cls;
+        dueEl.textContent = due.text;
+        meta.appendChild(dueEl);
+      }
+    }
+    if (todo.subtasks && todo.subtasks.length) {
+      const stDone = todo.subtasks.filter(s => s.done).length;
+      const stEl = document.createElement('span'); stEl.className = 'td-subtask-progress';
+      stEl.textContent = `${stDone}/${todo.subtasks.length}`;
+      meta.appendChild(stEl);
+    }
+    if (todo.tags && todo.tags.length) {
+      const tagsEl = document.createElement('span'); tagsEl.className = 'td-card-tags';
+      tagsEl.textContent = todo.tags.slice(0,3).join(', ');
+      meta.appendChild(tagsEl);
+    }
+    if (!compact) {
+      const timeEl = document.createElement('span'); timeEl.className = 'td-card-time';
+      timeEl.textContent = formatTime(todo.createdAt);
+      meta.appendChild(timeEl);
+    }
+    body.appendChild(meta);
+
+    const actions = document.createElement('div'); actions.className = 'td-actions';
+    const zh = _state.settings.lang === 'zh';
+    const actionDefs = [
+      { icon:'✎', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
+      { icon: todo.pinned ? '◉' : '○', tip:zh?'置顶':'Pin', fn: async () => { todo.pinned = !todo.pinned; todo.updatedAt = Date.now(); await saveTodos(); renderTodoPage(container); }},
+      { icon:'⧉', tip:zh?'复制':'Copy', fn: () => { navigator.clipboard.writeText(todo.title).catch(()=>{}); }},
+      { icon:'✕', tip:zh?'删除':'Delete', cls:'delete', fn: async () => {
+        if (todo.attachments) { for (const att of todo.attachments) await deleteAttachment(att.dataKey); }
+        if (todo.remindAt) _msg({ action:'clearTodoReminder', todoId: todo.id });
+        todoState.todos = todoState.todos.filter(t => t.id !== todo.id);
+        await saveTodos(); renderTodoPage(container);
+      }}
+    ];
+    actionDefs.forEach(a => {
+      const btn = document.createElement('button');
+      btn.className = 'td-action-btn' + (a.cls ? ' td-action-' + a.cls : '');
+      btn.title = a.tip; btn.textContent = a.icon;
+      btn.addEventListener('click', e => { e.stopPropagation(); a.fn(); });
+      actions.appendChild(btn);
+    });
+
+    card.appendChild(priorityBar);
+    card.appendChild(selectCb);
+    card.appendChild(check);
+    card.appendChild(body);
+    card.appendChild(actions);
+
+    card.addEventListener('click', e => {
+      if (e.target.closest('.td-action-btn') || e.target.closest('.todo-check') || e.target.closest('.td-select-cb')) return;
+      showTodoModal(todo, container);
+    });
+
+    return card;
+  }
+
+  /* ---- Render: List View ---- */
+  function renderListView(parent, todos, container) {
+    const list = document.createElement('div'); list.className = 'td-list';
+    // Drag & drop reorder
+    list.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+    list.addEventListener('drop', async e => {
+      e.preventDefault();
+      const dragId = e.dataTransfer.getData('text/plain');
+      const target = e.target.closest('.td-card');
+      if (!target || target.dataset.todoId === dragId) return;
+      const dragIdx = todoState.todos.findIndex(t => t.id === dragId);
+      const targetIdx = todoState.todos.findIndex(t => t.id === target.dataset.todoId);
+      if (dragIdx < 0 || targetIdx < 0) return;
+      const [item] = todoState.todos.splice(dragIdx, 1);
+      todoState.todos.splice(targetIdx, 0, item);
+      await saveTodos(); renderTodoPage(container);
+    });
+
+    todos.forEach((todo, i) => {
+      list.appendChild(renderTodoItem(todo, i, container, false));
+    });
+    parent.appendChild(list);
+  }
+
+  /* ---- Render: Kanban View ---- */
+  function renderKanbanView(parent, todos, container) {
+    const zh = _state.settings.lang === 'zh';
+    const kanban = document.createElement('div'); kanban.className = 'td-kanban';
+    const columns = [
+      { status: 'pending', label: zh?'待办':'To Do', filter: t => !t.done && t.status !== 'in_progress' },
+      { status: 'in_progress', label: zh?'进行中':'In Progress', filter: t => !t.done && t.status === 'in_progress' },
+      { status: 'completed', label: zh?'已完成':'Done', filter: t => t.done }
+    ];
+    columns.forEach(col => {
+      const column = document.createElement('div');
+      column.className = 'td-kanban-column';
+      column.dataset.status = col.status;
+      const header = document.createElement('div'); header.className = 'td-kanban-header';
+      const colTodos = todos.filter(col.filter);
+      header.innerHTML = `<span>${col.label}</span><span class="td-kanban-count">${colTodos.length}</span>`;
+      column.appendChild(header);
+
+      const body = document.createElement('div'); body.className = 'td-kanban-body';
+      colTodos.forEach((todo, i) => body.appendChild(renderTodoItem(todo, i, container, true)));
+      column.appendChild(body);
+
+      // Drag & drop
+      column.addEventListener('dragover', e => { e.preventDefault(); column.classList.add('drag-over'); });
+      column.addEventListener('dragleave', () => column.classList.remove('drag-over'));
+      column.addEventListener('drop', async e => {
+        e.preventDefault(); column.classList.remove('drag-over');
+        const dragId = e.dataTransfer.getData('text/plain');
+        const todo = todoState.todos.find(t => t.id === dragId);
+        if (!todo) return;
+        todo.status = col.status;
+        todo.done = col.status === 'completed';
+        todo.completedAt = todo.done ? Date.now() : null;
+        todo.updatedAt = Date.now();
+        await saveTodos(); renderTodoPage(container);
+      });
+
+      kanban.appendChild(column);
+    });
+    parent.appendChild(kanban);
+  }
+
+  /* ---- Render: Empty State ---- */
+  function renderEmptyState(parent) {
+    const zh = _state.settings.lang === 'zh';
+    const empty = document.createElement('div'); empty.className = 'td-empty';
+    empty.innerHTML = `
+      <svg viewBox="0 0 80 80" width="80" height="80" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.3;margin-bottom:16px">
+        <rect x="16" y="16" width="48" height="48" rx="8"/>
+        <path d="M32 40l6 6 12-12"/>
+      </svg>
+      <div class="td-empty-title">${zh?'暂无待办事项':'No todos yet'}</div>
+      <div class="td-empty-desc">${zh?'点击上方「新建待办」开始添加':'Click "New Todo" above to get started'}</div>`;
+    parent.appendChild(empty);
+  }
+
+  /* ---- Render: Main Todo Page ---- */
+  function renderTodoPage(container) {
+    if (container._dropdownHandler) {
+      document.removeEventListener('click', container._dropdownHandler);
+    }
+    container.innerHTML = '';
+    const page = document.createElement('div'); page.className = 'td-page';
+
+    renderStatsBar(page);
+    renderToolbar(page, container);
+    renderActionsBar(page, container);
+
+    const filtered = getFilteredTodos();
+    const sorted = getSortedTodos(filtered);
+
+    if (!sorted.length) {
+      renderEmptyState(page);
+    } else if (todoState.viewMode === 'kanban') {
+      renderKanbanView(page, sorted, container);
+    } else {
+      renderListView(page, sorted, container);
+    }
+
+    container.appendChild(page);
+  }
+
+  /* ---- Render: Home Widget ---- */
+  function renderHomeWidget(container) {
+    const zh = _state.settings.lang === 'zh';
+    const pending = todoState.todos.filter(t => !t.done)
+      .sort((a,b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (PRIORITY_MAP[b.priority]||0) - (PRIORITY_MAP[a.priority]||0);
+      })
+      .slice(0, 5);
+    const pendingCount = todoState.todos.filter(t => !t.done).length;
+
+    container.innerHTML = `
+      <div class="todo-card">
+        <div class="todo-header">
+          <span class="todo-title">${_t().todoTitle}</span>
+          <span class="todo-count">${pendingCount}</span>
+        </div>
+        <div class="todo-list" id="homeWidgetTodoList"></div>
+        <div class="td-widget-footer">
+          <button class="td-widget-viewall" id="todoViewAll">${zh?'查看全部 →':'View all →'}</button>
+        </div>
+      </div>`;
+
+    const listEl = container.querySelector('#homeWidgetTodoList');
+    if (!pending.length) {
+      listEl.innerHTML = `<div class="todo-empty">${_t().todoEmpty}</div>`;
+    } else {
+      pending.forEach((todo, i) => {
+        const item = document.createElement('div');
+        item.className = 'todo-item' + (todo.done ? ' done' : '');
+        item.style.animationDelay = `${i * 0.03}s`;
+        const due = todo.dueDate ? formatDue(todo.dueDate) : null;
+        item.innerHTML = `
+          <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
+          <div class="todo-content">
+            <span class="todo-text">${_esc(todo.title)}</span>
+            <div class="todo-meta">
+              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" style="font-size:9px;padding:0 5px">${todo.type}</span>
+              ${due ? `<span class="td-due ${due.cls}">${due.text}</span>` : ''}
+            </div>
+          </div>`;
+        const cb = item.querySelector('input[type="checkbox"]');
+        cb.addEventListener('change', async () => {
+          todo.done = cb.checked;
+          todo.status = todo.done ? 'completed' : 'pending';
+          todo.completedAt = todo.done ? Date.now() : null;
+          todo.updatedAt = Date.now();
+          await saveTodos();
+          renderHomeWidget(container);
+        });
+        listEl.appendChild(item);
+      });
+    }
+
+    container.querySelector('#todoViewAll').addEventListener('click', () => {
+      if (_onNavigate) _onNavigate('todo');
+    });
+  }
+
+  /* ---- Modal: Add/Edit Todo ---- */
+  function showTodoModal(todo, pageContainer) {
+    const isEdit = !!todo;
+    const zh = _state.settings.lang === 'zh';
+    const overlay = document.createElement('div');
+    overlay.className = 'td-modal-overlay';
+
+    const data = isEdit ? { ...todo, tags:[...(todo.tags||[])], subtasks:(todo.subtasks||[]).map(s=>({...s})), attachments:[...(todo.attachments||[])] }
+      : { title:'', desc:'', type:'其他', priority:'low', dueDate:null, remindAt:null, tags:[], subtasks:[], attachments:[] };
+
+    overlay.innerHTML = `
+    <div class="td-modal-panel">
+      <div class="td-modal-header">
+        <h3>${isEdit ? (zh?'编辑待办':'Edit Todo') : (zh?'新建待办':'New Todo')}</h3>
+        <button class="td-modal-close">&times;</button>
+      </div>
+      <div class="td-modal-body">
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'标题 *':'Title *'}</label>
+          <input class="td-form-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'描述':'Description'}</label>
+          <textarea class="td-form-textarea" id="tdDesc" rows="3" placeholder="${zh?'添加详细描述...':'Add description...'}">${_esc(data.desc)}</textarea>
+        </div>
+        <div class="td-form-row">
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'类型':'Type'}</label>
+            <div class="td-type-selector" id="tdTypeSelector"></div>
+          </div>
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'优先级':'Priority'}</label>
+            <div class="td-priority-selector" id="tdPrioritySelector"></div>
+          </div>
+        </div>
+        <div class="td-form-row">
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'到期时间':'Due Date'}</label>
+            <input class="td-form-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" />
+          </div>
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'提醒时间':'Remind At'}</label>
+            <input class="td-form-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" />
+          </div>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'标签':'Tags'}</label>
+          <div class="td-tag-area" id="tdTagArea"></div>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'子任务':'Subtasks'}</label>
+          <div class="td-subtask-area" id="tdSubtaskArea"></div>
+        </div>
+        <div class="td-form-group">
+          <label class="td-form-label">${zh?'附件':'Attachments'}</label>
+          <div class="td-attach-area" id="tdAttachArea"></div>
+        </div>
+      </div>
+      <div class="td-modal-footer">
+        <button class="td-btn-cancel">${zh?'取消':'Cancel'}</button>
+        <button class="td-btn-save">${zh?'保存':'Save'}</button>
+      </div>
+    </div>`;
+
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('open'));
+
+    // Type selector
+    const typeSelector = overlay.querySelector('#tdTypeSelector');
+    TYPES.forEach(type => {
+      const btn = document.createElement('button');
+      btn.className = 'td-type-opt' + (data.type === type ? ' active' : '') + ' td-type-' + (TYPE_CLASSES[type]||'other');
+      btn.textContent = type;
+      btn.addEventListener('click', () => {
+        typeSelector.querySelectorAll('.td-type-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); data.type = type;
+      });
+      typeSelector.appendChild(btn);
+    });
+
+    // Priority selector
+    const prioSelector = overlay.querySelector('#tdPrioritySelector');
+    PRIORITIES.forEach(p => {
+      const btn = document.createElement('button');
+      const labels = { high: zh?'高':'High', mid: zh?'中':'Mid', low: zh?'低':'Low' };
+      btn.className = 'td-prio-opt' + (data.priority === p ? ' active' : '');
+      btn.style.setProperty('--prio-color', PRIORITY_COLORS[p]);
+      btn.textContent = labels[p];
+      btn.addEventListener('click', () => {
+        prioSelector.querySelectorAll('.td-prio-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); data.priority = p;
+      });
+      prioSelector.appendChild(btn);
+    });
+
+    // Tags
+    const tagArea = overlay.querySelector('#tdTagArea');
+    function renderTags() {
+      tagArea.innerHTML = '';
+      data.tags.forEach((tag, i) => {
+        const chip = document.createElement('span'); chip.className = 'td-tag-chip';
+        chip.innerHTML = `${_esc(tag)} <button class="td-tag-remove">&times;</button>`;
+        chip.querySelector('.td-tag-remove').addEventListener('click', () => { data.tags.splice(i, 1); renderTags(); });
+        tagArea.appendChild(chip);
+      });
+      const addWrap = document.createElement('div'); addWrap.className = 'td-tag-add-wrap';
+      const tagInput = document.createElement('input'); tagInput.className = 'td-tag-input';
+      tagInput.placeholder = zh ? '添加标签...' : 'Add tag...';
+      tagInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && tagInput.value.trim()) {
+          e.preventDefault(); data.tags.push(tagInput.value.trim()); renderTags();
+        }
+      });
+      addWrap.appendChild(tagInput);
+      tagArea.appendChild(addWrap);
+    }
+    renderTags();
+
+    // Subtasks
+    const subtaskArea = overlay.querySelector('#tdSubtaskArea');
+    function renderSubtasks() {
+      subtaskArea.innerHTML = '';
+      data.subtasks.forEach((st, i) => {
+        const row = document.createElement('div'); row.className = 'td-subtask-row';
+        row.innerHTML = `
+          <label class="todo-check"><input type="checkbox" ${st.done?'checked':''}/><span class="todo-check-mark"></span></label>
+          <input class="td-subtask-input" value="${_esc(st.text)}" />
+          <button class="td-subtask-remove">&times;</button>`;
+        row.querySelector('input[type="checkbox"]').addEventListener('change', e => { st.done = e.target.checked; });
+        row.querySelector('.td-subtask-input').addEventListener('input', e => { st.text = e.target.value; });
+        row.querySelector('.td-subtask-remove').addEventListener('click', () => { data.subtasks.splice(i, 1); renderSubtasks(); });
+        subtaskArea.appendChild(row);
+      });
+      const addBtn = document.createElement('button'); addBtn.className = 'td-subtask-add';
+      addBtn.textContent = zh ? '+ 添加子任务' : '+ Add subtask';
+      addBtn.addEventListener('click', () => { data.subtasks.push({ id: genId(), text: '', done: false }); renderSubtasks(); });
+      subtaskArea.appendChild(addBtn);
+    }
+    renderSubtasks();
+
+    // Attachments
+    const attachArea = overlay.querySelector('#tdAttachArea');
+    function renderAttachments() {
+      attachArea.innerHTML = '';
+      data.attachments.forEach((att, i) => {
+        const row = document.createElement('div'); row.className = 'td-attach-row';
+        row.innerHTML = `<span class="td-attach-name">${_esc(att.name)}</span><span class="td-attach-size">${formatFileSize(att.size)}</span><button class="td-attach-remove">&times;</button>`;
+        row.querySelector('.td-attach-remove').addEventListener('click', async () => {
+          await deleteAttachment(att.dataKey);
+          data.attachments.splice(i, 1);
+          renderAttachments();
+        });
+        attachArea.appendChild(row);
+      });
+      const dropzone = document.createElement('div'); dropzone.className = 'td-attach-zone';
+      dropzone.innerHTML = `<span>${zh?'点击或拖拽添加文件':'Click or drag to add files'}</span>`;
+      const fileInput = document.createElement('input'); fileInput.type = 'file'; fileInput.multiple = true; fileInput.style.display = 'none';
+      fileInput.addEventListener('change', async () => {
+        for (const file of fileInput.files) {
+          const dataKey = 'att_' + genId();
+          const reader = new FileReader();
+          await new Promise(resolve => {
+            reader.onload = async () => {
+              await saveAttachment(dataKey, reader.result);
+              data.attachments.push({ name: file.name, size: file.size, dataKey });
+              resolve();
+            };
+            reader.readAsArrayBuffer(file);
+          });
+        }
+        renderAttachments();
+      });
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+      dropzone.addEventListener('drop', async e => {
+        e.preventDefault(); dropzone.classList.remove('drag-over');
+        for (const file of e.dataTransfer.files) {
+          const dataKey = 'att_' + genId();
+          const reader = new FileReader();
+          await new Promise(resolve => {
+            reader.onload = async () => {
+              await saveAttachment(dataKey, reader.result);
+              data.attachments.push({ name: file.name, size: file.size, dataKey });
+              resolve();
+            };
+            reader.readAsArrayBuffer(file);
+          });
+        }
+        renderAttachments();
+      });
+      dropzone.appendChild(fileInput);
+      attachArea.appendChild(dropzone);
+    }
+    renderAttachments();
+
+    // Close
+    function closeModal() {
+      overlay.classList.remove('open');
+      overlay.classList.add('closing');
+      setTimeout(() => overlay.remove(), 400);
+    }
+    overlay.querySelector('.td-modal-close').addEventListener('click', closeModal);
+    overlay.querySelector('.td-btn-cancel').addEventListener('click', closeModal);
+    overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+    // Save
+    overlay.querySelector('.td-btn-save').addEventListener('click', async () => {
+      const title = overlay.querySelector('#tdTitle').value.trim();
+      if (!title) { overlay.querySelector('#tdTitle').classList.add('td-error'); return; }
+
+      const desc = overlay.querySelector('#tdDesc').value.trim();
+      const dueVal = overlay.querySelector('#tdDueDate').value;
+      const remindVal = overlay.querySelector('#tdRemindAt').value;
+      const dueDate = dueVal ? new Date(dueVal).getTime() : null;
+      const remindAt = remindVal ? new Date(remindVal).getTime() : null;
+      // Clean subtasks - remove empty
+      data.subtasks = data.subtasks.filter(s => s.text.trim());
+
+      const now = Date.now();
+      if (isEdit) {
+        Object.assign(todo, { title, desc, type: data.type, priority: data.priority,
+          dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments, updatedAt: now });
+      } else {
+        const newTodo = makeTodo({ title, desc, type: data.type, priority: data.priority,
+          dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments });
+        todoState.todos.unshift(newTodo);
+        if (remindAt) _msg({ action:'setTodoReminder', todoId: newTodo.id, remindAt });
+      }
+
+      if (isEdit && remindAt) _msg({ action:'setTodoReminder', todoId: todo.id, remindAt });
+      else if (isEdit && !remindAt && todo.remindAt) _msg({ action:'clearTodoReminder', todoId: todo.id });
+
+      await saveTodos();
+      closeModal();
+      if (pageContainer) renderTodoPage(pageContainer);
+    });
+
+    // Focus title
+    setTimeout(() => overlay.querySelector('#tdTitle').focus(), 100);
+  }
+
+  /* ---- Import/Export ---- */
+  function exportData() {
+    const exportObj = { version: '2.3', todos: todoState.todos, exportedAt: Date.now() };
+    const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `tabflow-todos-${new Date().toISOString().slice(0,10)}.json`;
+    a.click(); URL.revokeObjectURL(url);
+  }
+
+  function importData() {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.json';
+    input.addEventListener('change', async () => {
+      const file = input.files[0]; if (!file) return;
+      const text = await file.text();
+      try {
+        const obj = JSON.parse(text);
+        const todos = obj.todos || obj;
+        if (!Array.isArray(todos)) throw new Error('Invalid format');
+        todos.forEach(t => {
+          if (!t.id) t.id = genId();
+          if (!t.title && t.text) t.title = t.text;
+          if (t.status === undefined) t.status = t.done ? 'completed' : 'pending';
+          if (t.createdAt === undefined) t.createdAt = Date.now();
+          if (t.updatedAt === undefined) t.updatedAt = t.createdAt;
+        });
+        todoState.todos = todos;
+        await saveTodos();
+        if (_state.view === 'todo') {
+          const container = document.getElementById('content');
+          if (container) {
+            container.innerHTML = '';
+            const c = document.createElement('div'); c.className = 'group-container'; container.appendChild(c);
+            renderTodoPage(c);
+          }
+        }
+      } catch(e) {
+        alert(_state.settings.lang === 'zh' ? '导入失败: 无效的JSON格式' : 'Import failed: Invalid JSON format');
+      }
+    });
+    input.click();
+  }
+
+  /* ---- Public API ---- */
+  return {
+    async init(msg, t, esc, state, onNavigate) {
+      _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
+      await initDB();
+      await migrateLegacy();
+    },
+    setUpdateBadge(fn) { _updateBadge = fn; },
+    loadTodos,
+    saveTodos,
+    getPendingCount,
+    renderTodoPage,
+    renderHomeWidget,
+    showTodoModal,
+    exportData,
+    importData,
+    get todos() { return todoState.todos; }
+  };
+})();

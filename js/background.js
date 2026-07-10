@@ -246,6 +246,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }).catch(() => sendResponse({ info: null }));
     return true;
   }
+  if (message.action === 'getTodos') {
+    chrome.storage.local.get('tf_todos_v2').then(data => {
+      sendResponse({ todos: data.tf_todos_v2 || [] });
+    });
+    return true;
+  }
+  if (message.action === 'saveTodos') {
+    chrome.storage.local.set({ tf_todos_v2: message.todos });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'setTodoReminder') {
+    chrome.alarms.create('todo_remind_' + message.todoId, { when: message.remindAt });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'clearTodoReminder') {
+    chrome.alarms.clear('todo_remind_' + message.todoId);
+    sendResponse({ success: true });
+  }
 });
 
-chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (!alarm.name.startsWith('todo_remind_')) return;
+  const todoId = alarm.name.replace('todo_remind_', '');
+  chrome.storage.local.get('tf_todos_v2').then(data => {
+    const todo = (data.tf_todos_v2 || []).find(t => t.id === todoId);
+    if (todo && !todo.done) {
+      chrome.notifications.create('todo_notify_' + todoId, {
+        type: 'basic', iconUrl: 'icons/icon128.png',
+        title: 'TabFlow - 待办提醒', message: todo.title,
+        priority: todo.priority === 'high' ? 2 : 1
+      });
+    }
+  });
+});.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));

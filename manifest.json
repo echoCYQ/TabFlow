@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabFlow",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "智能标签管理器 - 炫酷特效与高效管理",
   "permissions": [
     "tabs",
@@ -10,7 +10,9 @@
     "storage",
     "activeTab",
     "scripting",
-    "history"
+    "history",
+    "alarms",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -18,8 +20,8 @@
   "commands": {
     "quick-switch": {
       "suggested_key": {
-        "default": "Alt+S",
-        "mac": "Alt+S"
+        "default": "Alt+`",
+        "mac": "Alt+`"
       },
       "description": "快速切换标签页"
     }

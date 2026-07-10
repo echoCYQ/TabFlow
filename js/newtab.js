@@ -43,7 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sHomeModules:'首页模块', sShowWeather:'显示天气', sShowTodayStats:'显示今日统计', sShowAudioPanel:'显示音频面板',
       weatherNow:'当前天气', forecastToday:'今日预报',
       sWeatherRefresh:'天气刷新间隔', todoTitle:'待办事项', todoAdd:'添加待办...', todoEmpty:'暂无待办事项',
-      todoCreated:'创建', todoCompleted:'完成', todoDelete:'删除', sShowTodo:'显示待办', weatherCached:'已缓存'
+      todoCreated:'创建', todoCompleted:'完成', todoDelete:'删除', sShowTodo:'显示待办', weatherCached:'已缓存',
+      todoPage:'待办'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -87,7 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sHomeModules:'Home Modules', sShowWeather:'Show weather', sShowTodayStats:'Show today stats', sShowAudioPanel:'Show audio panel',
       weatherNow:'Current', forecastToday:'Today\'s forecast',
       sWeatherRefresh:'Refresh interval', todoTitle:'To-Do', todoAdd:'Add todo...', todoEmpty:'No todos yet',
-      todoCreated:'Created', todoCompleted:'Done', todoDelete:'Delete', sShowTodo:'Show todo list', weatherCached:'Cached'
+      todoCreated:'Created', todoCompleted:'Done', todoDelete:'Delete', sShowTodo:'Show todo list', weatherCached:'Cached',
+      todoPage:'Todos'
     }
   };
 
@@ -116,7 +118,15 @@ document.addEventListener('DOMContentLoaded', () => {
   async function init() {
     updateClock(); setInterval(updateClock,1000);
     loadTabTimestamps();
-    loadTodos();
+    if(window.TabFlowTodo){
+      await window.TabFlowTodo.init(msg,t,esc,state,(view)=>{
+        state.view=view;
+        document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+        render();
+      });
+      window.TabFlowTodo.setUpdateBadge(updateTodoBadge);
+      await window.TabFlowTodo.loadTodos();
+    }
     await loadSettings();
     applyAllSettings();
     await loadTabs();
@@ -224,9 +234,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function loadTabTimestamps(){try{const s=localStorage.getItem('tf_ts');if(s)state.tabTimestamps=JSON.parse(s)}catch(e){}}
   function saveTabTimestamps(){try{localStorage.setItem('tf_ts',JSON.stringify(state.tabTimestamps))}catch(e){}}
 
-  /* ---- Todos ---- */
-  function loadTodos(){try{const r=localStorage.getItem('tf_todos');state.todos=r?JSON.parse(r):[]}catch(e){state.todos=[]}}
-  function saveTodos(){try{localStorage.setItem('tf_todos',JSON.stringify(state.todos))}catch(e){}}
+  /* ---- Todos (delegated to TabFlowTodo) ---- */
+  function updateTodoBadge(){
+    if(!window.TabFlowTodo)return;
+    const count=window.TabFlowTodo.getPendingCount();
+    const sb=document.getElementById('todoSidebarCount');
+    if(sb)sb.textContent=count||'';
+    const tb=document.getElementById('todoTopbarBadge');
+    if(tb){tb.textContent=count;tb.style.display=count>0?'':'none'}
+  }
 
   /* ---- Events ---- */
   function bindEvents() {
@@ -309,6 +325,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('audioIndicator').addEventListener('click',showAudioPopup);
 
+    $('topbarTodo').addEventListener('click',()=>{
+      state.view='todo';
+      document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view==='todo'));
+      state.selectedDomain=null;state.selectedWindow=null;state.selectedGroup=null;
+      render();
+    });
+
+    document.addEventListener('keydown',e=>{
+      if(e.ctrlKey&&e.key==='n'&&state.view==='todo'){
+        e.preventDefault();
+        if(window.TabFlowTodo)window.TabFlowTodo.showTodoModal(null,document.querySelector('.group-container'));
+      }
+    });
+
     chrome.tabs.onCreated?.addListener(()=>loadTabs());
     chrome.tabs.onRemoved?.addListener(()=>setTimeout(loadTabs,200));
     chrome.tabs.onUpdated?.addListener(()=>loadTabs());
@@ -332,6 +362,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabs=getFilteredTabs(); updateStats(tabs); updateAudioIndicator(); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
     if(state.view!=='home')stopAudioPoll();
     content.innerHTML='';
+
+    if(state.view==='todo'){
+      const tc=document.createElement('div');tc.className='group-container';content.appendChild(tc);
+      if(window.TabFlowTodo)window.TabFlowTodo.renderTodoPage(tc);
+      updateTodoBadge();return;
+    }
 
     if(state.view==='bookmarks'){
       const container=document.createElement('div');container.className='group-container';content.appendChild(container);
@@ -390,9 +426,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if(showWeather)loadHomeWeather();
     if(showStats)loadTodayStats().then(populateTodayCard);
 
-    if(s.showTodoList!==false){
+    if(s.showTodoList!==false&&window.TabFlowTodo){
       const todoSection=document.createElement('div');todoSection.className='home-todo-section';
-      renderTodoWidget(todoSection);
+      window.TabFlowTodo.renderHomeWidget(todoSection);
       c.appendChild(todoSection);
     }
 
@@ -440,68 +476,6 @@ document.addEventListener('DOMContentLoaded', () => {
       ${s.topDomain?`<div class="home-today-top"><img class="home-today-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(s.topDomain)}&sz=32" onerror="this.style.display='none'"/><span class="home-today-top-label">${t().topSite}</span><span class="home-today-top-val">${esc(s.topDomain)}</span><span class="home-today-top-count">${s.topDomainCount}</span></div>`:''}`;
   }
 
-  function renderTodoWidget(container){
-    loadTodos();
-    const todos=state.todos;
-    container.innerHTML=`
-      <div class="todo-card">
-        <div class="todo-header">
-          <span class="todo-title">${t().todoTitle}</span>
-          <span class="todo-count">${todos.filter(x=>!x.done).length}</span>
-        </div>
-        <div class="todo-input-row">
-          <input class="todo-input" type="text" placeholder="${t().todoAdd}" id="todoInput"/>
-          <button class="todo-add-btn" id="todoAddBtn">+</button>
-        </div>
-        <div class="todo-list" id="todoList"></div>
-      </div>`;
-    const listEl=container.querySelector('#todoList');
-    const inputEl=container.querySelector('#todoInput');
-    const addBtn=container.querySelector('#todoAddBtn');
-    const countEl=container.querySelector('.todo-count');
-
-    function renderItems(){
-      listEl.innerHTML='';
-      const all=[...todos].sort((a,b)=>a.done-b.done||b.createdAt-a.createdAt);
-      if(!all.length){listEl.innerHTML=`<div class="todo-empty">${t().todoEmpty}</div>`;return}
-      all.forEach((todo,i)=>{
-        const item=document.createElement('div');
-        item.className='todo-item'+(todo.done?' done':'');
-        item.style.animationDelay=`${i*.03}s`;
-        const cr=new Date(todo.createdAt);
-        const crStr=`${p(cr.getHours())}:${p(cr.getMinutes())}`;
-        let cpStr='';
-        if(todo.completedAt){const cp=new Date(todo.completedAt);cpStr=`${p(cp.getHours())}:${p(cp.getMinutes())}`}
-        item.innerHTML=`
-          <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
-          <div class="todo-content">
-            <span class="todo-text">${esc(todo.text)}</span>
-            <div class="todo-meta">
-              <span>${t().todoCreated} ${crStr}</span>
-              ${todo.done&&cpStr?`<span>${t().todoCompleted} ${cpStr}</span>`:''}
-            </div>
-          </div>
-          <button class="todo-delete" title="${t().todoDelete}">&times;</button>`;
-        item.querySelector('input[type="checkbox"]').addEventListener('change',()=>{
-          todo.done=!todo.done;todo.completedAt=todo.done?Date.now():null;
-          saveTodos();renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
-        });
-        item.querySelector('.todo-delete').addEventListener('click',()=>{
-          const idx=state.todos.indexOf(todo);if(idx>=0)state.todos.splice(idx,1);
-          saveTodos();renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
-        });
-        listEl.appendChild(item);
-      });
-    }
-    renderItems();
-    function addTodo(){
-      const text=inputEl.value.trim();if(!text)return;
-      state.todos.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),text,createdAt:Date.now(),completedAt:null,done:false});
-      saveTodos();inputEl.value='';renderItems();countEl.textContent=todos.filter(x=>!x.done).length;
-    }
-    addBtn.addEventListener('click',addTodo);
-    inputEl.addEventListener('keydown',e=>{if(e.key==='Enter')addTodo()});
-  }
 
   /* ---- Weather cache ---- */
   function getWeatherCache(lat,lon){
