@@ -17,6 +17,54 @@ window.TabFlowTodo = (function() {
   const PRIORITY_COLORS = { high:'#ef4444', mid:'#f59e0b', low:'#10b981' };
   const TYPE_CLASSES = { '工作':'work', '生活':'life', '学习':'study', '其他':'other' };
 
+  const REPEAT_OPTIONS = [
+    { value:'none', label_zh:'不重复', label_en:'No Repeat' },
+    { value:'daily', label_zh:'每天', label_en:'Daily' },
+    { value:'weekly', label_zh:'每周', label_en:'Weekly' },
+    { value:'biweekly', label_zh:'每两周', label_en:'Biweekly' },
+    { value:'monthly', label_zh:'每月', label_en:'Monthly' },
+    { value:'yearly', label_zh:'每年', label_en:'Yearly' }
+  ];
+
+  const collapsedParents = new Set();
+
+  function nextSeq() {
+    let max = 0;
+    todoState.todos.forEach(t => { if (t.seq && t.seq > max) max = t.seq; });
+    return max + 1;
+  }
+
+  function getChildren(parentId) {
+    return todoState.todos.filter(t => t.parentId === parentId);
+  }
+
+  function getRepeatLabel(val) {
+    const zh = _state.settings.lang === 'zh';
+    const opt = REPEAT_OPTIONS.find(o => o.value === val);
+    return opt ? (zh ? opt.label_zh : opt.label_en) : '';
+  }
+
+  function createNextRepeat(todo) {
+    if (!todo.repeat || todo.repeat === 'none' || !todo.dueDate) return;
+    const due = new Date(todo.dueDate);
+    switch (todo.repeat) {
+      case 'daily': due.setDate(due.getDate() + 1); break;
+      case 'weekly': due.setDate(due.getDate() + 7); break;
+      case 'biweekly': due.setDate(due.getDate() + 14); break;
+      case 'monthly': due.setMonth(due.getMonth() + 1); break;
+      case 'yearly': due.setFullYear(due.getFullYear() + 1); break;
+    }
+    const next = makeTodo({
+      title: todo.title, desc: todo.desc, type: todo.type,
+      priority: todo.priority, color: todo.color,
+      dueDate: due.getTime(), repeat: todo.repeat,
+      parentId: todo.parentId, tags: [...(todo.tags||[])],
+      remindAt: todo.remindAt ? due.getTime() - (todo.dueDate - todo.remindAt) : null
+    });
+    todoState.todos.unshift(next);
+    if (next.remindAt) _msg({ action:'setTodoReminder', todoId: next.id, remindAt: next.remindAt });
+  }
+
   const COLOR_PRESETS = [
     { name:'默认', value:'' },
     { name:'薰衣草', value:'#8b5cf6' },
@@ -37,9 +85,10 @@ window.TabFlowTodo = (function() {
   function makeTodo(overrides) {
     const now = Date.now();
     return Object.assign({
-      id: genId(), title:'', desc:'', type:'其他', priority:'low', color:'',
-      status:'pending', dueDate:null, remindAt:null, tags:[], subtasks:[],
-      attachments:[], done:false, pinned:false, createdAt:now, updatedAt:now, completedAt:null
+      id: genId(), seq: nextSeq(), title:'', desc:'', type:'其他', priority:'low', color:'',
+      status:'pending', dueDate:null, remindAt:null, repeat:'none', parentId:null,
+      tags:[], subtasks:[], attachments:[],
+      done:false, pinned:false, createdAt:now, updatedAt:now, completedAt:null
     }, overrides);
   }
 
@@ -71,6 +120,15 @@ window.TabFlowTodo = (function() {
   async function loadTodos() {
     const res = await _msg({ action: 'getTodos' });
     todoState.todos = (res && res.todos) || [];
+    let needsSave = false;
+    let maxSeq = 0;
+    todoState.todos.forEach(t => { if (t.seq && t.seq > maxSeq) maxSeq = t.seq; });
+    todoState.todos.forEach(t => {
+      if (!t.seq) { t.seq = ++maxSeq; needsSave = true; }
+      if (t.repeat === undefined) { t.repeat = 'none'; needsSave = true; }
+      if (t.parentId === undefined) { t.parentId = null; needsSave = true; }
+    });
+    if (needsSave) await saveTodos();
     if (_updateBadge) _updateBadge();
   }
 
@@ -646,7 +704,10 @@ window.TabFlowTodo = (function() {
       todo.status = todo.done ? 'completed' : 'pending';
       todo.completedAt = todo.done ? Date.now() : null;
       todo.updatedAt = Date.now();
-      if (todo.done) { card.classList.add('completing'); }
+      if (todo.done) {
+        card.classList.add('completing');
+        createNextRepeat(todo);
+      }
       await saveTodos();
       setTimeout(() => renderTodoPage(container), todo.done ? 400 : 0);
     });
@@ -663,9 +724,20 @@ window.TabFlowTodo = (function() {
 
     const body = document.createElement('div'); body.className = 'td-card-body';
     const titleRow = document.createElement('div'); titleRow.className = 'td-card-title-row';
+
+    const seqBadge = document.createElement('span'); seqBadge.className = 'td-seq-badge';
+    seqBadge.textContent = '#' + (todo.seq || '?');
+    titleRow.appendChild(seqBadge);
+
     const title = document.createElement('span'); title.className = 'td-card-title';
     title.textContent = todo.title;
     titleRow.appendChild(title);
+
+    if (todo.repeat && todo.repeat !== 'none') {
+      const repeatBadge = document.createElement('span'); repeatBadge.className = 'td-repeat-badge';
+      repeatBadge.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 4.5a4.5 4.5 0 018.7-1.5M11 7.5a4.5 4.5 0 01-8.7 1.5"/><path d="M9 1v3h3M3 8v3H0" stroke-width="1.2"/></svg> ${getRepeatLabel(todo.repeat)}`;
+      titleRow.appendChild(repeatBadge);
+    }
 
     if (todo.type) {
       const badge = document.createElement('span');
@@ -714,12 +786,21 @@ window.TabFlowTodo = (function() {
     const zh = _state.settings.lang === 'zh';
     const actionDefs = [
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 1.5l3 3-9 9H2.5v-3l9-9z"/></svg>', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
+      { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg>', tip:zh?'添加子事项':'Add Child', fn: () => showTodoModal(null, container, todo.id) },
       { icon: todo.pinned ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" stroke="none"><circle cx="8" cy="8" r="4"/></svg>' : '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="4"/></svg>', tip:zh?'置顶':'Pin', fn: async () => { todo.pinned = !todo.pinned; todo.updatedAt = Date.now(); await saveTodos(); renderTodoPage(container); }},
-      { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="9" height="12" rx="1.5"/><path d="M2 5v9a1.5 1.5 0 001.5 1.5H12"/></svg>', tip:zh?'复制':'Copy', fn: () => { navigator.clipboard.writeText(todo.title).catch(()=>{}); }},
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M6 4V3h4v1M5 4v9.5a1 1 0 001 1h4a1 1 0 001-1V4"/></svg>', tip:zh?'删除':'Delete', cls:'delete', fn: async () => {
-        if (todo.attachments) { for (const att of todo.attachments) await deleteAttachment(att.dataKey); }
-        if (todo.remindAt) _msg({ action:'clearTodoReminder', todoId: todo.id });
-        todoState.todos = todoState.todos.filter(t => t.id !== todo.id);
+        const idsToDelete = new Set([todo.id]);
+        const collectChildren = (pid) => {
+          todoState.todos.filter(t => t.parentId === pid).forEach(c => { idsToDelete.add(c.id); collectChildren(c.id); });
+        };
+        collectChildren(todo.id);
+        for (const t of todoState.todos) {
+          if (idsToDelete.has(t.id)) {
+            if (t.attachments) { for (const att of t.attachments) await deleteAttachment(att.dataKey); }
+            if (t.remindAt) _msg({ action:'clearTodoReminder', todoId: t.id });
+          }
+        }
+        todoState.todos = todoState.todos.filter(t => !idsToDelete.has(t.id));
         await saveTodos(); renderTodoPage(container);
       }}
     ];
@@ -751,10 +832,24 @@ window.TabFlowTodo = (function() {
     return card;
   }
 
-  /* ---- Render: List View ---- */
+  /* ---- Render: List View (hierarchical tree) ---- */
+  function buildTree(todos) {
+    const idSet = new Set(todos.map(t => t.id));
+    const roots = [];
+    const childrenMap = {};
+    todos.forEach(t => {
+      if (t.parentId && idSet.has(t.parentId)) {
+        if (!childrenMap[t.parentId]) childrenMap[t.parentId] = [];
+        childrenMap[t.parentId].push(t);
+      } else {
+        roots.push(t);
+      }
+    });
+    return { roots, childrenMap };
+  }
+
   function renderListView(parent, todos, container) {
     const list = document.createElement('div'); list.className = 'td-list';
-    // Drag & drop reorder with visual indicator
     list.addEventListener('dragover', e => {
       e.preventDefault(); e.dataTransfer.dropEffect = 'move';
       const target = e.target.closest('.td-card');
@@ -784,9 +879,54 @@ window.TabFlowTodo = (function() {
       await saveTodos(); renderTodoPage(container);
     });
 
-    todos.forEach((todo, i) => {
-      list.appendChild(renderTodoItem(todo, i, container, false));
-    });
+    const { roots, childrenMap } = buildTree(todos);
+    let idx = 0;
+
+    function renderNode(parentEl, todo, depth) {
+      const children = childrenMap[todo.id] || [];
+      const hasChildren = children.length > 0;
+      const isCollapsed = collapsedParents.has(todo.id);
+
+      if (hasChildren) {
+        const group = document.createElement('div');
+        group.className = 'td-tree-group';
+        if (depth > 0) group.style.marginLeft = '24px';
+
+        const parentRow = document.createElement('div'); parentRow.className = 'td-tree-parent-row';
+        const toggle = document.createElement('button'); toggle.className = 'td-tree-toggle' + (isCollapsed ? '' : ' expanded');
+        toggle.innerHTML = '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M3 2l4 3-4 3z" fill="currentColor"/></svg>';
+        toggle.addEventListener('click', e => {
+          e.stopPropagation();
+          if (collapsedParents.has(todo.id)) collapsedParents.delete(todo.id);
+          else collapsedParents.add(todo.id);
+          renderTodoPage(container);
+        });
+        parentRow.appendChild(toggle);
+
+        const childCount = document.createElement('span'); childCount.className = 'td-tree-count';
+        childCount.textContent = children.length;
+        parentRow.appendChild(childCount);
+
+        const card = renderTodoItem(todo, idx++, container, false);
+        card.classList.add('td-tree-parent-card');
+        parentRow.appendChild(card);
+        group.appendChild(parentRow);
+
+        if (!isCollapsed) {
+          children.forEach(child => renderNode(group, child, depth + 1));
+        }
+        parentEl.appendChild(group);
+      } else {
+        const card = renderTodoItem(todo, idx++, container, false);
+        if (depth > 0) {
+          card.classList.add('td-tree-child-card');
+          card.style.marginLeft = '24px';
+        }
+        parentEl.appendChild(card);
+      }
+    }
+
+    roots.forEach(todo => renderNode(list, todo, 0));
     parent.appendChild(list);
   }
 
@@ -918,7 +1058,7 @@ window.TabFlowTodo = (function() {
   /* ---- Render: Home Widget ---- */
   function renderHomeWidget(container) {
     const zh = _state.settings.lang === 'zh';
-    const pending = todoState.todos.filter(t => !t.done)
+    const pending = todoState.todos.filter(t => !t.done && !t.parentId)
       .sort((a,b) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return (PRIORITY_MAP[b.priority]||0) - (PRIORITY_MAP[a.priority]||0);
@@ -963,7 +1103,7 @@ window.TabFlowTodo = (function() {
         item.innerHTML = `
           <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
           <div class="todo-col-body">
-            <span class="todo-col-text">${_esc(todo.title)}</span>
+            <span class="todo-col-text"><span class="td-seq-badge">#${todo.seq||'?'}</span> ${_esc(todo.title)}${todo.repeat && todo.repeat !== 'none' ? ' <span class="td-repeat-badge" style="font-size:8px">↻</span>' : ''}</span>
             <div class="todo-col-meta">
               <span class="todo-col-prio ${pCls}"></span>
               <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'} todo-col-type-btn" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px;cursor:pointer" title="${zh?'点击切换类型':'Click to change type'}">${todo.type||''}</span>
@@ -1035,19 +1175,19 @@ window.TabFlowTodo = (function() {
   }
 
   /* ---- Modal: Add/Edit Todo ---- */
-  function showTodoModal(todo, pageContainer) {
+  function showTodoModal(todo, pageContainer, defaultParentId) {
     const isEdit = !!todo;
     const zh = _state.settings.lang === 'zh';
     const overlay = document.createElement('div');
     overlay.className = 'td-modal-overlay';
 
     const data = isEdit ? { ...todo, tags:[...(todo.tags||[])], subtasks:(todo.subtasks||[]).map(s=>({...s})), attachments:[...(todo.attachments||[])] }
-      : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:null, remindAt:null, tags:[], subtasks:[], attachments:[] };
+      : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:null, remindAt:null, repeat:'none', parentId: defaultParentId || null, tags:[], subtasks:[], attachments:[] };
 
     overlay.innerHTML = `
     <div class="td-modal-panel">
       <div class="td-modal-header">
-        <h3>${isEdit ? (zh?'编辑待办':'Edit Todo') : (zh?'新建待办':'New Todo')}</h3>
+        <h3>${isEdit ? (zh?'编辑待办':'Edit Todo') : (zh?'新建待办':'New Todo')}${isEdit && todo.seq ? ' <span class="td-modal-seq">#'+todo.seq+'</span>' : ''}</h3>
         <button class="td-modal-close">&times;</button>
       </div>
       <div class="td-modal-body">
@@ -1067,6 +1207,18 @@ window.TabFlowTodo = (function() {
           <div class="td-form-group td-form-half">
             <label class="td-form-label">${zh?'优先级':'Priority'}</label>
             <div class="td-priority-selector" id="tdPrioritySelector"></div>
+          </div>
+        </div>
+        <div class="td-form-row">
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'重复':'Repeat'}</label>
+            <div class="td-repeat-selector" id="tdRepeatSelector"></div>
+          </div>
+          <div class="td-form-group td-form-half">
+            <label class="td-form-label">${zh?'父事项':'Parent'}</label>
+            <select class="td-form-select" id="tdParentSelector">
+              <option value="">${zh?'无 (顶级事项)':'None (top level)'}</option>
+            </select>
           </div>
         </div>
         <div class="td-form-group">
@@ -1131,6 +1283,44 @@ window.TabFlowTodo = (function() {
         btn.classList.add('active'); data.priority = p;
       });
       prioSelector.appendChild(btn);
+    });
+
+    // Repeat selector
+    const repeatSelector = overlay.querySelector('#tdRepeatSelector');
+    REPEAT_OPTIONS.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'td-repeat-opt' + ((data.repeat||'none') === opt.value ? ' active' : '');
+      btn.textContent = zh ? opt.label_zh : opt.label_en;
+      btn.addEventListener('click', () => {
+        repeatSelector.querySelectorAll('.td-repeat-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); data.repeat = opt.value;
+      });
+      repeatSelector.appendChild(btn);
+    });
+
+    // Parent selector
+    const parentSelect = overlay.querySelector('#tdParentSelector');
+    const currentId = isEdit ? todo.id : null;
+    function isDescendant(checkId, ancestorId) {
+      let cur = checkId;
+      const visited = new Set();
+      while (cur) {
+        if (visited.has(cur)) return false;
+        visited.add(cur);
+        if (cur === ancestorId) return true;
+        const t = todoState.todos.find(x => x.id === cur);
+        cur = t ? t.parentId : null;
+      }
+      return false;
+    }
+    todoState.todos.forEach(t => {
+      if (t.id === currentId) return;
+      if (currentId && isDescendant(t.id, currentId)) return;
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `#${t.seq||'?'} ${t.title}`;
+      if (data.parentId === t.id) opt.selected = true;
+      parentSelect.appendChild(opt);
     });
 
     // Color selector
@@ -1274,16 +1464,18 @@ window.TabFlowTodo = (function() {
       const remindVal = overlay.querySelector('#tdRemindAt').value;
       const dueDate = dueVal ? new Date(dueVal).getTime() : null;
       const remindAt = remindVal ? new Date(remindVal).getTime() : null;
-      // Clean subtasks - remove empty
+      const parentId = parentSelect.value || null;
       data.subtasks = data.subtasks.filter(s => s.text.trim());
 
       const now = Date.now();
       if (isEdit) {
         Object.assign(todo, { title, desc, type: data.type, priority: data.priority, color: data.color,
-          dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments, updatedAt: now });
+          dueDate, remindAt, repeat: data.repeat || 'none', parentId,
+          tags: data.tags, subtasks: data.subtasks, attachments: data.attachments, updatedAt: now });
       } else {
         const newTodo = makeTodo({ title, desc, type: data.type, priority: data.priority, color: data.color,
-          dueDate, remindAt, tags: data.tags, subtasks: data.subtasks, attachments: data.attachments });
+          dueDate, remindAt, repeat: data.repeat || 'none', parentId,
+          tags: data.tags, subtasks: data.subtasks, attachments: data.attachments });
         todoState.todos.unshift(newTodo);
         if (remindAt) _msg({ action:'setTodoReminder', todoId: newTodo.id, remindAt });
       }

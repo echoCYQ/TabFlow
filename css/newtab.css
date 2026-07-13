@@ -1552,6 +1552,79 @@ body::before {
 .td-color-dot:hover{transform:scale(1.15);box-shadow:0 0 12px rgba(255,255,255,.1)}
 .td-color-dot.active{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.25)}
 
+/* ===== Seq Badge ===== */
+.td-seq-badge{
+  font-size:10px;font-weight:600;color:var(--text-muted);
+  background:rgba(255,255,255,.06);padding:1px 6px;border-radius:4px;
+  font-variant-numeric:tabular-nums;flex-shrink:0;
+}
+.td-modal-seq{font-size:13px;font-weight:500;color:var(--text-muted);opacity:.7}
+
+/* ===== Repeat Badge ===== */
+.td-repeat-badge{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:9px;color:var(--accent-light);
+  background:var(--accent-bg);padding:1px 7px;border-radius:10px;
+  flex-shrink:0;white-space:nowrap;
+}
+
+/* ===== Repeat Selector ===== */
+.td-repeat-selector{display:flex;flex-wrap:wrap;gap:4px}
+.td-repeat-opt{
+  padding:4px 10px;font-size:11px;font-weight:500;
+  background:rgba(255,255,255,.04);border:1px solid var(--border);
+  border-radius:8px;color:var(--text-secondary);cursor:pointer;
+  transition:all .2s;font-family:inherit;
+}
+.td-repeat-opt:hover{border-color:rgba(255,255,255,.15)}
+.td-repeat-opt.active{
+  background:var(--accent-bg);border-color:var(--accent);
+  color:var(--accent-light);
+}
+
+/* ===== Parent Selector ===== */
+.td-form-select{
+  width:100%;padding:8px 12px;font-size:12px;
+  background:rgba(255,255,255,.04);border:1px solid var(--border);
+  border-radius:8px;color:var(--text-primary);font-family:inherit;
+  cursor:pointer;transition:border-color .2s;
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+}
+.td-form-select:focus{border-color:var(--accent);outline:none}
+.td-form-select option{background:#1a1a2e;color:var(--text-primary)}
+
+/* ===== Tree Hierarchy ===== */
+.td-tree-group{
+  border-left:2px solid rgba(255,255,255,.06);
+  padding-left:0;margin-bottom:2px;
+}
+.td-tree-parent-row{
+  display:flex;align-items:center;gap:6px;
+}
+.td-tree-parent-row .td-card{flex:1}
+.td-tree-toggle{
+  width:20px;height:20px;display:flex;align-items:center;justify-content:center;
+  background:none;border:none;color:var(--text-muted);cursor:pointer;
+  transition:transform .2s;flex-shrink:0;border-radius:4px;
+}
+.td-tree-toggle:hover{background:rgba(255,255,255,.06);color:var(--text-primary)}
+.td-tree-toggle.expanded{transform:rotate(90deg)}
+.td-tree-toggle svg{pointer-events:none}
+.td-tree-count{
+  font-size:9px;font-weight:700;color:var(--text-muted);
+  background:rgba(255,255,255,.06);min-width:16px;height:16px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:8px;flex-shrink:0;font-variant-numeric:tabular-nums;
+}
+.td-tree-child-card{
+  border-left:2px solid rgba(255,255,255,.04);
+}
+.td-tree-parent-card{
+  border-left-width:3px;
+}
+
 /* Responsive */
 @media(max-width:1000px){
   .td-main-row{flex-direction:column}
@@ -1560,4 +1633,6 @@ body::before {
   .td-ana-section{flex:1;min-width:160px}
   .td-ana-row{min-width:100%}
   .td-page-header-right{width:100%}
+  .td-repeat-selector{gap:3px}
+  .td-tree-group{margin-left:0!important}
 }
