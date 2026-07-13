@@ -1542,6 +1542,45 @@ body::before {
 }
 .td-ana-tag b{font-weight:700;margin-left:3px;color:var(--text-primary)}
 
+/* ===== Card Color Dot ===== */
+.td-card-color-dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+  box-shadow:0 0 6px currentColor;
+}
+
+/* ===== Color Filter Bar ===== */
+.td-color-filter{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 8px;background:rgba(255,255,255,.02);
+  border:1px solid var(--border);border-radius:10px;
+}
+.td-color-filter-btn{
+  font-size:10px;font-weight:500;padding:2px 8px;
+  background:none;border:1px solid transparent;border-radius:6px;
+  color:var(--text-muted);cursor:pointer;font-family:inherit;
+  transition:all .2s;
+}
+.td-color-filter-btn.active{border-color:var(--accent);color:var(--accent-light)}
+.td-color-filter-dot{
+  width:16px;height:16px;border-radius:50%;border:2px solid transparent;
+  cursor:pointer;transition:all .2s;flex-shrink:0;
+}
+.td-color-filter-dot:hover{transform:scale(1.2)}
+.td-color-filter-dot.active{border-color:#fff;box-shadow:0 0 8px rgba(255,255,255,.3)}
+
+/* ===== Custom Type Input ===== */
+.td-type-add{
+  border-style:dashed!important;color:var(--text-muted)!important;
+  font-size:14px!important;min-width:32px;
+}
+.td-type-add:hover{color:var(--accent-light)!important;border-color:var(--accent)!important}
+.td-type-custom-input{
+  padding:4px 10px;font-size:11px;width:80px;
+  background:rgba(255,255,255,.06);border:1px solid var(--accent);
+  border-radius:8px;color:var(--text-primary);font-family:inherit;
+  outline:none;
+}
+
 /* ===== Color Selector ===== */
 .td-color-selector{display:flex;flex-wrap:wrap;gap:6px}
 .td-color-dot{

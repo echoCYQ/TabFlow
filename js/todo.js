@@ -4,14 +4,36 @@ window.TabFlowTodo = (function() {
 
   const todoState = {
     todos: [],
-    filter: { status:'all', type:'all', time:'all', priority:'all', search:'' },
+    filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'' },
     sort: { field:'createdAt', asc:false },
     viewMode: 'list',
     selectedIds: new Set(),
     batchMode: false
   };
 
-  const TYPES = ['工作','生活','学习','其他'];
+  const DEFAULT_TYPES = ['工作','生活','学习','其他'];
+  let customTypes = [];
+  function getAllTypes() {
+    const merged = [...DEFAULT_TYPES];
+    customTypes.forEach(t => { if (!merged.includes(t)) merged.push(t); });
+    todoState.todos.forEach(t => { if (t.type && !merged.includes(t.type)) merged.push(t.type); });
+    return merged;
+  }
+  async function loadCustomTypes() {
+    try {
+      const res = await _msg({ action:'getCustomTypes' });
+      customTypes = (res && res.types) || [];
+    } catch(e) { customTypes = []; }
+  }
+  async function saveCustomTypes() {
+    await _msg({ action:'saveCustomTypes', types: customTypes });
+  }
+  function addCustomType(type) {
+    if (!type || DEFAULT_TYPES.includes(type) || customTypes.includes(type)) return;
+    customTypes.push(type);
+    saveCustomTypes();
+  }
+
   const PRIORITIES = ['high','mid','low'];
   const PRIORITY_MAP = { high:3, mid:2, low:1 };
   const PRIORITY_COLORS = { high:'#ef4444', mid:'#f59e0b', low:'#10b981' };
@@ -213,6 +235,11 @@ window.TabFlowTodo = (function() {
     }
 
     if (f.priority !== 'all') list = list.filter(t => t.priority === f.priority);
+
+    if (f.color && f.color !== 'all') {
+      if (f.color === 'none') list = list.filter(t => !t.color);
+      else list = list.filter(t => t.color === f.color);
+    }
 
     if (f.search) {
       const q = f.search.toLowerCase();
@@ -506,9 +533,10 @@ window.TabFlowTodo = (function() {
 
     // Filter buttons
     const filterGroup = document.createElement('div'); filterGroup.className = 'td-filter-group';
+    const typeOpts = [{v:'all',l:zh?'全部':'All'}].concat(getAllTypes().map(t => ({v:t, l:t})));
     const filters = [
       { key:'status', label:zh?'状态':'Status', opts:[{v:'all',l:zh?'全部':'All'},{v:'pending',l:zh?'待办':'Pending'},{v:'completed',l:zh?'已完成':'Done'},{v:'overdue',l:zh?'逾期':'Overdue'}]},
-      { key:'type', label:zh?'类型':'Type', opts:[{v:'all',l:zh?'全部':'All'},{v:'工作',l:zh?'工作':'Work'},{v:'生活',l:zh?'生活':'Life'},{v:'学习',l:zh?'学习':'Study'},{v:'其他',l:zh?'其他':'Other'}]},
+      { key:'type', label:zh?'类型':'Type', opts: typeOpts },
       { key:'time', label:zh?'时间':'Time', opts:[{v:'all',l:zh?'全部':'All'},{v:'today',l:zh?'今天':'Today'},{v:'week',l:zh?'本周':'This Week'},{v:'month',l:zh?'本月':'This Month'}]},
       { key:'priority', label:zh?'优先级':'Priority', opts:[{v:'all',l:zh?'全部':'All'},{v:'high',l:zh?'高':'High'},{v:'mid',l:zh?'中':'Mid'},{v:'low',l:zh?'低':'Low'}]}
     ];
@@ -541,6 +569,36 @@ window.TabFlowTodo = (function() {
       filterGroup.appendChild(btn);
     });
     toolbar.appendChild(filterGroup);
+
+    // Color filter bar
+    const usedColors = new Set();
+    todoState.todos.forEach(t => { if (t.color) usedColors.add(t.color); });
+    if (usedColors.size > 0) {
+      const colorFilter = document.createElement('div'); colorFilter.className = 'td-color-filter';
+      const allColorBtn = document.createElement('button');
+      allColorBtn.className = 'td-color-filter-btn' + (todoState.filter.color === 'all' ? ' active' : '');
+      allColorBtn.textContent = zh ? '全色' : 'All';
+      allColorBtn.addEventListener('click', () => { todoState.filter.color = 'all'; renderTodoPage(container); });
+      colorFilter.appendChild(allColorBtn);
+      COLOR_PRESETS.filter(p => p.value && usedColors.has(p.value)).forEach(preset => {
+        const btn = document.createElement('button');
+        btn.className = 'td-color-filter-dot' + (todoState.filter.color === preset.value ? ' active' : '');
+        btn.style.background = preset.value;
+        btn.title = preset.name;
+        btn.addEventListener('click', () => { todoState.filter.color = preset.value; renderTodoPage(container); });
+        colorFilter.appendChild(btn);
+      });
+      usedColors.forEach(c => {
+        if (!COLOR_PRESETS.find(p => p.value === c)) {
+          const btn = document.createElement('button');
+          btn.className = 'td-color-filter-dot' + (todoState.filter.color === c ? ' active' : '');
+          btn.style.background = c;
+          btn.addEventListener('click', () => { todoState.filter.color = c; renderTodoPage(container); });
+          colorFilter.appendChild(btn);
+        }
+      });
+      toolbar.appendChild(colorFilter);
+    }
 
     // Search
     const search = document.createElement('input');
@@ -754,6 +812,13 @@ window.TabFlowTodo = (function() {
     }
 
     const meta = document.createElement('div'); meta.className = 'td-card-meta';
+    if (todo.color) {
+      const colorDot = document.createElement('span'); colorDot.className = 'td-card-color-dot';
+      colorDot.style.background = todo.color;
+      const preset = COLOR_PRESETS.find(p => p.value === todo.color);
+      if (preset) colorDot.title = preset.name;
+      meta.appendChild(colorDot);
+    }
     if (todo.dueDate) {
       const due = formatDue(todo.dueDate);
       if (due) {
@@ -815,8 +880,9 @@ window.TabFlowTodo = (function() {
     card.appendChild(priorityBar);
     if (todo.color) {
       card.style.borderLeftColor = todo.color;
-      card.style.borderLeftWidth = '3px';
-      card.style.boxShadow = `inset 3px 0 12px ${todo.color}22`;
+      card.style.borderLeftWidth = '4px';
+      card.style.boxShadow = `inset 4px 0 16px ${todo.color}30, 0 0 0 1px ${todo.color}18`;
+      card.style.background = `linear-gradient(90deg, ${todo.color}08 0%, transparent 40%)`;
     }
     card.appendChild(dragHandle);
     card.appendChild(selectCb);
@@ -1016,7 +1082,7 @@ window.TabFlowTodo = (function() {
         </div>
         <div class="td-type-filter">
           <button class="td-type-tab${todoState.filter.type==='all'?' active':''}" data-type="all">${zh?'全部':'All'}</button>
-          ${TYPES.map(t => `<button class="td-type-tab td-type-${TYPE_CLASSES[t]||'other'}${todoState.filter.type===t?' active':''}" data-type="${t}">${t}</button>`).join('')}
+          ${getAllTypes().map(t => `<button class="td-type-tab td-type-${TYPE_CLASSES[t]||'other'}${todoState.filter.type===t?' active':''}" data-type="${t}">${t}</button>`).join('')}
         </div>
       </div>`;
     header.querySelectorAll('.td-date-btn').forEach(btn => {
@@ -1128,8 +1194,9 @@ window.TabFlowTodo = (function() {
         if (typeBtn) {
           typeBtn.addEventListener('click', async (e) => {
             e.stopPropagation();
-            const idx = TYPES.indexOf(todo.type);
-            todo.type = TYPES[(idx + 1) % TYPES.length];
+            const allTypes = getAllTypes();
+            const idx = allTypes.indexOf(todo.type);
+            todo.type = allTypes[(idx + 1) % allTypes.length];
             todo.updatedAt = Date.now();
             await saveTodos();
             renderHomeWidget(container);
@@ -1257,18 +1324,49 @@ window.TabFlowTodo = (function() {
     document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('open'));
 
-    // Type selector
+    // Type selector with custom type support
     const typeSelector = overlay.querySelector('#tdTypeSelector');
-    TYPES.forEach(type => {
-      const btn = document.createElement('button');
-      btn.className = 'td-type-opt' + (data.type === type ? ' active' : '') + ' td-type-' + (TYPE_CLASSES[type]||'other');
-      btn.textContent = type;
-      btn.addEventListener('click', () => {
-        typeSelector.querySelectorAll('.td-type-opt').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active'); data.type = type;
+    function renderTypeButtons() {
+      typeSelector.innerHTML = '';
+      getAllTypes().forEach(type => {
+        const btn = document.createElement('button');
+        btn.className = 'td-type-opt' + (data.type === type ? ' active' : '') + ' td-type-' + (TYPE_CLASSES[type]||'other');
+        btn.textContent = type;
+        btn.addEventListener('click', () => {
+          typeSelector.querySelectorAll('.td-type-opt').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active'); data.type = type;
+        });
+        typeSelector.appendChild(btn);
       });
-      typeSelector.appendChild(btn);
-    });
+      const addTypeBtn = document.createElement('button');
+      addTypeBtn.className = 'td-type-opt td-type-add';
+      addTypeBtn.textContent = '+';
+      addTypeBtn.title = zh ? '自定义类型' : 'Custom type';
+      addTypeBtn.addEventListener('click', () => {
+        addTypeBtn.style.display = 'none';
+        const inp = document.createElement('input');
+        inp.className = 'td-type-custom-input';
+        inp.placeholder = zh ? '输入新类型...' : 'New type...';
+        inp.maxLength = 8;
+        typeSelector.appendChild(inp);
+        inp.focus();
+        const confirm = () => {
+          const val = inp.value.trim();
+          if (val) {
+            addCustomType(val);
+            data.type = val;
+            renderTypeButtons();
+          } else {
+            inp.remove();
+            addTypeBtn.style.display = '';
+          }
+        };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') confirm(); if (e.key === 'Escape') { inp.remove(); addTypeBtn.style.display = ''; } });
+        inp.addEventListener('blur', confirm);
+      });
+      typeSelector.appendChild(addTypeBtn);
+    }
+    renderTypeButtons();
 
     // Priority selector
     const prioSelector = overlay.querySelector('#tdPrioritySelector');
@@ -1496,7 +1594,7 @@ window.TabFlowTodo = (function() {
 
   /* ---- Import/Export ---- */
   function exportData() {
-    const exportObj = { version: '2.3', todos: todoState.todos, exportedAt: Date.now() };
+    const exportObj = { version: '2.3', todos: todoState.todos, customTypes: customTypes, exportedAt: Date.now() };
     const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1522,12 +1620,15 @@ window.TabFlowTodo = (function() {
           if (t.updatedAt === undefined) t.updatedAt = t.createdAt;
         });
         todoState.todos = todos;
+        if (obj.customTypes && Array.isArray(obj.customTypes)) {
+          obj.customTypes.forEach(t => addCustomType(t));
+        }
         await saveTodos();
         if (_state.view === 'todo') {
           const container = document.getElementById('content');
           if (container) {
             container.innerHTML = '';
-            const c = document.createElement('div'); c.className = 'group-container'; container.appendChild(c);
+            const c = document.createElement('div'); c.className = 'td-page-container'; container.appendChild(c);
             renderTodoPage(c);
           }
         }
@@ -1538,12 +1639,25 @@ window.TabFlowTodo = (function() {
     input.click();
   }
 
+  /* ---- Auto Backup ---- */
+  let _autoBackupTimer = null;
+  function scheduleAutoBackup() {
+    if (_autoBackupTimer) clearInterval(_autoBackupTimer);
+    _autoBackupTimer = setInterval(() => {
+      if (!todoState.todos.length) return;
+      const exportObj = { version: '2.3', todos: todoState.todos, customTypes: customTypes, exportedAt: Date.now(), autoBackup: true };
+      _msg({ action: 'saveAutoBackup', data: JSON.stringify(exportObj) });
+    }, 5 * 60 * 1000);
+  }
+
   /* ---- Public API ---- */
   return {
     async init(msg, t, esc, state, onNavigate) {
       _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
       await initDB();
       await migrateLegacy();
+      await loadCustomTypes();
+      scheduleAutoBackup();
     },
     setUpdateBadge(fn) { _updateBadge = fn; },
     loadTodos,

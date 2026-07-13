@@ -256,6 +256,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.local.set({ tf_todos_v2: message.todos });
     sendResponse({ success: true });
   }
+  if (message.action === 'getCustomTypes') {
+    chrome.storage.local.get('tf_custom_types').then(data => {
+      sendResponse({ types: data.tf_custom_types || [] });
+    });
+    return true;
+  }
+  if (message.action === 'saveCustomTypes') {
+    chrome.storage.local.set({ tf_custom_types: message.types });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'saveAutoBackup') {
+    chrome.storage.local.set({ tf_todos_backup: message.data, tf_todos_backup_time: Date.now() });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'getAutoBackup') {
+    chrome.storage.local.get(['tf_todos_backup', 'tf_todos_backup_time']).then(data => {
+      sendResponse({ data: data.tf_todos_backup || null, time: data.tf_todos_backup_time || null });
+    });
+    return true;
+  }
   if (message.action === 'setTodoReminder') {
     chrome.alarms.create('todo_remind_' + message.todoId, { when: message.remindAt });
     sendResponse({ success: true });
