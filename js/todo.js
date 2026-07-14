@@ -7,6 +7,7 @@ window.TabFlowTodo = (function() {
     filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'' },
     sort: { field:'createdAt', asc:false },
     viewMode: 'list',
+    pageMode: 'todos',
     selectedIds: new Set(),
     batchMode: false
   };
@@ -1248,7 +1249,7 @@ window.TabFlowTodo = (function() {
     const page = document.createElement('div'); page.className = 'td-page';
     const zh = _state.settings.lang === 'zh';
 
-    // Page header with title + date range filter on the right
+    // Page header with title + page mode toggle
     const header = document.createElement('div'); header.className = 'td-page-header';
     header.innerHTML = `
       <div class="td-page-title-area">
@@ -1261,6 +1262,30 @@ window.TabFlowTodo = (function() {
         </div>
       </div>
       <div class="td-page-header-right">
+        <div class="td-page-mode-toggle">
+          <button class="td-mode-btn${todoState.pageMode==='todos'?' active':''}" data-mode="todos">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M5 5h6M5 11h4"/></svg>
+            ${zh?'待办':'Todos'}
+          </button>
+          <button class="td-mode-btn${todoState.pageMode==='analytics'?' active':''}" data-mode="analytics">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13V8M7 13V5M11 13V3M15 13V7"/></svg>
+            ${zh?'统计':'Analytics'}
+          </button>
+        </div>
+      </div>`;
+    header.querySelectorAll('.td-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => { todoState.pageMode = btn.dataset.mode; renderTodoPage(container); });
+    });
+    page.appendChild(header);
+
+    if (todoState.pageMode === 'analytics') {
+      // Full-width analytics
+      renderAnalytics(page);
+    } else {
+      // Todos view: filters + toolbar + full-width list/kanban
+      // Date + type filter row
+      const filterRow = document.createElement('div'); filterRow.className = 'td-page-filter-row';
+      filterRow.innerHTML = `
         <div class="td-date-filter">
           <button class="td-date-btn${todoState.filter.time==='all'?' active':''}" data-time="all">${zh?'全部':'All'}</button>
           <button class="td-date-btn${todoState.filter.time==='today'?' active':''}" data-time="today">${zh?'今天':'Today'}</button>
@@ -1270,41 +1295,31 @@ window.TabFlowTodo = (function() {
         <div class="td-type-filter">
           <button class="td-type-tab${todoState.filter.type==='all'?' active':''}" data-type="all">${zh?'全部':'All'}</button>
           ${getAllTypes().map(t => `<button class="td-type-tab td-type-${TYPE_CLASSES[t]||'other'}${todoState.filter.type===t?' active':''}" data-type="${t}">${t}</button>`).join('')}
-        </div>
-      </div>`;
-    header.querySelectorAll('.td-date-btn').forEach(btn => {
-      btn.addEventListener('click', () => { todoState.filter.time = btn.dataset.time; renderTodoPage(container); });
-    });
-    header.querySelectorAll('.td-type-tab').forEach(btn => {
-      btn.addEventListener('click', () => { todoState.filter.type = btn.dataset.type; renderTodoPage(container); });
-    });
-    page.appendChild(header);
+        </div>`;
+      filterRow.querySelectorAll('.td-date-btn').forEach(btn => {
+        btn.addEventListener('click', () => { todoState.filter.time = btn.dataset.time; renderTodoPage(container); });
+      });
+      filterRow.querySelectorAll('.td-type-tab').forEach(btn => {
+        btn.addEventListener('click', () => { todoState.filter.type = btn.dataset.type; renderTodoPage(container); });
+      });
+      page.appendChild(filterRow);
 
-    renderStatsBar(page);
-    renderToolbar(page, container);
-    renderActionsBar(page, container);
+      renderStatsBar(page);
+      renderToolbar(page, container);
+      renderActionsBar(page, container);
 
-    // Two-column layout: list left, analytics right
-    const mainRow = document.createElement('div'); mainRow.className = 'td-main-row';
-    const listCol = document.createElement('div'); listCol.className = 'td-list-col';
+      const filtered = getFilteredTodos();
+      const sorted = getSortedTodos(filtered);
 
-    const filtered = getFilteredTodos();
-    const sorted = getSortedTodos(filtered);
-
-    if (!sorted.length) {
-      renderEmptyState(listCol);
-    } else if (todoState.viewMode === 'kanban') {
-      renderKanbanView(listCol, sorted, container);
-    } else {
-      renderListView(listCol, sorted, container);
+      if (!sorted.length) {
+        renderEmptyState(page);
+      } else if (todoState.viewMode === 'kanban') {
+        renderKanbanView(page, sorted, container);
+      } else {
+        renderListView(page, sorted, container);
+      }
     }
-    mainRow.appendChild(listCol);
 
-    const anaCol = document.createElement('div'); anaCol.className = 'td-ana-col';
-    renderAnalytics(anaCol);
-    mainRow.appendChild(anaCol);
-
-    page.appendChild(mainRow);
     container.appendChild(page);
   }
 
