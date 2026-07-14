@@ -1198,7 +1198,7 @@ body::before {
 }
 .td-priority-high{background:#ef4444}
 .td-priority-mid{background:#f59e0b}
-.td-priority-low{background:#10b981}
+.td-priority-low{background:transparent}
 
 .td-select-cb{
   width:14px;height:14px;accent-color:var(--accent);cursor:pointer;
@@ -1635,14 +1635,10 @@ body::before {
 .td-form-select option{background:#1a1a2e;color:var(--text-primary)}
 
 /* ===== Tree Hierarchy ===== */
-.td-tree-group{
-  border-left:2px solid rgba(255,255,255,.06);
-  padding-left:0;margin-bottom:2px;
-}
-.td-tree-parent-row{
+.td-tree-row{
   display:flex;align-items:center;gap:6px;
 }
-.td-tree-parent-row .td-card{flex:1}
+.td-tree-row .td-card{flex:1}
 .td-tree-toggle{
   width:20px;height:20px;display:flex;align-items:center;justify-content:center;
   background:none;border:none;color:var(--text-muted);cursor:pointer;
@@ -1657,12 +1653,7 @@ body::before {
   display:flex;align-items:center;justify-content:center;
   border-radius:8px;flex-shrink:0;font-variant-numeric:tabular-nums;
 }
-.td-tree-child-card{
-  border-left:2px solid rgba(255,255,255,.04);
-}
-.td-tree-parent-card{
-  border-left-width:3px;
-}
+.td-tree-spacer{width:20px;flex-shrink:0}
 
 /* Responsive */
 @media(max-width:1000px){

@@ -916,6 +916,7 @@ window.TabFlowTodo = (function() {
 
   function renderListView(parent, todos, container) {
     const list = document.createElement('div'); list.className = 'td-list';
+
     list.addEventListener('dragover', e => {
       e.preventDefault(); e.dataTransfer.dropEffect = 'move';
       const target = e.target.closest('.td-card');
@@ -935,31 +936,43 @@ window.TabFlowTodo = (function() {
       e.preventDefault();
       list.querySelectorAll('.td-card.drag-above,.td-card.drag-below').forEach(c => c.classList.remove('drag-above','drag-below'));
       const dragId = e.dataTransfer.getData('text/plain');
-      const target = e.target.closest('.td-card');
-      if (!target || target.dataset.todoId === dragId) return;
+      const targetCard = e.target.closest('.td-card');
+      if (!targetCard || targetCard.dataset.todoId === dragId) return;
+      const targetId = targetCard.dataset.todoId;
       const dragIdx = todoState.todos.findIndex(t => t.id === dragId);
-      const targetIdx = todoState.todos.findIndex(t => t.id === target.dataset.todoId);
+      const targetIdx = todoState.todos.findIndex(t => t.id === targetId);
       if (dragIdx < 0 || targetIdx < 0) return;
       const [item] = todoState.todos.splice(dragIdx, 1);
-      todoState.todos.splice(targetIdx, 0, item);
+      const newTargetIdx = todoState.todos.findIndex(t => t.id === targetId);
+      todoState.todos.splice(newTargetIdx, 0, item);
       await saveTodos(); renderTodoPage(container);
     });
 
     const { roots, childrenMap } = buildTree(todos);
     let idx = 0;
+    const allFlat = [];
 
-    function renderNode(parentEl, todo, depth) {
+    function collectFlat(todo, depth) {
+      allFlat.push({ todo, depth });
+      const children = childrenMap[todo.id] || [];
+      if (children.length && !collapsedParents.has(todo.id)) {
+        children.forEach(child => collectFlat(child, depth + 1));
+      }
+    }
+    roots.forEach(todo => collectFlat(todo, 0));
+
+    allFlat.forEach(({ todo, depth }, i) => {
       const children = childrenMap[todo.id] || [];
       const hasChildren = children.length > 0;
       const isCollapsed = collapsedParents.has(todo.id);
 
-      if (hasChildren) {
-        const group = document.createElement('div');
-        group.className = 'td-tree-group';
-        if (depth > 0) group.style.marginLeft = '24px';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'td-tree-row';
+      if (depth > 0) wrapper.style.paddingLeft = (depth * 24) + 'px';
 
-        const parentRow = document.createElement('div'); parentRow.className = 'td-tree-parent-row';
-        const toggle = document.createElement('button'); toggle.className = 'td-tree-toggle' + (isCollapsed ? '' : ' expanded');
+      if (hasChildren) {
+        const toggle = document.createElement('button');
+        toggle.className = 'td-tree-toggle' + (isCollapsed ? '' : ' expanded');
         toggle.innerHTML = '<svg viewBox="0 0 10 10" width="10" height="10"><path d="M3 2l4 3-4 3z" fill="currentColor"/></svg>';
         toggle.addEventListener('click', e => {
           e.stopPropagation();
@@ -967,32 +980,23 @@ window.TabFlowTodo = (function() {
           else collapsedParents.add(todo.id);
           renderTodoPage(container);
         });
-        parentRow.appendChild(toggle);
+        wrapper.appendChild(toggle);
 
-        const childCount = document.createElement('span'); childCount.className = 'td-tree-count';
+        const childCount = document.createElement('span');
+        childCount.className = 'td-tree-count';
         childCount.textContent = children.length;
-        parentRow.appendChild(childCount);
-
-        const card = renderTodoItem(todo, idx++, container, false);
-        card.classList.add('td-tree-parent-card');
-        parentRow.appendChild(card);
-        group.appendChild(parentRow);
-
-        if (!isCollapsed) {
-          children.forEach(child => renderNode(group, child, depth + 1));
-        }
-        parentEl.appendChild(group);
-      } else {
-        const card = renderTodoItem(todo, idx++, container, false);
-        if (depth > 0) {
-          card.classList.add('td-tree-child-card');
-          card.style.marginLeft = '24px';
-        }
-        parentEl.appendChild(card);
+        wrapper.appendChild(childCount);
+      } else if (depth > 0) {
+        const spacer = document.createElement('span');
+        spacer.className = 'td-tree-spacer';
+        wrapper.appendChild(spacer);
       }
-    }
 
-    roots.forEach(todo => renderNode(list, todo, 0));
+      const card = renderTodoItem(todo, i, container, false);
+      wrapper.appendChild(card);
+      list.appendChild(wrapper);
+    });
+
     parent.appendChild(list);
   }
 
@@ -1124,7 +1128,12 @@ window.TabFlowTodo = (function() {
   /* ---- Render: Home Widget ---- */
   function renderHomeWidget(container) {
     const zh = _state.settings.lang === 'zh';
-    const pending = todoState.todos.filter(t => !t.done && !t.parentId)
+    const pending = todoState.todos.filter(t => {
+      if (t.done) return false;
+      if (!t.parentId) return true;
+      const parent = todoState.todos.find(p => p.id === t.parentId);
+      return parent && parent.done;
+    })
       .sort((a,b) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return (PRIORITY_MAP[b.priority]||0) - (PRIORITY_MAP[a.priority]||0);
