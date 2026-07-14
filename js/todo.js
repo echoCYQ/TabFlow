@@ -376,6 +376,72 @@ window.TabFlowTodo = (function() {
       return Math.round(h/24) + (zh?'天':'d');
     }
 
+    // 10. Productivity score (weighted by priority: high=3, mid=2, low=1)
+    const last7 = todos.filter(t => t.done && t.completedAt && t.completedAt >= now - 7*86400000);
+    const prodScore = last7.reduce((s, t) => s + (PRIORITY_MAP[t.priority]||1), 0);
+    const prevLast7 = todos.filter(t => t.done && t.completedAt && t.completedAt >= now - 14*86400000 && t.completedAt < now - 7*86400000);
+    const prevScore = prevLast7.reduce((s, t) => s + (PRIORITY_MAP[t.priority]||1), 0);
+    const scoreDelta = prodScore - prevScore;
+
+    // 11. Hour-of-day distribution (when tasks are completed)
+    const hourBuckets = new Array(24).fill(0);
+    completedTodos.forEach(t => { hourBuckets[new Date(t.completedAt).getHours()]++; });
+    const maxHour = Math.max(...hourBuckets, 1);
+    const peakHour = hourBuckets.indexOf(Math.max(...hourBuckets));
+
+    // 12. Most productive day of week
+    const dowBuckets = new Array(7).fill(0);
+    completedTodos.forEach(t => { dowBuckets[new Date(t.completedAt).getDay()]++; });
+    const maxDow = Math.max(...dowBuckets, 1);
+    const dowNames = zh ? ['周日','周一','周二','周三','周四','周五','周六'] : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const bestDay = dowNames[dowBuckets.indexOf(Math.max(...dowBuckets))];
+
+    // 13. Completion speed trend (last 4 weeks avg completion time)
+    const speedWeeks = [];
+    for (let w = 3; w >= 0; w--) {
+      const ws = now - (w * 7 + 6) * 86400000, we = ws + 7 * 86400000;
+      const wTodos = completedTodos.filter(t => t.completedAt >= ws && t.completedAt < we);
+      const avg = wTodos.length ? wTodos.reduce((s,t) => s + (t.completedAt - t.createdAt), 0) / wTodos.length : 0;
+      speedWeeks.push({ label: `W${4-w}`, avg, count: wTodos.length });
+    }
+    const maxSpeed = Math.max(...speedWeeks.map(w => w.avg), 1);
+    const speedTrend = speedWeeks[3].avg && speedWeeks[0].avg ? (speedWeeks[3].avg < speedWeeks[0].avg ? 'faster' : 'slower') : 'stable';
+
+    // 14. Type × Priority matrix
+    const allTypes = getAllTypes();
+    const tpMatrix = {};
+    allTypes.forEach(type => { tpMatrix[type] = { high:0, mid:0, low:0 }; });
+    todos.filter(t => !t.done).forEach(t => { if (tpMatrix[t.type]) tpMatrix[t.type][t.priority]++; });
+
+    // 15. Recurring vs one-time
+    const recurring = todos.filter(t => t.repeat && t.repeat !== 'none').length;
+    const oneTime = total - recurring;
+
+    // 16. Parent-child stats
+    const parents = todos.filter(t => !t.parentId);
+    const children = todos.filter(t => t.parentId);
+    const parentsDone = parents.filter(t => t.done).length;
+    const childrenDone = children.filter(t => t.done).length;
+
+    // 17. Monthly completion rate (last 6 months)
+    const months = [];
+    for (let m = 5; m >= 0; m--) {
+      const d = new Date(now);
+      d.setMonth(d.getMonth() - m);
+      d.setDate(1); d.setHours(0,0,0,0);
+      const mStart = d.getTime();
+      const mEnd = new Date(d.getFullYear(), d.getMonth()+1, 1).getTime();
+      const mCreated = todos.filter(t => t.createdAt >= mStart && t.createdAt < mEnd).length;
+      const mCompleted = todos.filter(t => t.completedAt && t.completedAt >= mStart && t.completedAt < mEnd).length;
+      months.push({ label: (d.getMonth()+1)+(zh?'月':''), created: mCreated, completed: mCompleted });
+    }
+    const maxMonth = Math.max(...months.map(m => Math.max(m.created, m.completed)), 1);
+
+    // 18. Focus score (% of tasks with due dates that were completed on time)
+    const withDue = completedTodos.filter(t => t.dueDate);
+    const onTime = withDue.filter(t => t.completedAt <= new Date(t.dueDate).getTime()).length;
+    const focusPct = withDue.length ? Math.round(onTime / withDue.length * 100) : 0;
+
     panel.innerHTML = `
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'完成率':'Completion'}</div>
@@ -404,6 +470,19 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-mini-card">
           <span class="td-ana-mini-val">${overdueList.length}</span>
           <span class="td-ana-mini-label">${zh?'逾期':'Overdue'}</span>
+        </div>
+        <div class="td-ana-mini-card">
+          <span class="td-ana-mini-val">${focusPct}%</span>
+          <span class="td-ana-mini-label">${zh?'准时率':'On Time'}</span>
+        </div>
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'生产力评分 (近7天)':'Productivity Score (7d)'}</div>
+        <div class="td-ana-score-wrap">
+          <span class="td-ana-score-val">${prodScore}</span>
+          <span class="td-ana-score-delta ${scoreDelta > 0 ? 'up' : scoreDelta < 0 ? 'down' : ''}">${scoreDelta > 0 ? '+' : ''}${scoreDelta !== 0 ? scoreDelta : '='}</span>
+          <span class="td-ana-score-hint">${zh?'加权: 高×3 中×2 低×1':'weighted: H×3 M×2 L×1'}</span>
         </div>
       </div>
 
@@ -437,6 +516,22 @@ window.TabFlowTodo = (function() {
       </div>
 
       <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'类型×优先级':'Type × Priority'}</div>
+        <div class="td-ana-matrix">
+          <div class="td-ana-matrix-header">
+            <span></span><span style="color:${PRIORITY_COLORS.high}">${zh?'高':'H'}</span><span style="color:${PRIORITY_COLORS.mid}">${zh?'中':'M'}</span><span style="color:${PRIORITY_COLORS.low}">${zh?'低':'L'}</span>
+          </div>
+          ${allTypes.slice(0,5).map(type => `
+            <div class="td-ana-matrix-row">
+              <span class="td-ana-matrix-type">${type}</span>
+              <span class="td-ana-matrix-cell" style="opacity:${(tpMatrix[type]?.high||0)?1:0.2}">${tpMatrix[type]?.high||0}</span>
+              <span class="td-ana-matrix-cell" style="opacity:${(tpMatrix[type]?.mid||0)?1:0.2}">${tpMatrix[type]?.mid||0}</span>
+              <span class="td-ana-matrix-cell" style="opacity:${(tpMatrix[type]?.low||0)?1:0.2}">${tpMatrix[type]?.low||0}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="td-ana-section">
         <div class="td-ana-title">${zh?'近7天活动':'7-Day Activity'}</div>
         <div class="td-ana-chart">
           ${days.map(d => `
@@ -455,6 +550,33 @@ window.TabFlowTodo = (function() {
       </div>
 
       <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'完成时段分布':'Completion by Hour'}</div>
+        <div class="td-ana-hours">
+          ${[0,3,6,9,12,15,18,21].map(h => {
+            const sum3 = hourBuckets[h] + hourBuckets[h+1] + hourBuckets[h+2];
+            const barH = Math.max(Math.round(sum3/maxHour*36), 2);
+            return `<div class="td-ana-hour-col">
+              <div class="td-ana-hour-bar" style="height:${barH}px;${h<=peakHour && peakHour<h+3?'background:var(--accent)':''}"></div>
+              <span class="td-ana-hour-label">${h}</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="td-ana-hour-hint">${zh?'高峰时段: '+peakHour+':00':'Peak: '+peakHour+':00'}</div>
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'每周完成分布':'By Day of Week'}</div>
+        <div class="td-ana-dow">
+          ${dowBuckets.map((count, i) => `
+            <div class="td-ana-dow-col">
+              <div class="td-ana-dow-bar" style="height:${Math.max(Math.round(count/maxDow*36),2)}px;${count===Math.max(...dowBuckets)?'background:var(--accent)':''}"></div>
+              <span class="td-ana-dow-label">${dowNames[i]}</span>
+            </div>`).join('')}
+        </div>
+        <div class="td-ana-hour-hint">${zh?'最佳: '+bestDay:'Best: '+bestDay}</div>
+      </div>
+
+      <div class="td-ana-section">
         <div class="td-ana-title">${zh?'周趋势 (近4周)':'Weekly Trend'}</div>
         <div class="td-ana-weekly">
           ${weeks.map(w => `
@@ -465,6 +587,62 @@ window.TabFlowTodo = (function() {
               </div>
               <span class="td-ana-chart-label">${w.label}</span>
             </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'完成速度趋势':'Speed Trend'}</div>
+        <div class="td-ana-speed">
+          ${speedWeeks.map(w => `
+            <div class="td-ana-speed-col">
+              <div class="td-ana-speed-bar" style="height:${w.avg ? Math.max(Math.round((1 - w.avg/maxSpeed)*40 + 4), 4) : 4}px"></div>
+              <span class="td-ana-chart-label">${w.label}</span>
+            </div>`).join('')}
+        </div>
+        <div class="td-ana-hour-hint">${zh ? (speedTrend==='faster'?'趋势: 加速中':speedTrend==='slower'?'趋势: 减慢中':'趋势: 稳定') : (speedTrend==='faster'?'Getting faster':speedTrend==='slower'?'Getting slower':'Stable')}</div>
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'月度趋势 (近6月)':'Monthly Trend (6m)'}</div>
+        <div class="td-ana-monthly">
+          ${months.map(m => `
+            <div class="td-ana-month-col">
+              <div class="td-ana-month-bars">
+                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(m.created/maxMonth*40),2)}px"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(m.completed/maxMonth*40),2)}px"></div>
+              </div>
+              <span class="td-ana-chart-label">${m.label}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="td-ana-section">
+        <div class="td-ana-title">${zh?'任务构成':'Task Composition'}</div>
+        <div class="td-ana-composition">
+          <div class="td-ana-comp-row">
+            <span class="td-ana-comp-icon">🔁</span>
+            <span class="td-ana-comp-label">${zh?'重复任务':'Recurring'}</span>
+            <span class="td-ana-comp-val">${recurring}</span>
+            <div class="td-ana-comp-bar"><div style="width:${Math.round(recurring/total*100)}%;background:#8b5cf6"></div></div>
+          </div>
+          <div class="td-ana-comp-row">
+            <span class="td-ana-comp-icon">📌</span>
+            <span class="td-ana-comp-label">${zh?'一次性':'One-time'}</span>
+            <span class="td-ana-comp-val">${oneTime}</span>
+            <div class="td-ana-comp-bar"><div style="width:${Math.round(oneTime/total*100)}%;background:#06b6d4"></div></div>
+          </div>
+          <div class="td-ana-comp-row">
+            <span class="td-ana-comp-icon">📂</span>
+            <span class="td-ana-comp-label">${zh?'父任务':'Parents'}</span>
+            <span class="td-ana-comp-val">${parents.length} <small>(${parentsDone}${zh?'完成':' done'})</small></span>
+            <div class="td-ana-comp-bar"><div style="width:${parents.length?Math.round(parentsDone/parents.length*100):0}%;background:#3b82f6"></div></div>
+          </div>
+          <div class="td-ana-comp-row">
+            <span class="td-ana-comp-icon">📎</span>
+            <span class="td-ana-comp-label">${zh?'子任务':'Children'}</span>
+            <span class="td-ana-comp-val">${children.length} <small>(${childrenDone}${zh?'完成':' done'})</small></span>
+            <div class="td-ana-comp-bar"><div style="width:${children.length?Math.round(childrenDone/children.length*100):0}%;background:#10b981"></div></div>
+          </div>
         </div>
       </div>
 
