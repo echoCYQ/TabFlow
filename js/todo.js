@@ -458,7 +458,7 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-ring-label">${done}/${total} ${zh?'已完成':'done'}</div>
       </div>
 
-      <div class="td-ana-row">
+      <div class="td-ana-row td-ana-wide">
         <div class="td-ana-mini-card">
           <span class="td-ana-mini-val">${streak}</span>
           <span class="td-ana-mini-label">${zh?'连续天数':'Day Streak'}</span>
@@ -531,7 +531,7 @@ window.TabFlowTodo = (function() {
         </div>
       </div>
 
-      <div class="td-ana-section">
+      <div class="td-ana-section td-ana-wide">
         <div class="td-ana-title">${zh?'近7天活动':'7-Day Activity'}</div>
         <div class="td-ana-chart">
           ${days.map(d => `
@@ -602,7 +602,7 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-hour-hint">${zh ? (speedTrend==='faster'?'趋势: 加速中':speedTrend==='slower'?'趋势: 减慢中':'趋势: 稳定') : (speedTrend==='faster'?'Getting faster':speedTrend==='slower'?'Getting slower':'Stable')}</div>
       </div>
 
-      <div class="td-ana-section">
+      <div class="td-ana-section td-ana-wide">
         <div class="td-ana-title">${zh?'月度趋势 (近6月)':'Monthly Trend (6m)'}</div>
         <div class="td-ana-monthly">
           ${months.map(m => `
@@ -616,7 +616,7 @@ window.TabFlowTodo = (function() {
         </div>
       </div>
 
-      <div class="td-ana-section">
+      <div class="td-ana-section td-ana-wide">
         <div class="td-ana-title">${zh?'任务构成':'Task Composition'}</div>
         <div class="td-ana-composition">
           <div class="td-ana-comp-row">
@@ -983,9 +983,9 @@ window.TabFlowTodo = (function() {
     }
     body.appendChild(titleRow);
 
-    if (!compact && todo.desc) {
+    if (todo.desc) {
       const desc = document.createElement('div'); desc.className = 'td-card-desc';
-      desc.textContent = todo.desc.length > 100 ? todo.desc.slice(0,100) + '...' : todo.desc;
+      desc.textContent = todo.desc.length > 120 ? todo.desc.slice(0,120) + '...' : todo.desc;
       body.appendChild(desc);
     }
 
@@ -1010,6 +1010,11 @@ window.TabFlowTodo = (function() {
       const stEl = document.createElement('span'); stEl.className = 'td-subtask-progress';
       stEl.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="1.5" width="9" height="9" rx="2"/><path d="M4 6l1.5 1.5 3-3"/></svg> ${stDone}/${todo.subtasks.length}`;
       meta.appendChild(stEl);
+      const stBar = document.createElement('div'); stBar.className = 'td-subtask-bar';
+      const stFill = document.createElement('div'); stFill.className = 'td-subtask-bar-fill';
+      stFill.style.width = Math.round(stDone/todo.subtasks.length*100) + '%';
+      stBar.appendChild(stFill);
+      meta.appendChild(stBar);
     }
     if (todo.tags && todo.tags.length) {
       todo.tags.slice(0,3).forEach(tag => {
@@ -1018,7 +1023,7 @@ window.TabFlowTodo = (function() {
         meta.appendChild(tagEl);
       });
     }
-    if (!compact) {
+    {
       const timeEl = document.createElement('span'); timeEl.className = 'td-card-time';
       timeEl.textContent = formatTime(todo.createdAt);
       meta.appendChild(timeEl);
