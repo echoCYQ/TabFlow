@@ -1476,135 +1476,139 @@ body::before {
 
 /* ===== Analytics Panel (full-width) ===== */
 .td-analytics{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:20px;
-  padding:24px;background:rgba(255,255,255,.02);border:1px solid var(--border);
+  display:grid;grid-template-columns:repeat(3,1fr);gap:28px;
+  padding:32px;background:rgba(255,255,255,.02);border:1px solid var(--border);
   border-radius:var(--radius);animation:tdFadeUp .5s .2s cubic-bezier(.22,1,.36,1) backwards;
 }
-.td-ana-section{display:flex;flex-direction:column;gap:8px}
-.td-ana-section:first-child{grid-column:1/-1;justify-self:center;align-items:center}
+.td-ana-section{
+  display:flex;flex-direction:column;gap:12px;
+  padding:20px;background:rgba(255,255,255,.02);border:1px solid var(--border);
+  border-radius:14px;
+}
+.td-ana-section:first-child{grid-column:1/-1;justify-self:center;align-items:center;border:none;background:none;padding:10px}
 .td-ana-wide{grid-column:1/-1}
-.td-ana-title{font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+.td-ana-title{font-size:13px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px}
 
 /* Mini stat cards row */
-.td-ana-row{display:flex;gap:8px}
+.td-ana-row{display:flex;gap:14px}
 .td-ana-mini-card{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
-  padding:10px 6px;background:rgba(255,255,255,.03);border:1px solid var(--border);
-  border-radius:10px;
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:18px 12px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:14px;
 }
-.td-ana-mini-val{font-size:18px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
-.td-ana-mini-label{font-size:9px;color:var(--text-muted);font-weight:500;text-align:center}
+.td-ana-mini-val{font-size:28px;font-weight:800;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.td-ana-mini-label{font-size:12px;color:var(--text-muted);font-weight:500;text-align:center}
 
 /* Completion ring */
-.td-ana-ring-wrap{position:relative;width:80px;height:80px;margin:0 auto}
-.td-ana-ring{width:80px;height:80px}
+.td-ana-ring-wrap{position:relative;width:120px;height:120px;margin:0 auto}
+.td-ana-ring{width:120px;height:120px}
 .td-ana-ring-pct{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:18px;font-weight:700;color:var(--text-primary);
+  font-size:28px;font-weight:800;color:var(--text-primary);
 }
-.td-ana-ring-label{text-align:center;font-size:11px;color:var(--text-muted)}
+.td-ana-ring-label{text-align:center;font-size:14px;color:var(--text-muted);margin-top:4px}
 
 /* Priority bars */
-.td-ana-bars{display:flex;flex-direction:column;gap:6px}
-.td-ana-bar-row{display:flex;align-items:center;gap:8px}
-.td-ana-bar-label{font-size:10px;color:var(--text-muted);width:14px;text-align:center;font-weight:600}
-.td-ana-bar-track{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.05);overflow:hidden}
-.td-ana-bar-fill{height:100%;border-radius:4px;transition:width .6s ease;min-width:2px}
-.td-ana-bar-val{font-size:10px;color:var(--text-secondary);font-weight:600;width:18px;text-align:right;font-variant-numeric:tabular-nums}
+.td-ana-bars{display:flex;flex-direction:column;gap:10px}
+.td-ana-bar-row{display:flex;align-items:center;gap:10px}
+.td-ana-bar-label{font-size:13px;color:var(--text-muted);width:20px;text-align:center;font-weight:700}
+.td-ana-bar-track{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.05);overflow:hidden}
+.td-ana-bar-fill{height:100%;border-radius:6px;transition:width .6s ease;min-width:2px}
+.td-ana-bar-val{font-size:14px;color:var(--text-secondary);font-weight:700;width:24px;text-align:right;font-variant-numeric:tabular-nums}
 
 /* Type donut */
-.td-ana-donut-wrap{display:flex;align-items:center;gap:14px}
-.td-ana-donut{width:64px;height:64px;flex-shrink:0}
-.td-ana-donut-legend{display:flex;flex-direction:column;gap:4px;flex:1}
-.td-ana-legend-row{display:flex;align-items:center;gap:6px}
-.td-ana-legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.td-ana-legend-text{font-size:11px;color:var(--text-secondary);flex:1}
-.td-ana-legend-num{font-size:12px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.td-ana-donut-wrap{display:flex;align-items:center;gap:20px}
+.td-ana-donut{width:90px;height:90px;flex-shrink:0}
+.td-ana-donut-legend{display:flex;flex-direction:column;gap:8px;flex:1}
+.td-ana-legend-row{display:flex;align-items:center;gap:8px}
+.td-ana-legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.td-ana-legend-text{font-size:13px;color:var(--text-secondary);flex:1}
+.td-ana-legend-num{font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
 
 /* 7-day chart */
-.td-ana-chart{display:flex;gap:4px;align-items:flex-end;padding:4px 0}
-.td-ana-chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
-.td-ana-chart-bars{display:flex;gap:2px;align-items:flex-end;height:52px}
-.td-ana-chart-bar{width:10px;border-radius:3px;min-height:2px;transition:height .4s ease}
+.td-ana-chart{display:flex;gap:8px;align-items:flex-end;padding:8px 0}
+.td-ana-chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.td-ana-chart-bars{display:flex;gap:4px;align-items:flex-end;height:80px}
+.td-ana-chart-bar{width:16px;border-radius:4px;min-height:3px;transition:height .4s ease}
 .td-ana-chart-bar.created{background:var(--accent)}
 .td-ana-chart-bar.completed{background:#10b981}
-.td-ana-chart-label{font-size:9px;color:var(--text-muted)}
-.td-ana-legend{display:flex;gap:12px;justify-content:center;margin-top:4px}
-.td-ana-legend-item{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text-muted)}
-.td-ana-dot{width:6px;height:6px;border-radius:50%}
+.td-ana-chart-label{font-size:12px;color:var(--text-muted);font-weight:500}
+.td-ana-legend{display:flex;gap:16px;justify-content:center;margin-top:6px}
+.td-ana-legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted)}
+.td-ana-dot{width:8px;height:8px;border-radius:50%}
 .td-ana-dot.created{background:var(--accent)}
 .td-ana-dot.completed{background:#10b981}
 
 /* Weekly trend */
-.td-ana-weekly{display:flex;gap:8px;align-items:flex-end;padding:4px 0}
-.td-ana-week-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
-.td-ana-week-bars{display:flex;gap:3px;align-items:flex-end;height:44px}
+.td-ana-weekly{display:flex;gap:12px;align-items:flex-end;padding:8px 0}
+.td-ana-week-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.td-ana-week-bars{display:flex;gap:4px;align-items:flex-end;height:68px}
 
 /* Overdue analysis */
-.td-ana-overdue{display:flex;flex-direction:column;gap:6px}
-.td-ana-overdue-row{display:flex;align-items:center;gap:8px}
-.td-ana-overdue-dot{width:8px;height:8px;border-radius:50%}
+.td-ana-overdue{display:flex;flex-direction:column;gap:10px}
+.td-ana-overdue-row{display:flex;align-items:center;gap:10px}
+.td-ana-overdue-dot{width:10px;height:10px;border-radius:50%}
 .td-ana-overdue-dot.urgent{background:#f59e0b}
 .td-ana-overdue-dot.severe{background:#ef4444}
-.td-ana-overdue-label{flex:1;font-size:11px;color:var(--text-secondary)}
-.td-ana-overdue-val{font-size:13px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.td-ana-overdue-label{flex:1;font-size:14px;color:var(--text-secondary)}
+.td-ana-overdue-val{font-size:18px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums}
 
 /* Tag cloud */
-.td-ana-tags{display:flex;flex-wrap:wrap;gap:6px}
+.td-ana-tags{display:flex;flex-wrap:wrap;gap:8px}
 .td-ana-tag{
-  font-size:11px;color:var(--accent-light);
-  padding:3px 8px;background:rgba(255,255,255,.04);border-radius:10px;
+  font-size:13px;color:var(--accent-light);
+  padding:5px 12px;background:rgba(255,255,255,.04);border-radius:10px;
   white-space:nowrap;
 }
-.td-ana-tag b{font-weight:700;margin-left:3px;color:var(--text-primary)}
+.td-ana-tag b{font-weight:700;margin-left:4px;color:var(--text-primary)}
 
 /* Productivity score */
-.td-ana-score-wrap{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.td-ana-score-val{font-size:28px;font-weight:800;color:var(--text-primary);font-variant-numeric:tabular-nums}
-.td-ana-score-delta{font-size:13px;font-weight:700;color:var(--text-muted);padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.04)}
+.td-ana-score-wrap{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.td-ana-score-val{font-size:36px;font-weight:800;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.td-ana-score-delta{font-size:16px;font-weight:700;color:var(--text-muted);padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.04)}
 .td-ana-score-delta.up{color:#10b981;background:rgba(16,185,129,.1)}
 .td-ana-score-delta.down{color:#ef4444;background:rgba(239,68,68,.1)}
-.td-ana-score-hint{font-size:9px;color:var(--text-muted);width:100%;margin-top:2px}
+.td-ana-score-hint{font-size:11px;color:var(--text-muted);width:100%;margin-top:4px}
 
 /* Hour distribution */
-.td-ana-hours{display:flex;gap:3px;align-items:flex-end;padding:4px 0}
-.td-ana-hour-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
-.td-ana-hour-bar{width:100%;border-radius:3px;background:rgba(255,255,255,.12);transition:height .4s ease;min-height:2px}
-.td-ana-hour-label{font-size:8px;color:var(--text-muted)}
-.td-ana-hour-hint{font-size:9px;color:var(--text-muted);text-align:center;margin-top:4px}
+.td-ana-hours{display:flex;gap:6px;align-items:flex-end;padding:8px 0}
+.td-ana-hour-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.td-ana-hour-bar{width:100%;border-radius:4px;background:rgba(255,255,255,.12);transition:height .4s ease;min-height:3px}
+.td-ana-hour-label{font-size:11px;color:var(--text-muted)}
+.td-ana-hour-hint{font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px}
 
 /* Day of week */
-.td-ana-dow{display:flex;gap:4px;align-items:flex-end;padding:4px 0}
-.td-ana-dow-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
-.td-ana-dow-bar{width:100%;border-radius:3px;background:rgba(255,255,255,.12);transition:height .4s ease;min-height:2px}
-.td-ana-dow-label{font-size:8px;color:var(--text-muted)}
+.td-ana-dow{display:flex;gap:8px;align-items:flex-end;padding:8px 0}
+.td-ana-dow-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.td-ana-dow-bar{width:100%;border-radius:4px;background:rgba(255,255,255,.12);transition:height .4s ease;min-height:3px}
+.td-ana-dow-label{font-size:11px;color:var(--text-muted)}
 
 /* Speed trend */
-.td-ana-speed{display:flex;gap:6px;align-items:flex-end;padding:4px 0}
-.td-ana-speed-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
-.td-ana-speed-bar{width:100%;border-radius:3px;background:#8b5cf6;transition:height .4s ease;min-height:4px}
+.td-ana-speed{display:flex;gap:10px;align-items:flex-end;padding:8px 0}
+.td-ana-speed-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.td-ana-speed-bar{width:100%;border-radius:4px;background:#8b5cf6;transition:height .4s ease;min-height:4px}
 
 /* Monthly trend */
-.td-ana-monthly{display:flex;gap:4px;align-items:flex-end;padding:4px 0}
-.td-ana-month-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
-.td-ana-month-bars{display:flex;gap:2px;align-items:flex-end;height:44px}
+.td-ana-monthly{display:flex;gap:8px;align-items:flex-end;padding:8px 0}
+.td-ana-month-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.td-ana-month-bars{display:flex;gap:4px;align-items:flex-end;height:68px}
 
 /* Type x Priority matrix */
-.td-ana-matrix{display:flex;flex-direction:column;gap:4px}
-.td-ana-matrix-header{display:grid;grid-template-columns:1fr repeat(3,32px);gap:4px;font-size:9px;font-weight:700;text-align:center}
-.td-ana-matrix-row{display:grid;grid-template-columns:1fr repeat(3,32px);gap:4px;align-items:center}
-.td-ana-matrix-type{font-size:10px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.td-ana-matrix-cell{font-size:11px;font-weight:700;color:var(--text-primary);text-align:center;font-variant-numeric:tabular-nums;padding:2px 0;border-radius:4px;background:rgba(255,255,255,.03)}
+.td-ana-matrix{display:flex;flex-direction:column;gap:8px}
+.td-ana-matrix-header{display:grid;grid-template-columns:1fr repeat(3,40px);gap:6px;font-size:12px;font-weight:700;text-align:center}
+.td-ana-matrix-row{display:grid;grid-template-columns:1fr repeat(3,40px);gap:6px;align-items:center}
+.td-ana-matrix-type{font-size:13px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-ana-matrix-cell{font-size:14px;font-weight:700;color:var(--text-primary);text-align:center;font-variant-numeric:tabular-nums;padding:4px 0;border-radius:6px;background:rgba(255,255,255,.03)}
 
 /* Task composition */
-.td-ana-composition{display:flex;flex-direction:column;gap:8px}
-.td-ana-comp-row{display:grid;grid-template-columns:20px 1fr auto 60px;gap:6px;align-items:center}
-.td-ana-comp-icon{font-size:12px;text-align:center}
-.td-ana-comp-label{font-size:10px;color:var(--text-secondary)}
-.td-ana-comp-val{font-size:11px;font-weight:600;color:var(--text-primary);text-align:right;font-variant-numeric:tabular-nums}
-.td-ana-comp-val small{font-weight:400;color:var(--text-muted);font-size:9px}
-.td-ana-comp-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.05);overflow:hidden}
-.td-ana-comp-bar div{height:100%;border-radius:2px;transition:width .6s ease}
+.td-ana-composition{display:flex;flex-direction:column;gap:12px}
+.td-ana-comp-row{display:grid;grid-template-columns:24px 1fr auto 80px;gap:10px;align-items:center}
+.td-ana-comp-icon{font-size:16px;text-align:center}
+.td-ana-comp-label{font-size:13px;color:var(--text-secondary)}
+.td-ana-comp-val{font-size:14px;font-weight:600;color:var(--text-primary);text-align:right;font-variant-numeric:tabular-nums}
+.td-ana-comp-val small{font-weight:400;color:var(--text-muted);font-size:11px}
+.td-ana-comp-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden}
+.td-ana-comp-bar div{height:100%;border-radius:3px;transition:width .6s ease}
 
 /* ===== Card Color Dot ===== */
 .td-card-color-dot{

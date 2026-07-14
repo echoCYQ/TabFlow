@@ -290,7 +290,7 @@ window.TabFlowTodo = (function() {
     // 1. Completion rate ring
     const done = todos.filter(t => t.done).length;
     const pct = total ? Math.round(done / total * 100) : 0;
-    const circumference = 2 * Math.PI * 36;
+    const circumference = 2 * Math.PI * 52;
     const offset = circumference - (pct / 100) * circumference;
 
     // 2. Priority distribution
@@ -306,15 +306,15 @@ window.TabFlowTodo = (function() {
 
     // Donut segments
     let donutSVG = '';
-    const donutR = 30, donutC = 2 * Math.PI * donutR;
+    const donutR = 38, donutC = 2 * Math.PI * donutR;
     let accumulated = 0;
     typeEntries.forEach(([type, count]) => {
       const fraction = count / total;
       const dashLen = fraction * donutC;
       const dashOff = -accumulated * donutC;
-      donutSVG += `<circle cx="40" cy="40" r="${donutR}" fill="none" stroke="${typeColors[type]||'#64748b'}" stroke-width="8"
+      donutSVG += `<circle cx="45" cy="45" r="${donutR}" fill="none" stroke="${typeColors[type]||'#64748b'}" stroke-width="10"
         stroke-dasharray="${dashLen} ${donutC - dashLen}" stroke-dashoffset="${dashOff}"
-        transform="rotate(-90 40 40)" style="transition:all .6s ease"/>`;
+        transform="rotate(-90 45 45)" style="transition:all .6s ease"/>`;
       accumulated += fraction;
     });
 
@@ -447,11 +447,11 @@ window.TabFlowTodo = (function() {
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'完成率':'Completion'}</div>
         <div class="td-ana-ring-wrap">
-          <svg viewBox="0 0 80 80" class="td-ana-ring">
-            <circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="6"/>
-            <circle cx="40" cy="40" r="36" fill="none" stroke="var(--accent)" stroke-width="6"
+          <svg viewBox="0 0 120 120" class="td-ana-ring">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="8"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" stroke-width="8"
               stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"
-              stroke-linecap="round" transform="rotate(-90 40 40)"
+              stroke-linecap="round" transform="rotate(-90 60 60)"
               style="transition:stroke-dashoffset .8s ease"/>
           </svg>
           <span class="td-ana-ring-pct">${pct}%</span>
@@ -502,8 +502,8 @@ window.TabFlowTodo = (function() {
       <div class="td-ana-section">
         <div class="td-ana-title">${zh?'类型分布':'Types'}</div>
         <div class="td-ana-donut-wrap">
-          <svg viewBox="0 0 80 80" class="td-ana-donut">
-            <circle cx="40" cy="40" r="${donutR}" fill="none" stroke="rgba(255,255,255,.04)" stroke-width="8"/>
+          <svg viewBox="0 0 90 90" class="td-ana-donut">
+            <circle cx="45" cy="45" r="${donutR}" fill="none" stroke="rgba(255,255,255,.04)" stroke-width="10"/>
             ${donutSVG}
           </svg>
           <div class="td-ana-donut-legend">
@@ -538,8 +538,8 @@ window.TabFlowTodo = (function() {
           ${days.map(d => `
             <div class="td-ana-chart-col">
               <div class="td-ana-chart-bars">
-                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(d.created/maxDay*48),2)}px" title="${zh?'新建':'Created'}: ${d.created}"></div>
-                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(d.completed/maxDay*48),2)}px" title="${zh?'完成':'Done'}: ${d.completed}"></div>
+                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(d.created/maxDay*72),3)}px" title="${zh?'新建':'Created'}: ${d.created}"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(d.completed/maxDay*72),3)}px" title="${zh?'完成':'Done'}: ${d.completed}"></div>
               </div>
               <span class="td-ana-chart-label">${zh?d.dayName:d.label}</span>
             </div>`).join('')}
@@ -555,7 +555,7 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-hours">
           ${[0,3,6,9,12,15,18,21].map(h => {
             const sum3 = hourBuckets[h] + hourBuckets[h+1] + hourBuckets[h+2];
-            const barH = Math.max(Math.round(sum3/maxHour*36), 2);
+            const barH = Math.max(Math.round(sum3/maxHour*56), 3);
             return `<div class="td-ana-hour-col">
               <div class="td-ana-hour-bar" style="height:${barH}px;${h<=peakHour && peakHour<h+3?'background:var(--accent)':''}"></div>
               <span class="td-ana-hour-label">${h}</span>
@@ -570,7 +570,7 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-dow">
           ${dowBuckets.map((count, i) => `
             <div class="td-ana-dow-col">
-              <div class="td-ana-dow-bar" style="height:${Math.max(Math.round(count/maxDow*36),2)}px;${count===Math.max(...dowBuckets)?'background:var(--accent)':''}"></div>
+              <div class="td-ana-dow-bar" style="height:${Math.max(Math.round(count/maxDow*56),3)}px;${count===Math.max(...dowBuckets)?'background:var(--accent)':''}"></div>
               <span class="td-ana-dow-label">${dowNames[i]}</span>
             </div>`).join('')}
         </div>
@@ -583,8 +583,8 @@ window.TabFlowTodo = (function() {
           ${weeks.map(w => `
             <div class="td-ana-week-col">
               <div class="td-ana-week-bars">
-                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(w.created/maxWeek*40),2)}px"></div>
-                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(w.completed/maxWeek*40),2)}px"></div>
+                <div class="td-ana-chart-bar created" style="height:${Math.max(Math.round(w.created/maxWeek*60),3)}px"></div>
+                <div class="td-ana-chart-bar completed" style="height:${Math.max(Math.round(w.completed/maxWeek*60),3)}px"></div>
               </div>
               <span class="td-ana-chart-label">${w.label}</span>
             </div>`).join('')}
@@ -596,7 +596,7 @@ window.TabFlowTodo = (function() {
         <div class="td-ana-speed">
           ${speedWeeks.map(w => `
             <div class="td-ana-speed-col">
-              <div class="td-ana-speed-bar" style="height:${w.avg ? Math.max(Math.round((1 - w.avg/maxSpeed)*40 + 4), 4) : 4}px"></div>
+              <div class="td-ana-speed-bar" style="height:${w.avg ? Math.max(Math.round((1 - w.avg/maxSpeed)*56 + 6), 6) : 6}px"></div>
               <span class="td-ana-chart-label">${w.label}</span>
             </div>`).join('')}
         </div>
