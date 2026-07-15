@@ -284,6 +284,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.alarms.clear('todo_remind_' + message.todoId);
     sendResponse({ success: true });
   }
+  if (message.action === 'fetchWeather') {
+    const url = message.url;
+    fetch(url).then(r => r.json()).then(data => {
+      sendResponse({ success: true, data });
+    }).catch(err => {
+      sendResponse({ success: false, error: err.message });
+    });
+    return true;
+  }
+  if (message.action === 'exportAllData') {
+    chrome.storage.local.get(null).then(allData => {
+      const exportObj = { version: '2.3', type: 'tabflow-full-backup', data: allData, exportedAt: Date.now() };
+      sendResponse({ exportData: exportObj });
+    });
+    return true;
+  }
+  if (message.action === 'importAllData') {
+    const allData = message.data;
+    if (!allData || typeof allData !== 'object') {
+      sendResponse({ success: false, error: 'Invalid data' });
+      return;
+    }
+    chrome.storage.local.clear().then(() => {
+      chrome.storage.local.set(allData).then(() => {
+        sendResponse({ success: true });
+      });
+    });
+    return true;
+  }
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
