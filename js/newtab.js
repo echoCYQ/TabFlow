@@ -44,7 +44,11 @@ document.addEventListener('DOMContentLoaded', () => {
       weatherNow:'当前天气', forecastToday:'今日预报',
       sWeatherRefresh:'天气刷新间隔', todoTitle:'待办事项', todoAdd:'添加待办...', todoEmpty:'暂无待办事项',
       todoCreated:'创建', todoCompleted:'完成', todoDelete:'删除', sShowTodo:'显示待办', weatherCached:'已缓存',
-      todoPage:'待办'
+      todoPage:'待办',
+      sDataBackup:'数据备份', sDataBackupDesc:'导出或还原全部数据（待办、设置、自定义分类等）。',
+      sBackupExport:'导出全部数据', sBackupExportBtn:'导出备份',
+      sBackupImport:'还原全部数据', sBackupImportBtn:'选择备份文件',
+      sBackupSuccess:'备份导出成功！', sRestoreSuccess:'数据还原成功！页面将刷新。', sRestoreFail:'还原失败：无效的备份文件格式。'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -89,7 +93,11 @@ document.addEventListener('DOMContentLoaded', () => {
       weatherNow:'Current', forecastToday:'Today\'s forecast',
       sWeatherRefresh:'Refresh interval', todoTitle:'To-Do', todoAdd:'Add todo...', todoEmpty:'No todos yet',
       todoCreated:'Created', todoCompleted:'Done', todoDelete:'Delete', sShowTodo:'Show todo list', weatherCached:'Cached',
-      todoPage:'Todos'
+      todoPage:'Todos',
+      sDataBackup:'Data Backup', sDataBackupDesc:'Export or restore all data (todos, settings, custom types, etc.).',
+      sBackupExport:'Export All Data', sBackupExportBtn:'Export Backup',
+      sBackupImport:'Restore All Data', sBackupImportBtn:'Select Backup File',
+      sBackupSuccess:'Backup exported successfully!', sRestoreSuccess:'Data restored successfully! Page will reload.', sRestoreFail:'Restore failed: Invalid backup file format.'
     }
   };
 
@@ -304,11 +312,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const name=weatherCityInput.value.trim();if(!name)return;
         weatherCitySaveBtn.textContent='...';
         const result=await geocodeCity(name);
-        weatherCitySaveBtn.textContent='✓';
         if(result){
+          weatherCitySaveBtn.textContent='✓';
           state.settings.weatherLat=result.lat;state.settings.weatherLon=result.lon;state.settings.weatherCity=result.displayName;
           saveSettings();weatherCityDisplay.textContent=result.displayName;
           localStorage.removeItem('tf_weather_cache');
+        }else{
+          weatherCitySaveBtn.textContent='✗';
+          setTimeout(()=>{weatherCitySaveBtn.textContent='✓';weatherCitySaveBtn.innerHTML='&#10003;'},2000);
         }
         weatherCitySetting.classList.remove('editing');weatherCityInput.value='';
       });
@@ -317,6 +328,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const changeKeyBtn = document.getElementById('changeKeyBtn');
     if (changeKeyBtn) changeKeyBtn.addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+
+    // Data backup / restore
+    const exportAllBtn = document.getElementById('exportAllDataBtn');
+    if (exportAllBtn) {
+      exportAllBtn.addEventListener('click', async () => {
+        try {
+          const res = await msg({ action: 'exportAllData' });
+          if (res && res.exportData) {
+            const blob = new Blob([JSON.stringify(res.exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tabflow-backup-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            alert(t().sBackupSuccess);
+          }
+        } catch(e) {
+          alert(t().sRestoreFail);
+        }
+      });
+    }
+    const importAllBtn = document.getElementById('importAllDataBtn');
+    if (importAllBtn) {
+      importAllBtn.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file'; input.accept = '.json';
+        input.addEventListener('change', async () => {
+          const file = input.files[0]; if (!file) return;
+          try {
+            const text = await file.text();
+            const obj = JSON.parse(text);
+            if (!obj.data || typeof obj.data !== 'object') throw new Error('Invalid format');
+            await msg({ action: 'importAllData', data: obj.data });
+            alert(t().sRestoreSuccess);
+            setTimeout(() => location.reload(), 500);
+          } catch(e) {
+            alert(t().sRestoreFail);
+          }
+        });
+        input.click();
+      });
+    }
 
     $('timeDisplay').style.cursor='pointer';
     $('timeDisplay').addEventListener('click',showTimePopup);
@@ -532,8 +586,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const cached=getWeatherCache(lat,lon);
     if(cached){renderHomeWeatherData(card,cached,cityName,true);return}
     try{
-      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
-      const data=await res.json();
+      const weatherUrl=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+      let data=null;
+      try{
+        const res=await fetch(weatherUrl);
+        if(res.ok) data=await res.json();
+      }catch(directErr){}
+      if(!data){
+        const bgRes=await msg({action:'fetchWeather',url:weatherUrl});
+        if(bgRes&&bgRes.success) data=bgRes.data;
+      }
+      if(!data) throw new Error('Weather fetch failed');
       setWeatherCache(lat,lon,data);
       renderHomeWeatherData(card,data,cityName,false);
     }catch(e){
@@ -1258,9 +1321,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function geocodeCity(name){
-    const geoRes=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${state.settings.lang==='zh'?'zh':'en'}`);
-    const geoData=await geoRes.json();
-    if(!geoData.results||!geoData.results.length)return null;
+    const geoUrl=`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=${state.settings.lang==='zh'?'zh':'en'}`;
+    let geoData=null;
+    try{
+      const geoRes=await fetch(geoUrl);
+      if(geoRes.ok) geoData=await geoRes.json();
+    }catch(directErr){}
+    if(!geoData){
+      const bgRes=await msg({action:'fetchWeather',url:geoUrl});
+      if(bgRes&&bgRes.success) geoData=bgRes.data;
+    }
+    if(!geoData||!geoData.results||!geoData.results.length)return null;
     const city=geoData.results[0];
     return{lat:city.latitude,lon:city.longitude,displayName:city.name+(city.country?', '+city.country:'')};
   }

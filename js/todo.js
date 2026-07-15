@@ -90,20 +90,23 @@ window.TabFlowTodo = (function() {
 
   const COLOR_PRESETS = [
     { name:'默认', value:'' },
-    { name:'薰衣草', value:'#8b5cf6' },
-    { name:'天蓝', value:'#3b82f6' },
-    { name:'翡翠', value:'#10b981' },
-    { name:'琥珀', value:'#f59e0b' },
-    { name:'玫瑰', value:'#f43f5e' },
-    { name:'珊瑚', value:'#fb923c' },
-    { name:'青色', value:'#06b6d4' },
-    { name:'粉色', value:'#ec4899' },
-    { name:'薄荷', value:'#34d399' },
-    { name:'靛蓝', value:'#6366f1' },
-    { name:'石板', value:'#64748b' }
+    { name:'极光紫', value:'linear-gradient(135deg,#8b5cf6,#6366f1)' },
+    { name:'海洋蓝', value:'linear-gradient(135deg,#06b6d4,#3b82f6)' },
+    { name:'翡翠绿', value:'linear-gradient(135deg,#10b981,#34d399)' },
+    { name:'夕阳橙', value:'linear-gradient(135deg,#f59e0b,#fb923c)' },
+    { name:'玫瑰红', value:'linear-gradient(135deg,#f43f5e,#ec4899)' },
+    { name:'星空蓝', value:'linear-gradient(135deg,#6366f1,#a78bfa)' },
+    { name:'薄荷青', value:'linear-gradient(135deg,#34d399,#06b6d4)' },
+    { name:'琥珀金', value:'linear-gradient(135deg,#f59e0b,#fbbf24)' }
   ];
 
   function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  function extractColor(colorVal) {
+    if (!colorVal) return '';
+    const match = colorVal.match(/#([0-9a-fA-F]{6})/);
+    return match ? '#' + match[1] : colorVal;
+  }
 
   function makeTodo(overrides) {
     const now = Date.now();
@@ -1118,10 +1121,11 @@ window.TabFlowTodo = (function() {
 
     card.appendChild(priorityBar);
     if (todo.color) {
-      card.style.borderLeftColor = todo.color;
+      const solidColor = extractColor(todo.color);
+      card.style.borderLeftColor = solidColor;
       card.style.borderLeftWidth = '4px';
-      card.style.boxShadow = `inset 4px 0 16px ${todo.color}30, 0 0 0 1px ${todo.color}18`;
-      card.style.background = `linear-gradient(90deg, ${todo.color}08 0%, transparent 40%)`;
+      card.style.boxShadow = `inset 4px 0 16px ${solidColor}30, 0 0 0 1px ${solidColor}18`;
+      card.style.background = `linear-gradient(90deg, ${solidColor}08 0%, transparent 40%)`;
     }
     card.appendChild(dragHandle);
     card.appendChild(selectCb);
@@ -1427,7 +1431,7 @@ window.TabFlowTodo = (function() {
         item.style.animationDelay = `${i * 0.04}s`;
         const pCls = todo.priority === 'high' ? 'p-high' : todo.priority === 'mid' ? 'p-mid' : 'p-low';
         const due = todo.dueDate ? formatDue(todo.dueDate) : null;
-        const colorStyle = todo.color ? ` style="border-left:3px solid ${todo.color}"` : '';
+        const colorStyle = todo.color ? ` style="border-left:3px solid ${extractColor(todo.color)}"` : '';
         item.innerHTML = `
           <label class="todo-check"><input type="checkbox" ${todo.done?'checked':''}/><span class="todo-check-mark"></span></label>
           <div class="todo-col-body">
@@ -1441,7 +1445,7 @@ window.TabFlowTodo = (function() {
           <button class="todo-col-edit" title="${zh?'编辑':'Edit'}">
             <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 2.5l2 2L5 13H3v-2z"/></svg>
           </button>`;
-        if (todo.color) item.style.borderLeft = `3px solid ${todo.color}`;
+        if (todo.color) item.style.borderLeft = `3px solid ${extractColor(todo.color)}`;
         const cb = item.querySelector('input[type="checkbox"]');
         cb.addEventListener('change', async (e) => {
           e.stopPropagation();
@@ -1520,61 +1524,67 @@ window.TabFlowTodo = (function() {
         <button class="td-modal-close">&times;</button>
       </div>
       <div class="td-modal-body">
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'标题 *':'Title *'}</label>
-          <input class="td-form-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
-        </div>
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'描述':'Description'}</label>
-          <textarea class="td-form-textarea" id="tdDesc" rows="3" placeholder="${zh?'添加详细描述...':'Add description...'}">${_esc(data.desc)}</textarea>
-        </div>
-        <div class="td-form-row">
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'类型':'Type'}</label>
-            <div class="td-type-selector" id="tdTypeSelector"></div>
+        <div class="td-form-layout">
+          <div class="td-form-main">
+            <div class="td-form-group">
+              <label class="td-form-label">${zh?'标题 *':'Title *'}</label>
+              <input class="td-form-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
+            </div>
+            <div class="td-form-group">
+              <label class="td-form-label">${zh?'描述':'Description'}</label>
+              <textarea class="td-form-textarea" id="tdDesc" rows="3" placeholder="${zh?'添加详细描述...':'Add description...'}">${_esc(data.desc)}</textarea>
+            </div>
+            <div class="td-form-row">
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'类型':'Type'}</label>
+                <div class="td-type-selector" id="tdTypeSelector"></div>
+              </div>
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'优先级':'Priority'}</label>
+                <div class="td-priority-selector" id="tdPrioritySelector"></div>
+              </div>
+            </div>
+            <div class="td-form-row">
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'重复':'Repeat'}</label>
+                <div class="td-repeat-selector" id="tdRepeatSelector"></div>
+              </div>
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'父事项':'Parent'}</label>
+                <select class="td-form-select" id="tdParentSelector">
+                  <option value="">${zh?'无 (顶级事项)':'None (top level)'}</option>
+                </select>
+              </div>
+            </div>
+            <div class="td-form-group">
+              <label class="td-form-label">${zh?'显示颜色':'Color'}</label>
+              <div class="td-color-selector" id="tdColorSelector"></div>
+            </div>
+            <div class="td-form-row">
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'到期时间':'Due Date'}</label>
+                <input class="td-form-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" />
+              </div>
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'提醒时间':'Remind At'}</label>
+                <input class="td-form-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" />
+              </div>
+            </div>
+            <div class="td-form-group">
+              <label class="td-form-label">${zh?'标签':'Tags'}</label>
+              <div class="td-tag-area" id="tdTagArea"></div>
+            </div>
+            <div class="td-form-group">
+              <label class="td-form-label">${zh?'子任务':'Subtasks'}</label>
+              <div class="td-subtask-area" id="tdSubtaskArea"></div>
+            </div>
           </div>
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'优先级':'Priority'}</label>
-            <div class="td-priority-selector" id="tdPrioritySelector"></div>
+          <div class="td-form-side">
+            <div class="td-form-group td-side-preview">
+              <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'} <span class="td-paste-hint">${zh?'(支持 Ctrl+V 粘贴)':'(Ctrl+V to paste)'}</span></label>
+              <div class="td-attach-area" id="tdAttachArea"></div>
+            </div>
           </div>
-        </div>
-        <div class="td-form-row">
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'重复':'Repeat'}</label>
-            <div class="td-repeat-selector" id="tdRepeatSelector"></div>
-          </div>
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'父事项':'Parent'}</label>
-            <select class="td-form-select" id="tdParentSelector">
-              <option value="">${zh?'无 (顶级事项)':'None (top level)'}</option>
-            </select>
-          </div>
-        </div>
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'显示颜色':'Color'}</label>
-          <div class="td-color-selector" id="tdColorSelector"></div>
-        </div>
-        <div class="td-form-row">
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'到期时间':'Due Date'}</label>
-            <input class="td-form-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" />
-          </div>
-          <div class="td-form-group td-form-half">
-            <label class="td-form-label">${zh?'提醒时间':'Remind At'}</label>
-            <input class="td-form-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" />
-          </div>
-        </div>
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'标签':'Tags'}</label>
-          <div class="td-tag-area" id="tdTagArea"></div>
-        </div>
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'子任务':'Subtasks'}</label>
-          <div class="td-subtask-area" id="tdSubtaskArea"></div>
-        </div>
-        <div class="td-form-group">
-          <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'}</label>
-          <div class="td-attach-area" id="tdAttachArea"></div>
         </div>
       </div>
       <div class="td-modal-footer">
@@ -1826,10 +1836,33 @@ window.TabFlowTodo = (function() {
     }
     renderAttachments();
 
+    // Paste image support (Ctrl+V / Cmd+V)
+    const pasteHandler = async (e) => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
+      if (!items) return;
+      const imageFiles = [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const ext = file.type.split('/')[1] || 'png';
+            const renamed = new File([file], `pasted-${Date.now()}.${ext}`, { type: file.type });
+            imageFiles.push(renamed);
+          }
+        }
+      }
+      if (imageFiles.length) {
+        e.preventDefault();
+        await processFiles(imageFiles);
+      }
+    };
+    overlay.addEventListener('paste', pasteHandler);
+
     // Close
     function closeModal() {
       overlay.classList.remove('open');
       overlay.classList.add('closing');
+      overlay.removeEventListener('paste', pasteHandler);
       revokeImageUrls();
       setTimeout(() => overlay.remove(), 400);
     }
