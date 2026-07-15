@@ -139,6 +139,50 @@ window.TabFlowTodo = (function() {
     return new Promise(r => { const tx = db.transaction('attachments','readwrite'); tx.objectStore('attachments').delete(key); tx.oncomplete = () => r(); tx.onerror = () => r(); });
   }
 
+  function isImageAtt(att) { return att.mime && att.mime.startsWith('image/'); }
+
+  const _objUrls = new Set();
+  async function loadImageUrl(dataKey) {
+    const buf = await getAttachment(dataKey);
+    if (!buf) return null;
+    const url = URL.createObjectURL(new Blob([buf]));
+    _objUrls.add(url);
+    return url;
+  }
+  function revokeImageUrls() {
+    _objUrls.forEach(u => URL.revokeObjectURL(u));
+    _objUrls.clear();
+  }
+
+  function showImageLightbox(imageAtts, startIdx) {
+    const zh = _state.settings.lang === 'zh';
+    document.querySelectorAll('.td-lightbox-overlay').forEach(e => e.remove());
+    let cur = startIdx || 0;
+    const overlay = document.createElement('div'); overlay.className = 'td-lightbox-overlay';
+    overlay.innerHTML = `<button class="td-lb-close">&times;</button>
+      <button class="td-lb-prev">‹</button>
+      <div class="td-lb-img-wrap"><img class="td-lb-img" /></div>
+      <button class="td-lb-next">›</button>
+      <div class="td-lb-counter">${cur+1} / ${imageAtts.length}</div>`;
+    const img = overlay.querySelector('.td-lb-img');
+    const counter = overlay.querySelector('.td-lb-counter');
+    async function show(i) {
+      cur = (i + imageAtts.length) % imageAtts.length;
+      counter.textContent = (cur+1) + ' / ' + imageAtts.length;
+      img.style.opacity = '0';
+      const url = await loadImageUrl(imageAtts[cur].dataKey);
+      if (url) { img.src = url; img.onload = () => { img.style.opacity = '1'; }; }
+    }
+    show(cur);
+    overlay.querySelector('.td-lb-close').addEventListener('click', () => overlay.remove());
+    overlay.querySelector('.td-lb-prev').addEventListener('click', e => { e.stopPropagation(); show(cur-1); });
+    overlay.querySelector('.td-lb-next').addEventListener('click', e => { e.stopPropagation(); show(cur+1); });
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    overlay.addEventListener('keydown', e => { if (e.key==='Escape') overlay.remove(); if (e.key==='ArrowLeft') show(cur-1); if (e.key==='ArrowRight') show(cur+1); });
+    document.body.appendChild(overlay);
+    overlay.tabIndex = -1; overlay.focus();
+  }
+
   /* ---- Data ---- */
   async function loadTodos() {
     const res = await _msg({ action: 'getTodos' });
@@ -984,6 +1028,23 @@ window.TabFlowTodo = (function() {
       body.appendChild(desc);
     }
 
+    const imgAtts = (todo.attachments||[]).filter(a => isImageAtt(a));
+    if (imgAtts.length) {
+      const strip = document.createElement('div'); strip.className = 'td-img-strip';
+      imgAtts.slice(0, 4).forEach((att, idx) => {
+        const thumb = document.createElement('div'); thumb.className = 'td-img-thumb';
+        loadImageUrl(att.dataKey).then(url => { if (url) thumb.style.backgroundImage = `url(${url})`; });
+        thumb.addEventListener('click', e => { e.stopPropagation(); showImageLightbox(imgAtts, idx); });
+        strip.appendChild(thumb);
+      });
+      if (imgAtts.length > 4) {
+        const more = document.createElement('span'); more.className = 'td-img-more';
+        more.textContent = '+' + (imgAtts.length - 4);
+        strip.appendChild(more);
+      }
+      body.appendChild(strip);
+    }
+
     const meta = document.createElement('div'); meta.className = 'td-card-meta';
     if (todo.color) {
       const colorDot = document.createElement('span'); colorDot.className = 'td-card-color-dot';
@@ -1512,7 +1573,7 @@ window.TabFlowTodo = (function() {
           <div class="td-subtask-area" id="tdSubtaskArea"></div>
         </div>
         <div class="td-form-group">
-          <label class="td-form-label">${zh?'附件':'Attachments'}</label>
+          <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'}</label>
           <div class="td-attach-area" id="tdAttachArea"></div>
         </div>
       </div>
@@ -1687,59 +1748,81 @@ window.TabFlowTodo = (function() {
     }
     renderSubtasks();
 
-    // Attachments
+    // Attachments & Images
     const attachArea = overlay.querySelector('#tdAttachArea');
+    async function processFiles(files) {
+      for (const file of files) {
+        const dataKey = 'att_' + genId();
+        const reader = new FileReader();
+        await new Promise(resolve => {
+          reader.onload = async () => {
+            await saveAttachment(dataKey, reader.result);
+            data.attachments.push({ name: file.name, size: file.size, dataKey, mime: file.type || '' });
+            resolve();
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+      renderAttachments();
+    }
     function renderAttachments() {
       attachArea.innerHTML = '';
-      data.attachments.forEach((att, i) => {
+      const images = data.attachments.filter(a => isImageAtt(a));
+      const files = data.attachments.filter(a => !isImageAtt(a));
+
+      if (images.length) {
+        const grid = document.createElement('div'); grid.className = 'td-img-grid';
+        images.forEach((att, i) => {
+          const cell = document.createElement('div'); cell.className = 'td-img-cell';
+          loadImageUrl(att.dataKey).then(url => { if (url) cell.style.backgroundImage = `url(${url})`; });
+          const rm = document.createElement('button'); rm.className = 'td-img-remove'; rm.innerHTML = '&times;';
+          rm.addEventListener('click', async e => {
+            e.stopPropagation();
+            await deleteAttachment(att.dataKey);
+            data.attachments.splice(data.attachments.indexOf(att), 1);
+            renderAttachments();
+          });
+          cell.appendChild(rm);
+          cell.addEventListener('click', () => showImageLightbox(images, i));
+          grid.appendChild(cell);
+        });
+        attachArea.appendChild(grid);
+      }
+
+      files.forEach((att) => {
         const row = document.createElement('div'); row.className = 'td-attach-row';
         row.innerHTML = `<span class="td-attach-name">${_esc(att.name)}</span><span class="td-attach-size">${formatFileSize(att.size)}</span><button class="td-attach-remove">&times;</button>`;
         row.querySelector('.td-attach-remove').addEventListener('click', async () => {
           await deleteAttachment(att.dataKey);
-          data.attachments.splice(i, 1);
+          data.attachments.splice(data.attachments.indexOf(att), 1);
           renderAttachments();
         });
         attachArea.appendChild(row);
       });
-      const dropzone = document.createElement('div'); dropzone.className = 'td-attach-zone';
-      dropzone.innerHTML = `<span>${zh?'点击或拖拽添加文件':'Click or drag to add files'}</span>`;
+
+      const btnRow = document.createElement('div'); btnRow.className = 'td-attach-btns';
+
+      const imgZone = document.createElement('div'); imgZone.className = 'td-attach-zone td-attach-img-zone';
+      imgZone.innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="16" height="16" rx="3"/><circle cx="7" cy="8" r="2"/><path d="M2 14l4-4 3 3 4-5 5 6"/></svg> <span>${zh?'添加图片':'Add Images'}</span>`;
+      const imgInput = document.createElement('input'); imgInput.type = 'file'; imgInput.multiple = true; imgInput.accept = 'image/*'; imgInput.style.display = 'none';
+      imgInput.addEventListener('change', () => processFiles(imgInput.files));
+      imgZone.addEventListener('click', () => imgInput.click());
+      imgZone.appendChild(imgInput);
+
+      const fileZone = document.createElement('div'); fileZone.className = 'td-attach-zone td-attach-file-zone';
+      fileZone.innerHTML = `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8l4 4v12a2 2 0 01-2 2H4a2 2 0 01-2-2V4a2 2 0 012-2z"/><path d="M12 2v4h4"/></svg> <span>${zh?'添加文件':'Add Files'}</span>`;
       const fileInput = document.createElement('input'); fileInput.type = 'file'; fileInput.multiple = true; fileInput.style.display = 'none';
-      fileInput.addEventListener('change', async () => {
-        for (const file of fileInput.files) {
-          const dataKey = 'att_' + genId();
-          const reader = new FileReader();
-          await new Promise(resolve => {
-            reader.onload = async () => {
-              await saveAttachment(dataKey, reader.result);
-              data.attachments.push({ name: file.name, size: file.size, dataKey });
-              resolve();
-            };
-            reader.readAsArrayBuffer(file);
-          });
-        }
-        renderAttachments();
-      });
-      dropzone.addEventListener('click', () => fileInput.click());
-      dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
-      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
-      dropzone.addEventListener('drop', async e => {
-        e.preventDefault(); dropzone.classList.remove('drag-over');
-        for (const file of e.dataTransfer.files) {
-          const dataKey = 'att_' + genId();
-          const reader = new FileReader();
-          await new Promise(resolve => {
-            reader.onload = async () => {
-              await saveAttachment(dataKey, reader.result);
-              data.attachments.push({ name: file.name, size: file.size, dataKey });
-              resolve();
-            };
-            reader.readAsArrayBuffer(file);
-          });
-        }
-        renderAttachments();
-      });
-      dropzone.appendChild(fileInput);
-      attachArea.appendChild(dropzone);
+      fileInput.addEventListener('change', () => processFiles(fileInput.files));
+      fileZone.addEventListener('click', () => fileInput.click());
+      fileZone.appendChild(fileInput);
+
+      btnRow.appendChild(imgZone);
+      btnRow.appendChild(fileZone);
+      attachArea.appendChild(btnRow);
+
+      attachArea.addEventListener('dragover', e => { e.preventDefault(); attachArea.classList.add('drag-over'); });
+      attachArea.addEventListener('dragleave', () => attachArea.classList.remove('drag-over'));
+      attachArea.addEventListener('drop', e => { e.preventDefault(); attachArea.classList.remove('drag-over'); processFiles(e.dataTransfer.files); });
     }
     renderAttachments();
 
@@ -1747,6 +1830,7 @@ window.TabFlowTodo = (function() {
     function closeModal() {
       overlay.classList.remove('open');
       overlay.classList.add('closing');
+      revokeImageUrls();
       setTimeout(() => overlay.remove(), 400);
     }
     overlay.querySelector('.td-modal-close').addEventListener('click', closeModal);
