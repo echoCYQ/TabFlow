@@ -1269,41 +1269,68 @@ document.addEventListener('DOMContentLoaded', () => {
     overlay.addEventListener('click',e=>{if(e.target===overlay)closeTimePopup(overlay)});
 
     const n=new Date();
-    const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const monthNames=state.settings.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const fullDate=`${n.getFullYear()}${state.settings.lang==='zh'?'年':'/'} ${monthNames[n.getMonth()]} ${n.getDate()}${state.settings.lang==='zh'?'日':''} ${dayNames[n.getDay()]}`;
+    const zh=state.settings.lang==='zh';
+    const dayNames=zh?['周日','周一','周二','周三','周四','周五','周六']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const monthNames=zh?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const fullDate=zh?`${n.getFullYear()}年 ${monthNames[n.getMonth()]}${n.getDate()}日`:`${monthNames[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
+    const h=p(n.getHours()),m=p(n.getMinutes()),s=p(n.getSeconds());
 
     overlay.innerHTML=`
-      <div class="time-popup-panel">
-        <button class="time-popup-close">&times;</button>
-        <div class="time-popup-clock" id="popupClock">${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}</div>
-        <div class="time-popup-date">${fullDate}</div>
-        <div class="time-popup-location" id="popupLocation">
-          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
-          <span id="locationName">${t().weatherLoading}</span>
+      <div class="tp-fullscreen">
+        <button class="tp-close">&times;</button>
+        <div class="tp-particles" id="tpParticles"></div>
+        <div class="tp-center">
+          <div class="tp-time">
+            <span class="tp-digit" id="tpH0">${h[0]}</span><span class="tp-digit" id="tpH1">${h[1]}</span>
+            <span class="tp-colon" id="tpColon">:</span>
+            <span class="tp-digit" id="tpM0">${m[0]}</span><span class="tp-digit" id="tpM1">${m[1]}</span>
+            <span class="tp-sec">${s}</span>
+          </div>
+          <div class="tp-date">${dayNames[n.getDay()]}</div>
+          <div class="tp-fulldate">${fullDate}</div>
+          <div class="tp-location" id="tpLocation">
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
+            <span id="locationName">${t().weatherLoading}</span>
+          </div>
+          <div class="time-popup-city-row" id="cityRow" style="display:none">
+            <input class="time-popup-city-input" id="cityInput" type="text" placeholder="${t().cityPlaceholder}"/>
+            <button class="time-popup-city-btn" id="citySearchBtn">→</button>
+          </div>
         </div>
-        <div class="time-popup-city-row" id="cityRow" style="display:none">
-          <input class="time-popup-city-input" id="cityInput" type="text" placeholder="${t().cityPlaceholder}"/>
-          <button class="time-popup-city-btn" id="citySearchBtn">→</button>
-        </div>
-        <div class="time-popup-divider"></div>
-        <div class="time-popup-weather" id="popupWeather">
+        <div class="tp-weather-bar" id="popupWeather">
           <div class="weather-loading"><div class="weather-spinner"></div><span>${t().weatherLoading}</span></div>
         </div>
       </div>`;
     document.body.appendChild(overlay);
+
+    // Spawn floating particles
+    const particleBox=overlay.querySelector('#tpParticles');
+    for(let i=0;i<20;i++){
+      const dot=document.createElement('div');dot.className='tp-particle';
+      dot.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*6}s;animation-duration:${4+Math.random()*6}s;width:${2+Math.random()*4}px;height:${2+Math.random()*4}px;opacity:${0.1+Math.random()*0.3}`;
+      particleBox.appendChild(dot);
+    }
+
     requestAnimationFrame(()=>overlay.classList.add('open'));
 
-    overlay.querySelector('.time-popup-close').addEventListener('click',()=>closeTimePopup(overlay));
+    overlay.querySelector('.tp-close').addEventListener('click',()=>closeTimePopup(overlay));
 
-    const clockEl=overlay.querySelector('#popupClock');
+    // Live clock with flip animation
+    const els={h0:overlay.querySelector('#tpH0'),h1:overlay.querySelector('#tpH1'),m0:overlay.querySelector('#tpM0'),m1:overlay.querySelector('#tpM1'),sec:overlay.querySelector('.tp-sec'),colon:overlay.querySelector('#tpColon')};
+    let prev={h0:h[0],h1:h[1],m0:m[0],m1:m[1],s};
     const clockTimer=setInterval(()=>{
       const now=new Date();
-      clockEl.textContent=`${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+      const nh=p(now.getHours()),nm=p(now.getMinutes()),ns=p(now.getSeconds());
+      [{el:els.h0,nv:nh[0],pv:prev.h0,key:'h0'},{el:els.h1,nv:nh[1],pv:prev.h1,key:'h1'},{el:els.m0,nv:nm[0],pv:prev.m0,key:'m0'},{el:els.m1,nv:nm[1],pv:prev.m1,key:'m1'}].forEach(({el,nv,pv,key})=>{
+        if(nv!==pv){el.textContent=nv;el.classList.remove('tp-flip');void el.offsetWidth;el.classList.add('tp-flip');prev[key]=nv;}
+      });
+      els.sec.textContent=ns;
+      els.colon.style.opacity=now.getSeconds()%2===0?'1':'0.3';
     },1000);
     overlay._clockTimer=clockTimer;
 
-    const locationEl=overlay.querySelector('#popupLocation');
+    // Location + city search
+    const locationEl=overlay.querySelector('#tpLocation');
     const cityRow=overlay.querySelector('#cityRow');
     const cityInput=overlay.querySelector('#cityInput');
     const citySearchBtn=overlay.querySelector('#citySearchBtn');
@@ -1313,7 +1340,6 @@ document.addEventListener('DOMContentLoaded', () => {
       cityRow.style.display=cityRow.style.display==='none'?'flex':'none';
       if(cityRow.style.display==='flex')cityInput.focus();
     });
-
     citySearchBtn.addEventListener('click',()=>searchCity(cityInput.value,overlay));
     cityInput.addEventListener('keydown',e=>{if(e.key==='Enter')searchCity(cityInput.value,overlay)});
 
@@ -1417,21 +1443,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const d=new Date(daily.time[i]);
         const dayName=dayNames[d.getDay()];
         const fIcon=getWeatherIcon(daily.weather_code[i]);
-        forecastHTML+=`<div class="forecast-day"><span class="forecast-name">${dayName}</span><span class="forecast-icon">${fIcon}</span><span class="forecast-temp">${Math.round(daily.temperature_2m_min[i])}° / ${Math.round(daily.temperature_2m_max[i])}°</span></div>`;
+        forecastHTML+=`<div class="tp-forecast-day"><span class="tp-fc-icon">${fIcon}</span><span class="tp-fc-temp">${Math.round(daily.temperature_2m_min[i])}°~${Math.round(daily.temperature_2m_max[i])}°</span><span class="tp-fc-name">${dayName}</span></div>`;
       }
     }
     container.innerHTML=`
-      <div class="weather-current">
-        <div class="weather-icon-big">${icon}</div>
-        <div class="weather-temp">${Math.round(cur.temperature_2m)}°C</div>
-        <div class="weather-desc">${desc}</div>
+      <div class="tp-wx-current">
+        <span class="tp-wx-icon">${icon}</span>
+        <span class="tp-wx-temp">${Math.round(cur.temperature_2m)}°C</span>
+        <span class="tp-wx-desc">${desc}</span>
+        <span class="tp-wx-sep"></span>
+        <span class="tp-wx-detail">${t().feelsLike} ${Math.round(cur.apparent_temperature)}°</span>
+        <span class="tp-wx-detail">${t().humidity} ${cur.relative_humidity_2m}%</span>
+        <span class="tp-wx-detail">${t().wind} ${cur.wind_speed_10m}km/h</span>
       </div>
-      <div class="weather-details">
-        <div class="weather-detail"><span class="wd-label">${t().feelsLike}</span><span class="wd-value">${Math.round(cur.apparent_temperature)}°C</span></div>
-        <div class="weather-detail"><span class="wd-label">${t().humidity}</span><span class="wd-value">${cur.relative_humidity_2m}%</span></div>
-        <div class="weather-detail"><span class="wd-label">${t().wind}</span><span class="wd-value">${cur.wind_speed_10m} km/h</span></div>
-      </div>
-      ${forecastHTML?`<div class="weather-forecast-title">${t().forecast}</div><div class="weather-forecast">${forecastHTML}</div>`:''}`;
+      ${forecastHTML?`<div class="tp-forecast">${forecastHTML}</div>`:''}`;
   }
 
   function getWeatherIcon(code){
