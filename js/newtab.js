@@ -489,7 +489,7 @@ document.addEventListener('DOMContentLoaded', () => {
     topRow.appendChild(hero);
     c.appendChild(topRow);
     if(showWeather)loadHomeWeather();
-    if(showStats)loadTodayStats().then(populateTodayCard);
+    if(showStats)populateTodayCard();
 
     const body=document.createElement('div');body.className='home-body';
     const main=document.createElement('div');main.className='home-main';
@@ -509,48 +509,51 @@ document.addEventListener('DOMContentLoaded', () => {
     if(showAudio&&audible.length&&!audioPollTimer)startAudioPoll();
   }
 
-  async function loadTodayStats(){
-    const startToday=new Date();startToday.setHours(0,0,0,0);
-    const start=startToday.getTime();
-    let visits=0,topDomain='',topDomainCount=0,domainCount=0;
-    const topDomains=[];
-    const activeHours=new Set();
-    try{
-      const items=await chrome.history.search({startTime:start,endTime:Date.now()+5000,maxResults:2000});
-      visits=items.length;
-      const dc={};
-      items.forEach(it=>{
-        try{const h=new URL(it.url).hostname;dc[h]=(dc[h]||0)+1}catch(e){}
-        if(it.lastVisitTime){activeHours.add(new Date(it.lastVisitTime).getHours())}
-      });
-      domainCount=Object.keys(dc).length;
-      const sorted=Object.entries(dc).sort((a,b)=>b[1]-a[1]);
-      if(sorted[0]){topDomain=sorted[0][0];topDomainCount=sorted[0][1];}
-      sorted.slice(0,3).forEach(([d,c])=>topDomains.push({domain:d,count:c}));
-    }catch(e){}
-    const newTabs=state.tabs.filter(t=>(state.tabTimestamps[t.id]||0)>=start).length;
-    return{visits,topDomain,topDomainCount,newTabs,domainCount,activeHours:activeHours.size,topDomains};
-  }
-  function populateTodayCard(s){
+  function populateTodayCard(){
     const card=document.getElementById('homeTodayCard');if(!card)return;
     const zh=state.settings.lang==='zh';
+    const tabs=state.tabs||[];
+    const wins=state.windows||[];
+
+    // Compute real-time tab metrics
+    const dset=new Set();
+    let pinnedCount=0, groupedCount=0, dupeCount=0, activeCount=0;
+    const domainMap={};
+    tabs.forEach(tab=>{
+      if(tab.pinned)pinnedCount++;
+      if(tab.groupId&&tab.groupId>-1)groupedCount++;
+      if(tab.active)activeCount++;
+      try{
+        const h=new URL(tab.url).hostname;
+        if(h){dset.add(h);domainMap[h]=(domainMap[h]||0)+1;}
+      }catch(e){}
+    });
+    // Find duplicates
+    const urlMap={};
+    tabs.forEach(tab=>{urlMap[tab.url]=(urlMap[tab.url]||0)+1});
+    dupeCount=Object.values(urlMap).filter(c=>c>1).reduce((s,c)=>s+c,0);
+
+    const topDomains=Object.entries(domainMap).sort((a,b)=>b[1]-a[1]).slice(0,3);
     let topDomainsHTML='';
-    if(s.topDomains&&s.topDomains.length){
-      topDomainsHTML=s.topDomains.map(d=>`
+    if(topDomains.length){
+      topDomainsHTML=topDomains.map(([d,c])=>`
         <div class="hero-top-site">
-          <img class="hero-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(d.domain)}&sz=32" onerror="this.style.display='none'"/>
-          <span class="hero-top-name">${esc(d.domain)}</span>
-          <span class="hero-top-count">${d.count}</span>
+          <img class="hero-top-fav" src="https://www.google.com/s2/favicons?domain=${esc(d)}&sz=32" onerror="this.style.display='none'"/>
+          <span class="hero-top-name">${esc(d)}</span>
+          <span class="hero-top-count">${c}</span>
         </div>`).join('');
     }
+
     card.innerHTML=`
       <div class="hero-stats-grid">
-        <div class="hero-stat-item"><span class="hero-stat-icon">📊</span><span class="hero-stat-val">${s.visits}</span><span class="hero-stat-lbl">${zh?'今日浏览':'Browsed'}</span></div>
-        <div class="hero-stat-item"><span class="hero-stat-icon">📑</span><span class="hero-stat-val">${s.newTabs}</span><span class="hero-stat-lbl">${zh?'新开标签':'New Tabs'}</span></div>
-        <div class="hero-stat-item"><span class="hero-stat-icon">🌐</span><span class="hero-stat-val">${s.domainCount||0}</span><span class="hero-stat-lbl">${zh?'访问站点':'Sites'}</span></div>
-        <div class="hero-stat-item"><span class="hero-stat-icon">⏱</span><span class="hero-stat-val">${s.activeHours||0}h</span><span class="hero-stat-lbl">${zh?'活跃时段':'Active'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">📑</span><span class="hero-stat-val">${tabs.length}</span><span class="hero-stat-lbl">${zh?'标签页':'Tabs'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">🪟</span><span class="hero-stat-val">${wins.length}</span><span class="hero-stat-lbl">${zh?'窗口':'Windows'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">🌐</span><span class="hero-stat-val">${dset.size}</span><span class="hero-stat-lbl">${zh?'域名':'Domains'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">📌</span><span class="hero-stat-val">${pinnedCount}</span><span class="hero-stat-lbl">${zh?'固定':'Pinned'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">📂</span><span class="hero-stat-val">${groupedCount}</span><span class="hero-stat-lbl">${zh?'分组':'Grouped'}</span></div>
+        <div class="hero-stat-item"><span class="hero-stat-icon">${dupeCount>0?'⚠️':'✅'}</span><span class="hero-stat-val">${dupeCount}</span><span class="hero-stat-lbl">${zh?'重复':'Dupes'}</span></div>
       </div>
-      ${topDomainsHTML?`<div class="hero-top-sites"><span class="hero-top-title">${zh?'常访问':'Top Sites'}</span>${topDomainsHTML}</div>`:''}`;
+      ${topDomainsHTML?`<div class="hero-top-sites"><span class="hero-top-title">${zh?'常访问域名':'Top Domains'}</span>${topDomainsHTML}</div>`:''}`;
   }
 
 
@@ -586,7 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cached=getWeatherCache(lat,lon);
     if(cached){renderHomeWeatherData(card,cached,cityName,true);return}
     try{
-      const weatherUrl=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+      const weatherUrl=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=8`;
       let data=null;
       try{
         const res=await fetch(weatherUrl);
@@ -622,6 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2C6.7 2 4 4.7 4 8c0 5 6 10 6 10s6-5 6-10c0-3.3-2.7-6-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
         <span>${esc(cityName||t().location)}</span>
         ${fromCache?`<span class="hw-cache-badge">${t().weatherCached}</span>`:''}
+        <span class="hw-expand-hint">${s.lang==='zh'?'点击查看详情':'Click for details'}</span>
       </div>
       <div class="hw-current">
         <span class="hw-icon">${icon}</span>
@@ -633,6 +637,145 @@ document.addEventListener('DOMContentLoaded', () => {
         <span>${t().wind} ${cur.wind_speed_10m}km/h</span>
       </div>
       ${forecastHTML?`<div class="hw-forecast">${forecastHTML}</div>`:''}`;
+    card.style.cursor='pointer';
+    card.onclick=()=>showWeatherPopup(data,cityName);
+  }
+
+  /* ---- Weather detail popup with animated background ---- */
+  function getWeatherBg(code){
+    // Returns {gradient, effectClass, particleEmoji} based on weather code
+    if(code===0)return{gradient:'linear-gradient(135deg,#0f2027,#203a43,#2c5364)',effect:'wx-sunny',emoji:'✨'};
+    if(code<=3)return{gradient:'linear-gradient(135deg,#2c3e50,#4ca1af)',effect:'wx-cloudy',emoji:'☁️'};
+    if(code<=48)return{gradient:'linear-gradient(135deg,#4b6cb7,#666)',effect:'wx-foggy',emoji:'🌫️'};
+    if(code<=67)return{gradient:'linear-gradient(135deg,#1a1a2e,#16213e,#0f3460)',effect:'wx-rainy',emoji:'💧'};
+    if(code<=77)return{gradient:'linear-gradient(135deg,#e6e9f0,#d5def5,#c3cfe2)',effect:'wx-snowy',emoji:'❄️'};
+    if(code<=86)return{gradient:'linear-gradient(135deg,#c9d6ff,#e2e2e2)',effect:'wx-snowy',emoji:'❄️'};
+    if(code>=95)return{gradient:'linear-gradient(135deg,#0c0c1d,#1a1a3e,#2d132c)',effect:'wx-thunder',emoji:'⚡'};
+    return{gradient:'linear-gradient(135deg,#2c3e50,#3498db)',effect:'wx-cloudy',emoji:'☁️'};
+  }
+
+  function showWeatherPopup(data,cityName){
+    if(document.getElementById('wx-popup-overlay'))return;
+    const overlay=document.createElement('div');
+    overlay.id='wx-popup-overlay';
+    overlay.className='wx-popup-overlay';
+    overlay.addEventListener('click',e=>{if(e.target===overlay)closeWxPopup(overlay)});
+    const zh=state.settings.lang==='zh';
+    const cur=data.current;const daily=data.daily;
+    const wCode=cur.weather_code;
+    const bg=getWeatherBg(wCode);
+    const icon=getWeatherIcon(wCode);
+    const desc=getWeatherDesc(wCode);
+    const dayNames=zh?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const fullDayNames=zh?['周日','周一','周二','周三','周四','周五','周六']:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+    // 7-day forecast cards
+    let forecastHTML='';
+    if(daily&&daily.time){
+      for(let i=0;i<daily.time.length&&i<=6;i++){
+        const d=new Date(daily.time[i]);
+        const fIcon=getWeatherIcon(daily.weather_code[i]);
+        const fDesc=getWeatherDesc(daily.weather_code[i]);
+        const isToday=i===0;
+        forecastHTML+=`<div class="wx-day-card${isToday?' wx-today':''}">
+          <div class="wx-day-name">${isToday?(zh?'今天':'Today'):fullDayNames[d.getDay()]}</div>
+          <div class="wx-day-date">${d.getMonth()+1}/${d.getDate()}</div>
+          <div class="wx-day-icon">${fIcon}</div>
+          <div class="wx-day-desc">${fDesc}</div>
+          <div class="wx-day-temps">
+            <span class="wx-day-hi">${Math.round(daily.temperature_2m_max[i])}°</span>
+            <span class="wx-day-lo">${Math.round(daily.temperature_2m_min[i])}°</span>
+          </div>
+        </div>`;
+      }
+    }
+
+    overlay.innerHTML=`
+      <div class="wx-popup ${bg.effect}" style="background:${bg.gradient}">
+        <button class="wx-close">&times;</button>
+        <div class="wx-bg-effects" id="wxBgEffects"></div>
+        <div class="wx-content">
+          <div class="wx-hero">
+            <div class="wx-hero-city">${esc(cityName||t().location)}</div>
+            <div class="wx-hero-icon">${icon}</div>
+            <div class="wx-hero-temp">${Math.round(cur.temperature_2m)}°</div>
+            <div class="wx-hero-desc">${desc}</div>
+            <div class="wx-hero-details">
+              <div class="wx-hero-detail"><span class="wx-hd-val">${Math.round(cur.apparent_temperature)}°</span><span class="wx-hd-lbl">${t().feelsLike}</span></div>
+              <div class="wx-hero-detail"><span class="wx-hd-val">${cur.relative_humidity_2m}%</span><span class="wx-hd-lbl">${t().humidity}</span></div>
+              <div class="wx-hero-detail"><span class="wx-hd-val">${cur.wind_speed_10m}<small>km/h</small></span><span class="wx-hd-lbl">${t().wind}</span></div>
+            </div>
+          </div>
+          <div class="wx-forecast-title">${zh?'7日天气预报':'7-Day Forecast'}</div>
+          <div class="wx-forecast-grid">${forecastHTML}</div>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    // Spawn weather-specific effects
+    const fxBox=overlay.querySelector('#wxBgEffects');
+    if(bg.effect==='wx-rainy'){
+      for(let i=0;i<60;i++){
+        const drop=document.createElement('div');drop.className='wx-raindrop';
+        drop.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;animation-duration:${0.5+Math.random()*0.5}s;opacity:${0.3+Math.random()*0.4}`;
+        fxBox.appendChild(drop);
+      }
+    } else if(bg.effect==='wx-snowy'){
+      for(let i=0;i<40;i++){
+        const flake=document.createElement('div');flake.className='wx-snowflake';
+        const sz=3+Math.random()*6;
+        flake.style.cssText=`left:${Math.random()*100}%;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*5}s;animation-duration:${3+Math.random()*4}s;opacity:${0.4+Math.random()*0.5}`;
+        fxBox.appendChild(flake);
+      }
+    } else if(bg.effect==='wx-sunny'){
+      // Sun rays
+      const rays=document.createElement('div');rays.className='wx-sun-rays';
+      fxBox.appendChild(rays);
+      for(let i=0;i<15;i++){
+        const sparkle=document.createElement('div');sparkle.className='wx-sparkle';
+        sparkle.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s`;
+        fxBox.appendChild(sparkle);
+      }
+    } else if(bg.effect==='wx-thunder'){
+      function flashLightning(){
+        if(!document.getElementById('wx-popup-overlay'))return;
+        const bolt=document.createElement('div');bolt.className='wx-lightning';
+        bolt.style.left=10+Math.random()*80+'%';
+        fxBox.appendChild(bolt);
+        setTimeout(()=>bolt.remove(),300);
+        setTimeout(flashLightning,3000+Math.random()*8000);
+      }
+      setTimeout(flashLightning,1000);
+      // Also add rain
+      for(let i=0;i<40;i++){
+        const drop=document.createElement('div');drop.className='wx-raindrop';
+        drop.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;animation-duration:${0.4+Math.random()*0.4}s;opacity:${0.2+Math.random()*0.3}`;
+        fxBox.appendChild(drop);
+      }
+    } else if(bg.effect==='wx-foggy'){
+      for(let i=0;i<4;i++){
+        const fog=document.createElement('div');fog.className='wx-fog-layer';
+        fog.style.cssText=`top:${20+i*20}%;animation-delay:${i*2}s;opacity:${0.08+Math.random()*0.1}`;
+        fxBox.appendChild(fog);
+      }
+    } else {
+      // Cloudy: floating clouds
+      for(let i=0;i<6;i++){
+        const cloud=document.createElement('div');cloud.className='wx-cloud';
+        cloud.style.cssText=`top:${10+Math.random()*40}%;animation-delay:${Math.random()*10}s;animation-duration:${15+Math.random()*15}s;opacity:${0.05+Math.random()*0.08};font-size:${40+Math.random()*60}px`;
+        cloud.textContent='☁️';
+        fxBox.appendChild(cloud);
+      }
+    }
+
+    requestAnimationFrame(()=>overlay.classList.add('open'));
+    overlay.querySelector('.wx-close').addEventListener('click',()=>closeWxPopup(overlay));
+  }
+
+  function closeWxPopup(overlay){
+    overlay.classList.remove('open');
+    overlay.classList.add('closing');
+    setTimeout(()=>overlay.remove(),400);
   }
 
   function buildAudioPanel(audible){
@@ -1266,7 +1409,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const overlay=document.createElement('div');
     overlay.id='time-popup-overlay';
     overlay.className='time-popup-overlay';
-    overlay.addEventListener('click',e=>{if(e.target===overlay)closeTimePopup(overlay)});
+    overlay.addEventListener('click',e=>{if(e.target===overlay||e.target.classList.contains('tp-fullscreen'))closeTimePopup(overlay)});
 
     const n=new Date();
     const zh=state.settings.lang==='zh';
@@ -1278,13 +1421,20 @@ document.addEventListener('DOMContentLoaded', () => {
     overlay.innerHTML=`
       <div class="tp-fullscreen">
         <button class="tp-close">&times;</button>
+        <div class="tp-aurora"></div>
+        <div class="tp-aurora tp-aurora-2"></div>
+        <div class="tp-orbs" id="tpOrbs"></div>
         <div class="tp-particles" id="tpParticles"></div>
         <div class="tp-center">
+          <div class="tp-glow-ring"></div>
           <div class="tp-time">
             <span class="tp-digit" id="tpH0">${h[0]}</span><span class="tp-digit" id="tpH1">${h[1]}</span>
             <span class="tp-colon" id="tpColon">:</span>
             <span class="tp-digit" id="tpM0">${m[0]}</span><span class="tp-digit" id="tpM1">${m[1]}</span>
-            <span class="tp-sec">${s}</span>
+            <span class="tp-sec" id="tpSec">${s}</span>
+          </div>
+          <div class="tp-progress-ring" id="tpProgressRing">
+            <svg viewBox="0 0 200 6" preserveAspectRatio="none"><rect class="tp-prog-bg" x="0" y="2" width="200" height="2" rx="1"/><rect class="tp-prog-bar" id="tpProgBar" x="0" y="0" width="0" height="6" rx="3"/></svg>
           </div>
           <div class="tp-date">${dayNames[n.getDay()]}</div>
           <div class="tp-fulldate">${fullDate}</div>
@@ -1303,20 +1453,42 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>`;
     document.body.appendChild(overlay);
 
-    // Spawn floating particles
+    // Floating orbs (large blurred circles)
+    const orbBox=overlay.querySelector('#tpOrbs');
+    const accentColors=['var(--accent)','var(--accent-light)','var(--pink)'];
+    for(let i=0;i<5;i++){
+      const orb=document.createElement('div');orb.className='tp-orb';
+      const size=60+Math.random()*120;
+      orb.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;background:${accentColors[i%3]};animation-delay:${Math.random()*8}s;animation-duration:${10+Math.random()*10}s`;
+      orbBox.appendChild(orb);
+    }
+
+    // Floating particles (small dots)
     const particleBox=overlay.querySelector('#tpParticles');
-    for(let i=0;i<20;i++){
+    for(let i=0;i<30;i++){
       const dot=document.createElement('div');dot.className='tp-particle';
-      dot.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*6}s;animation-duration:${4+Math.random()*6}s;width:${2+Math.random()*4}px;height:${2+Math.random()*4}px;opacity:${0.1+Math.random()*0.3}`;
+      dot.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*8}s;animation-duration:${3+Math.random()*7}s;width:${1+Math.random()*3}px;height:${1+Math.random()*3}px;--p-opacity:${0.15+Math.random()*0.35}`;
       particleBox.appendChild(dot);
     }
+
+    // Shooting stars
+    function spawnStar(){
+      if(!document.getElementById('time-popup-overlay'))return;
+      const star=document.createElement('div');star.className='tp-shooting-star';
+      star.style.top=Math.random()*60+'%';
+      star.style.animationDuration=(0.6+Math.random()*0.8)+'s';
+      particleBox.appendChild(star);
+      star.addEventListener('animationend',()=>star.remove());
+      setTimeout(spawnStar,2000+Math.random()*6000);
+    }
+    setTimeout(spawnStar,1000+Math.random()*3000);
 
     requestAnimationFrame(()=>overlay.classList.add('open'));
 
     overlay.querySelector('.tp-close').addEventListener('click',()=>closeTimePopup(overlay));
 
-    // Live clock with flip animation
-    const els={h0:overlay.querySelector('#tpH0'),h1:overlay.querySelector('#tpH1'),m0:overlay.querySelector('#tpM0'),m1:overlay.querySelector('#tpM1'),sec:overlay.querySelector('.tp-sec'),colon:overlay.querySelector('#tpColon')};
+    // Live clock with flip animation + progress bar
+    const els={h0:overlay.querySelector('#tpH0'),h1:overlay.querySelector('#tpH1'),m0:overlay.querySelector('#tpM0'),m1:overlay.querySelector('#tpM1'),sec:overlay.querySelector('#tpSec'),colon:overlay.querySelector('#tpColon'),progBar:overlay.querySelector('#tpProgBar')};
     let prev={h0:h[0],h1:h[1],m0:m[0],m1:m[1],s};
     const clockTimer=setInterval(()=>{
       const now=new Date();
@@ -1325,7 +1497,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if(nv!==pv){el.textContent=nv;el.classList.remove('tp-flip');void el.offsetWidth;el.classList.add('tp-flip');prev[key]=nv;}
       });
       els.sec.textContent=ns;
-      els.colon.style.opacity=now.getSeconds()%2===0?'1':'0.3';
+      els.colon.style.opacity=now.getSeconds()%2===0?'1':'0.2';
+      // progress = seconds through current minute
+      const secPct=(now.getSeconds()/60)*200;
+      els.progBar.setAttribute('width',secPct);
     },1000);
     overlay._clockTimer=clockTimer;
 
@@ -1421,7 +1596,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cached=getWeatherCache(lat,lon);
     if(cached){renderPopupWeatherData(cached,container);return}
     try{
-      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`);
+      const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=8`);
       const data=await res.json();
       setWeatherCache(lat,lon,data);
       renderPopupWeatherData(data,container);
@@ -1439,7 +1614,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let forecastHTML='';
     if(daily&&daily.time){
       const dayNames=state.settings.lang==='zh'?['周日','周一','周二','周三','周四','周五','周六']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-      for(let i=1;i<daily.time.length&&i<=4;i++){
+      for(let i=1;i<daily.time.length&&i<=6;i++){
         const d=new Date(daily.time[i]);
         const dayName=dayNames[d.getDay()];
         const fIcon=getWeatherIcon(daily.weather_code[i]);
