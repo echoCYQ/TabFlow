@@ -1894,6 +1894,7 @@ body::before {
 .td-modal-overlay.open{background:rgba(0,0,0,.6);backdrop-filter:blur(20px)}
 .td-modal-overlay.closing{background:rgba(0,0,0,0);backdrop-filter:blur(0px)}
 .td-modal-panel{
+  position:relative;
   width:860px;max-width:94vw;max-height:88vh;overflow-y:auto;
   background:var(--bg-secondary);
   border:1px solid var(--border);border-radius:28px;

@@ -1952,7 +1952,7 @@ window.TabFlowTodo = (function() {
           </div>
         </div>
       `;
-      overlay.querySelector('.td-modal').appendChild(prompt);
+      overlay.querySelector('.td-modal-panel').appendChild(prompt);
       prompt.querySelector('.td-draft-save').onclick = async () => {
         const draft = {
           id: 'draft_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
