@@ -106,6 +106,30 @@ async function closeSwitcherInTab(tabId) {
   switcherTabId = null;
 }
 
+function generateSwitchPac(switchProfile, allProfiles) {
+  function resolveProxy(profileName) {
+    if (!profileName || profileName === 'direct' || profileName === '[direct]') return 'DIRECT';
+    if (profileName === '[system]') return 'DIRECT';
+    const p = allProfiles.find(x => x.name === profileName);
+    if (!p) return 'DIRECT';
+    if (p.type === 'fixed') {
+      const s = (p.scheme || 'http').toUpperCase();
+      const prefix = s.startsWith('SOCKS') ? s : 'PROXY';
+      return `${prefix} ${p.host}:${p.port}`;
+    }
+    return 'DIRECT';
+  }
+  const rules = switchProfile.rules || [];
+  const defaultProxy = resolveProxy(switchProfile.defaultProfile);
+  let conditions = rules.map(r => {
+    const pattern = r.condition || '';
+    const proxy = resolveProxy(r.profileName);
+    const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    return `    if (/${escaped}/.test(host)) return "${proxy}";`;
+  }).join('\n');
+  return `function FindProxyForURL(url, host) {\n${conditions}\n    return "${defaultProxy}";\n}`;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'switchToTab') {
     if (switcherTabId) closeSwitcherInTab(switcherTabId);
@@ -357,6 +381,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } else {
           config = { mode: 'pac_script', pacScript: { data: profile.pacScript || '' } };
         }
+      } else if (profile.type === 'switch') {
+        const pacScript = generateSwitchPac(profile, profiles);
+        config = { mode: 'pac_script', pacScript: { data: pacScript } };
       } else {
         config = { mode: 'direct' };
       }

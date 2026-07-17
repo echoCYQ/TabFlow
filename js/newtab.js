@@ -1539,6 +1539,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="proxy-type-group" id="peditTypeGroup">
               <button class="proxy-type-btn${p.type==='fixed'?' active':''}" data-type="fixed">HTTP/SOCKS</button>
               <button class="proxy-type-btn${p.type==='pac'?' active':''}" data-type="pac">PAC</button>
+              <button class="proxy-type-btn${p.type==='switch'?' active':''}" data-type="switch">自动切换</button>
             </div>
           </div>
           <div class="proxy-dynamic-fields" id="peditFields"></div>
@@ -1552,7 +1553,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.appendChild(overlay);
 
     let selectedColor=p.color;
-    let selectedType=p.type==='pac'?'pac':'fixed';
+    let selectedType=p.type==='pac'?'pac':p.type==='switch'?'switch':'fixed';
 
     function renderFields(){
       const fields=overlay.querySelector('#peditFields');
@@ -1590,7 +1591,7 @@ document.addEventListener('DOMContentLoaded', () => {
             p.scheme=btn.dataset.type;
           };
         });
-      } else {
+      } else if(selectedType==='pac') {
         fields.innerHTML=`
           <div class="proxy-field">
             <label>PAC 文件 URL</label>
@@ -1601,6 +1602,45 @@ document.addEventListener('DOMContentLoaded', () => {
             <textarea class="proxy-textarea proxy-pac-script" id="peditPacScript" placeholder="function FindProxyForURL(url, host) {&#10;  return 'PROXY 127.0.0.1:1080';&#10;}">${esc(p.pacScript||'')}</textarea>
           </div>
         `;
+      } else {
+        const profileOptions=allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
+        const existingRules=p.rules||[];
+        fields.innerHTML=`
+          <div class="proxy-field">
+            <label>默认代理</label>
+            <select class="proxy-input" id="peditDefaultProfile">
+              <option value="direct"${(p.defaultProfile||'direct')==='direct'?' selected':''}>直连</option>
+              ${allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}"${x.name===p.defaultProfile?' selected':''}>${esc(x.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="proxy-field">
+            <label>切换规则</label>
+            <div class="proxy-rules-list" id="peditRules">
+              ${existingRules.map((r,i)=>`
+                <div class="proxy-rule-row" data-idx="${i}">
+                  <input type="text" class="proxy-input proxy-rule-condition" value="${esc(r.condition||'')}" placeholder="*.example.com" />
+                  <select class="proxy-input proxy-rule-profile">
+                    <option value="direct"${r.profileName==='direct'?' selected':''}>直连</option>
+                    ${allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}"${x.name===r.profileName?' selected':''}>${esc(x.name)}</option>`).join('')}
+                  </select>
+                  <button class="proxy-rule-del" data-idx="${i}">&times;</button>
+                </div>
+              `).join('')}
+            </div>
+            <button class="proxy-btn proxy-rule-add-btn" id="peditAddRule">+ 添加规则</button>
+          </div>
+        `;
+        fields.querySelector('#peditAddRule').onclick=()=>{
+          p.rules=p.rules||[];
+          p.rules.push({condition:'',profileName:'direct'});
+          renderFields();
+        };
+        fields.querySelectorAll('.proxy-rule-del').forEach(btn=>{
+          btn.onclick=()=>{
+            p.rules.splice(parseInt(btn.dataset.idx),1);
+            renderFields();
+          };
+        });
       }
     }
     renderFields();
@@ -1641,9 +1681,18 @@ document.addEventListener('DOMContentLoaded', () => {
         newProfile.host=overlay.querySelector('#peditHost').value.trim();
         newProfile.port=parseInt(overlay.querySelector('#peditPort').value)||1080;
         newProfile.bypassList=overlay.querySelector('#peditBypass').value.split('\n').map(s=>s.trim()).filter(Boolean);
-      } else {
+      } else if(selectedType==='pac') {
         newProfile.pacUrl=overlay.querySelector('#peditPacUrl').value.trim();
         newProfile.pacScript=overlay.querySelector('#peditPacScript').value;
+      } else if(selectedType==='switch') {
+        newProfile.defaultProfile=overlay.querySelector('#peditDefaultProfile')?.value||'direct';
+        const ruleRows=overlay.querySelectorAll('.proxy-rule-row');
+        newProfile.rules=[];
+        ruleRows.forEach(row=>{
+          const condition=row.querySelector('.proxy-rule-condition').value.trim();
+          const profileName=row.querySelector('.proxy-rule-profile').value;
+          if(condition) newProfile.rules.push({condition,profileName});
+        });
       }
 
       let newProfiles;
