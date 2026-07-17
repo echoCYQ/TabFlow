@@ -1426,6 +1426,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="proxy-header">
         <h2 class="proxy-title">代理管理</h2>
         <div class="proxy-header-actions">
+          <button class="proxy-btn proxy-export-btn" id="proxyExportBtn">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2M10 13V3M7 6l3-3 3 3"/></svg>
+            导出配置
+          </button>
           <button class="proxy-btn proxy-import-btn" id="proxyImportBtn">
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2M10 3v10M7 10l3 3 3-3"/></svg>
             导入SwitchyOmega
@@ -1450,6 +1454,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     c.querySelector('#proxyAddBtn').onclick=()=>showProxyEditor(null,profiles,c);
     c.querySelector('#proxyImportBtn').onclick=()=>importSwitchyOmega(c);
+    c.querySelector('#proxyExportBtn').onclick=()=>exportProxyProfiles(profiles);
     const discBtn=c.querySelector('#proxyDisconnect');
     if(discBtn) discBtn.onclick=async()=>{await msg({action:'clearProxy'});renderProxy(c)};
   }
@@ -1506,8 +1511,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showProxyEditor(profile,allProfiles,container){
     const isEdit=!!profile;
-    const p=profile||{id:'',name:'',color:'#7c3aed',type:'fixed',host:'',port:1080,scheme:'http',bypassList:[],pacUrl:'',pacScript:'',rules:[],defaultProfile:'direct'};
+    const p=isEdit?{...profile}:{id:'',name:'',color:'#7c3aed',type:'fixed',host:'',port:1080,scheme:'http',bypassList:[],pacUrl:'',pacScript:'',rules:[],defaultProfile:'direct'};
     const colors=['#7c3aed','#06b6d4','#f43f5e','#10b981','#f59e0b','#ec4899','#8b5cf6','#14b8a6','#ef4444','#3b82f6'];
+    if(p.color && !colors.includes(p.color)) colors.push(p.color);
 
     const overlay=document.createElement('div');
     overlay.className='proxy-editor-overlay';
@@ -1662,6 +1668,14 @@ document.addEventListener('DOMContentLoaded', () => {
       try{
         const text=await file.text();
         const data=JSON.parse(text);
+        if(data.type==='tabflow-proxy-backup'&&Array.isArray(data.profiles)){
+          const existing=await msg({action:'getProxyProfiles'});
+          const cur=existing?.profiles||[];
+          await msg({action:'saveProxyProfiles',profiles:[...cur,...data.profiles]});
+          showToast(`成功导入 ${data.profiles.length} 个代理配置`);
+          renderProxy(container);
+          return;
+        }
         const res=await msg({action:'importSwitchyOmega',data});
         if(res?.success){
           showToast(`成功导入 ${res.count} 个代理配置`);
@@ -1674,6 +1688,19 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
     input.click();
+  }
+
+  function exportProxyProfiles(profiles){
+    if(!profiles.length){showToast('暂无配置可导出','error');return}
+    const data={version:'1.0',type:'tabflow-proxy-backup',profiles,exportedAt:Date.now()};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='tabflow-proxy-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('代理配置已导出');
   }
 
   function showToast(text,type='success'){
