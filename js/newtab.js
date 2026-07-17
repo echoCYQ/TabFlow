@@ -216,14 +216,14 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showTodoToggle',s.showTodoList); syncTG('weatherRefreshGroup',String(s.weatherRefreshInterval||30));
     syncCB('autoBackupToggle',s.autoBackup);
     const abInfo=$('autoBackupInfo'); if(abInfo) abInfo.style.display=s.autoBackup?'':'none';
-    const cityDisplay=$('weatherCityDisplay');
-    if(cityDisplay)cityDisplay.textContent=s.weatherCity||t().weatherCityNone;
 
     document.querySelectorAll('.theme-card').forEach(c=>c.classList.toggle('active',c.dataset.theme===s.theme));
     document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
 
     if(s.particles)createParticles();else $('particles').innerHTML='';
     applyI18n();
+    const cityDisplay=$('weatherCityDisplay');
+    if(cityDisplay&&s.weatherCity)cityDisplay.textContent=s.weatherCity;
   }
 
   function syncTG(id,val){const el=$(id);if(!el)return;el.querySelectorAll('.stg-btn').forEach(b=>b.classList.toggle('active',b.dataset.val===val))}

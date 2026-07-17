@@ -662,6 +662,15 @@ body::before {
 .theme-preview-dots span{width:10px;height:10px;border-radius:50%}
 .theme-card-name{font-size:12px;font-weight:600;color:var(--text-primary)}
 .theme-card-sub{font-size:10px;color:var(--text-secondary)}
+.theme-card[data-theme="violet"] .theme-card-name{color:#a78bfa}
+.theme-card[data-theme="ocean"] .theme-card-name{color:#22d3ee}
+.theme-card[data-theme="rose"] .theme-card-name{color:#fb7185}
+.theme-card[data-theme="emerald"] .theme-card-name{color:#34d399}
+.theme-card[data-theme="lightViolet"] .theme-card-name{color:#7c3aed}
+.theme-card[data-theme="lightBlue"] .theme-card-name{color:#0284c7}
+.theme-card[data-theme="lightRose"] .theme-card-name{color:#e11d48}
+.theme-card[data-theme="lightEmerald"] .theme-card-name{color:#059669}
+.theme-card[data-theme="lightAmber"] .theme-card-name{color:#d97706}
 
 /* Media */
 @media(max-width:900px){
