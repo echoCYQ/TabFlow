@@ -188,6 +188,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res?.settings) Object.assign(state.settings, res.settings);
     } catch(e){}
     state.view = state.settings.defaultView || 'all';
+    if(location.hash){
+      const hv=location.hash.slice(1);
+      if(['home','all','domain','time','windows','groups','bookmarks','todo','proxy'].includes(hv)) state.view=hv;
+    }
   }
   function saveSettings() { msg({action:'setSettings',settings:state.settings}); }
 
@@ -426,6 +430,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if(state.view==='bookmarks'){
       const container=document.createElement('div');container.className='group-container';content.appendChild(container);
       renderBookmarks(container);return;
+    }
+
+    if(state.view==='proxy'){
+      const container=document.createElement('div');container.className='proxy-container';content.appendChild(container);
+      renderProxy(container);return;
     }
 
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
@@ -1402,6 +1411,279 @@ document.addEventListener('DOMContentLoaded', () => {
     for(let i=0;i<20;i++){const d=document.createElement('div');d.className='particle';d.style.left=`${Math.random()*100}%`;d.style.animationDuration=`${8+Math.random()*12}s`;d.style.animationDelay=`${Math.random()*10}s`;d.style.width=d.style.height=`${2+Math.random()*3}px`;d.style.background=cols[Math.floor(Math.random()*cols.length)]||'#8b5cf6';c.appendChild(d)}
   }
   function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+
+  /* ---- Proxy Management View ---- */
+  async function renderProxy(c){
+    const res=await msg({action:'getProxyProfiles'});
+    const profiles=res?.profiles||[];
+    const activeId=res?.active||'direct';
+    const activeProfile=profiles.find(p=>p.id===activeId);
+
+    const typeLabels={fixed:'HTTP/SOCKS',pac:'PAC',switch:'规则切换',direct:'直连',system:'系统代理'};
+    const defaultColors=['#7c3aed','#06b6d4','#f43f5e','#10b981','#f59e0b','#ec4899','#8b5cf6','#14b8a6'];
+
+    c.innerHTML=`
+      <div class="proxy-header">
+        <h2 class="proxy-title">代理管理</h2>
+        <div class="proxy-header-actions">
+          <button class="proxy-btn proxy-import-btn" id="proxyImportBtn">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2M10 3v10M7 10l3 3 3-3"/></svg>
+            导入SwitchyOmega
+          </button>
+          <button class="proxy-btn proxy-add-btn" id="proxyAddBtn">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4v12M4 10h12"/></svg>
+            添加配置
+          </button>
+        </div>
+      </div>
+      <div class="proxy-status-bar" id="proxyStatusBar">
+        <div class="proxy-status-dot" style="background:${activeProfile?activeProfile.color:'#64748b'}"></div>
+        <span class="proxy-status-name">${activeProfile?activeProfile.name:'直连 (无代理)'}</span>
+        <span class="proxy-status-type">${activeProfile?typeLabels[activeProfile.type]||activeProfile.type:'直连'}</span>
+        ${activeId!=='direct'?'<button class="proxy-disconnect-btn" id="proxyDisconnect">断开</button>':''}
+      </div>
+      <div class="proxy-grid" id="proxyGrid"></div>
+    `;
+
+    const grid=c.querySelector('#proxyGrid');
+    renderProxyCards(grid,profiles,activeId,typeLabels);
+
+    c.querySelector('#proxyAddBtn').onclick=()=>showProxyEditor(null,profiles,c);
+    c.querySelector('#proxyImportBtn').onclick=()=>importSwitchyOmega(c);
+    const discBtn=c.querySelector('#proxyDisconnect');
+    if(discBtn) discBtn.onclick=async()=>{await msg({action:'clearProxy'});renderProxy(c)};
+  }
+
+  function renderProxyCards(grid,profiles,activeId,typeLabels){
+    if(!profiles.length){
+      grid.innerHTML='<div class="proxy-empty"><div class="proxy-empty-icon">🌐</div><div class="proxy-empty-text">暂无代理配置</div><div class="proxy-empty-sub">点击"添加配置"或"导入SwitchyOmega"开始</div></div>';
+      return;
+    }
+    grid.innerHTML='';
+    profiles.forEach(p=>{
+      const isActive=p.id===activeId;
+      const card=document.createElement('div');
+      card.className='proxy-card'+(isActive?' active':'');
+      if(isActive) card.style.borderColor=p.color;
+      let detail='';
+      if(p.type==='fixed') detail=`${p.scheme||'http'}://${p.host}:${p.port}`;
+      else if(p.type==='pac') detail=p.pacUrl||'内联PAC脚本';
+      else if(p.type==='switch') detail=`${(p.rules||[]).length} 条规则`;
+      card.innerHTML=`
+        <div class="proxy-card-header">
+          <div class="proxy-card-dot" style="background:${p.color}"></div>
+          <span class="proxy-card-name">${esc(p.name)}</span>
+          <span class="proxy-type-badge">${typeLabels[p.type]||p.type}</span>
+        </div>
+        <div class="proxy-card-detail">${esc(detail)}</div>
+        ${p.type==='fixed'&&p.bypassList&&p.bypassList.length?`<div class="proxy-card-bypass">绕过: ${p.bypassList.length} 条规则</div>`:''}
+        <div class="proxy-card-actions">
+          <button class="proxy-card-btn proxy-activate-btn${isActive?' active':''}">${isActive?'✓ 已启用':'启用'}</button>
+          <button class="proxy-card-btn proxy-edit-btn">编辑</button>
+          <button class="proxy-card-btn proxy-delete-btn">删除</button>
+        </div>
+      `;
+      card.querySelector('.proxy-activate-btn').onclick=async()=>{
+        await msg({action:'setActiveProxy',profileId:p.id});
+        const container=card.closest('.proxy-container');
+        renderProxy(container);
+      };
+      card.querySelector('.proxy-edit-btn').onclick=()=>{
+        const container=card.closest('.proxy-container');
+        showProxyEditor(p,profiles,container);
+      };
+      card.querySelector('.proxy-delete-btn').onclick=async()=>{
+        if(!confirm(`确定删除代理配置 "${p.name}"？`)) return;
+        const newProfiles=profiles.filter(x=>x.id!==p.id);
+        await msg({action:'saveProxyProfiles',profiles:newProfiles});
+        if(p.id===activeId) await msg({action:'clearProxy'});
+        const container=card.closest('.proxy-container');
+        renderProxy(container);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function showProxyEditor(profile,allProfiles,container){
+    const isEdit=!!profile;
+    const p=profile||{id:'',name:'',color:'#7c3aed',type:'fixed',host:'',port:1080,scheme:'http',bypassList:[],pacUrl:'',pacScript:'',rules:[],defaultProfile:'direct'};
+    const colors=['#7c3aed','#06b6d4','#f43f5e','#10b981','#f59e0b','#ec4899','#8b5cf6','#14b8a6','#ef4444','#3b82f6'];
+
+    const overlay=document.createElement('div');
+    overlay.className='proxy-editor-overlay';
+    overlay.innerHTML=`
+      <div class="proxy-editor">
+        <div class="proxy-editor-header">
+          <h3>${isEdit?'编辑代理配置':'添加代理配置'}</h3>
+          <button class="proxy-editor-close">&times;</button>
+        </div>
+        <div class="proxy-editor-body">
+          <div class="proxy-field">
+            <label>配置名称</label>
+            <input type="text" class="proxy-input" id="peditName" value="${esc(p.name)}" placeholder="我的代理" />
+          </div>
+          <div class="proxy-field">
+            <label>颜色</label>
+            <div class="proxy-color-picker" id="peditColors">
+              ${colors.map(c=>`<span class="proxy-color-dot${c===p.color?' active':''}" data-color="${c}" style="background:${c}"></span>`).join('')}
+            </div>
+          </div>
+          <div class="proxy-field">
+            <label>代理类型</label>
+            <div class="proxy-type-group" id="peditTypeGroup">
+              <button class="proxy-type-btn${p.type==='fixed'?' active':''}" data-type="fixed">HTTP/SOCKS</button>
+              <button class="proxy-type-btn${p.type==='pac'?' active':''}" data-type="pac">PAC</button>
+            </div>
+          </div>
+          <div class="proxy-dynamic-fields" id="peditFields"></div>
+          <div class="proxy-editor-footer">
+            <button class="proxy-btn proxy-cancel-btn" id="peditCancel">取消</button>
+            <button class="proxy-btn proxy-save-btn" id="peditSave">保存</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    let selectedColor=p.color;
+    let selectedType=p.type==='pac'?'pac':'fixed';
+
+    function renderFields(){
+      const fields=overlay.querySelector('#peditFields');
+      if(selectedType==='fixed'){
+        fields.innerHTML=`
+          <div class="proxy-field">
+            <label>协议</label>
+            <div class="proxy-type-group" id="peditScheme">
+              <button class="proxy-type-btn${(p.scheme||'http')==='http'?' active':''}" data-type="http">HTTP</button>
+              <button class="proxy-type-btn${p.scheme==='https'?' active':''}" data-type="https">HTTPS</button>
+              <button class="proxy-type-btn${p.scheme==='socks4'?' active':''}" data-type="socks4">SOCKS4</button>
+              <button class="proxy-type-btn${p.scheme==='socks5'?' active':''}" data-type="socks5">SOCKS5</button>
+            </div>
+          </div>
+          <div class="proxy-field-row">
+            <div class="proxy-field" style="flex:3">
+              <label>服务器地址</label>
+              <input type="text" class="proxy-input" id="peditHost" value="${esc(p.host)}" placeholder="127.0.0.1" />
+            </div>
+            <div class="proxy-field" style="flex:1">
+              <label>端口</label>
+              <input type="number" class="proxy-input" id="peditPort" value="${p.port||1080}" placeholder="1080" />
+            </div>
+          </div>
+          <div class="proxy-field">
+            <label>绕过列表 (每行一个)</label>
+            <textarea class="proxy-textarea" id="peditBypass" placeholder="localhost&#10;127.0.0.1&#10;*.local">${(p.bypassList||[]).join('\n')}</textarea>
+          </div>
+        `;
+        const schemeGroup=fields.querySelector('#peditScheme');
+        schemeGroup.querySelectorAll('.proxy-type-btn').forEach(btn=>{
+          btn.onclick=()=>{
+            schemeGroup.querySelectorAll('.proxy-type-btn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            p.scheme=btn.dataset.type;
+          };
+        });
+      } else {
+        fields.innerHTML=`
+          <div class="proxy-field">
+            <label>PAC 文件 URL</label>
+            <input type="text" class="proxy-input" id="peditPacUrl" value="${esc(p.pacUrl||'')}" placeholder="https://example.com/proxy.pac" />
+          </div>
+          <div class="proxy-field">
+            <label>或者 PAC 脚本内容</label>
+            <textarea class="proxy-textarea proxy-pac-script" id="peditPacScript" placeholder="function FindProxyForURL(url, host) {&#10;  return 'PROXY 127.0.0.1:1080';&#10;}">${esc(p.pacScript||'')}</textarea>
+          </div>
+        `;
+      }
+    }
+    renderFields();
+
+    overlay.querySelector('#peditColors').onclick=e=>{
+      const dot=e.target.closest('.proxy-color-dot');
+      if(!dot) return;
+      overlay.querySelectorAll('.proxy-color-dot').forEach(d=>d.classList.remove('active'));
+      dot.classList.add('active');
+      selectedColor=dot.dataset.color;
+    };
+
+    overlay.querySelector('#peditTypeGroup').querySelectorAll('.proxy-type-btn').forEach(btn=>{
+      btn.onclick=()=>{
+        overlay.querySelector('#peditTypeGroup').querySelectorAll('.proxy-type-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedType=btn.dataset.type;
+        renderFields();
+      };
+    });
+
+    const closeEditor=()=>{overlay.classList.add('closing');setTimeout(()=>overlay.remove(),200)};
+    overlay.querySelector('.proxy-editor-close').onclick=closeEditor;
+    overlay.querySelector('#peditCancel').onclick=closeEditor;
+    overlay.onclick=e=>{if(e.target===overlay)closeEditor()};
+
+    overlay.querySelector('#peditSave').onclick=async()=>{
+      const name=overlay.querySelector('#peditName').value.trim();
+      if(!name){overlay.querySelector('#peditName').style.borderColor='#f43f5e';return}
+
+      const newProfile={
+        id:isEdit?p.id:('proxy_'+Date.now()+'_'+Math.random().toString(36).slice(2,6)),
+        name, color:selectedColor, type:selectedType
+      };
+      if(selectedType==='fixed'){
+        const schemeBtn=overlay.querySelector('#peditScheme .proxy-type-btn.active');
+        newProfile.scheme=schemeBtn?schemeBtn.dataset.type:'http';
+        newProfile.host=overlay.querySelector('#peditHost').value.trim();
+        newProfile.port=parseInt(overlay.querySelector('#peditPort').value)||1080;
+        newProfile.bypassList=overlay.querySelector('#peditBypass').value.split('\n').map(s=>s.trim()).filter(Boolean);
+      } else {
+        newProfile.pacUrl=overlay.querySelector('#peditPacUrl').value.trim();
+        newProfile.pacScript=overlay.querySelector('#peditPacScript').value;
+      }
+
+      let newProfiles;
+      if(isEdit){
+        newProfiles=allProfiles.map(x=>x.id===p.id?newProfile:x);
+      } else {
+        newProfiles=[...allProfiles,newProfile];
+      }
+      await msg({action:'saveProxyProfiles',profiles:newProfiles});
+      closeEditor();
+      renderProxy(container);
+    };
+  }
+
+  function importSwitchyOmega(container){
+    const input=document.createElement('input');
+    input.type='file';
+    input.accept='.json,.bak';
+    input.onchange=async e=>{
+      const file=e.target.files[0];
+      if(!file) return;
+      try{
+        const text=await file.text();
+        const data=JSON.parse(text);
+        const res=await msg({action:'importSwitchyOmega',data});
+        if(res?.success){
+          showToast(`成功导入 ${res.count} 个代理配置`);
+          renderProxy(container);
+        } else {
+          showToast('导入失败','error');
+        }
+      } catch(err){
+        showToast('文件解析失败: '+err.message,'error');
+      }
+    };
+    input.click();
+  }
+
+  function showToast(text,type='success'){
+    const toast=document.createElement('div');
+    toast.className='proxy-toast'+(type==='error'?' error':'');
+    toast.textContent=text;
+    document.body.appendChild(toast);
+    requestAnimationFrame(()=>toast.classList.add('show'));
+    setTimeout(()=>{toast.classList.remove('show');setTimeout(()=>toast.remove(),300)},2500);
+  }
 
   /* ---- Time popup with weather ---- */
   function showTimePopup(){

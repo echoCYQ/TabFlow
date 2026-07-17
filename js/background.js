@@ -313,6 +313,100 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+
+  if (message.action === 'getProxyProfiles') {
+    chrome.storage.local.get(['tf_proxy_profiles', 'tf_proxy_active']).then(data => {
+      sendResponse({ profiles: data.tf_proxy_profiles || [], active: data.tf_proxy_active || 'direct' });
+    });
+    return true;
+  }
+  if (message.action === 'saveProxyProfiles') {
+    chrome.storage.local.set({ tf_proxy_profiles: message.profiles });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'setActiveProxy') {
+    const profileId = message.profileId;
+    if (profileId === 'direct') {
+      chrome.proxy.settings.clear({ scope: 'regular' }, () => {
+        chrome.storage.local.set({ tf_proxy_active: 'direct' });
+        sendResponse({ success: true });
+      });
+      return true;
+    }
+    if (profileId === 'system') {
+      chrome.proxy.settings.set({ value: { mode: 'system' }, scope: 'regular' }, () => {
+        chrome.storage.local.set({ tf_proxy_active: 'system' });
+        sendResponse({ success: true });
+      });
+      return true;
+    }
+    chrome.storage.local.get('tf_proxy_profiles').then(data => {
+      const profiles = data.tf_proxy_profiles || [];
+      const profile = profiles.find(p => p.id === profileId);
+      let config;
+      if (!profile || profile.type === 'direct') {
+        config = { mode: 'direct' };
+      } else if (profile.type === 'fixed') {
+        config = { mode: 'fixed_servers', rules: { singleProxy: { scheme: profile.scheme || 'http', host: profile.host, port: parseInt(profile.port) } } };
+        if (profile.bypassList && profile.bypassList.length) {
+          config.rules.bypassList = profile.bypassList;
+        }
+      } else if (profile.type === 'pac') {
+        if (profile.pacUrl) {
+          config = { mode: 'pac_script', pacScript: { url: profile.pacUrl } };
+        } else {
+          config = { mode: 'pac_script', pacScript: { data: profile.pacScript || '' } };
+        }
+      } else {
+        config = { mode: 'direct' };
+      }
+      chrome.proxy.settings.set({ value: config, scope: 'regular' }, () => {
+        chrome.storage.local.set({ tf_proxy_active: profileId || 'direct' });
+        sendResponse({ success: true });
+      });
+    });
+    return true;
+  }
+  if (message.action === 'clearProxy') {
+    chrome.proxy.settings.clear({ scope: 'regular' }, () => {
+      chrome.storage.local.set({ tf_proxy_active: 'direct' });
+      sendResponse({ success: true });
+    });
+    return true;
+  }
+  if (message.action === 'importSwitchyOmega') {
+    const backup = message.data;
+    const profiles = [];
+    for (const key of Object.keys(backup)) {
+      if (!key.startsWith('+')) continue;
+      const p = backup[key];
+      if (!p || !p.profileType) continue;
+      if (p.name && p.name.startsWith('[')) continue;
+      const base = { id: 'sw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8), name: p.name || key.slice(1), color: p.color || '#7c3aed' };
+      if (p.profileType === 'FixedProfile') {
+        const fp = p.fallbackProxy || {};
+        profiles.push({ ...base, type: 'fixed', host: fp.host || '', port: fp.port || 0, scheme: fp.scheme || 'http', bypassList: (p.bypassList || []).map(b => b.pattern || b).filter(Boolean) });
+      } else if (p.profileType === 'PacProfile') {
+        profiles.push({ ...base, type: 'pac', pacUrl: p.pacUrl || '', pacScript: p.pacScript || '' });
+      } else if (p.profileType === 'SwitchProfile') {
+        profiles.push({ ...base, type: 'switch', rules: (p.rules || []).map(r => ({ condition: r.condition?.pattern || '', profileName: r.profileName || '' })), defaultProfile: p.defaultProfileName || 'direct' });
+      }
+    }
+    chrome.storage.local.get('tf_proxy_profiles').then(data => {
+      const existing = data.tf_proxy_profiles || [];
+      chrome.storage.local.set({ tf_proxy_profiles: [...existing, ...profiles] });
+      sendResponse({ success: true, count: profiles.length });
+    });
+    return true;
+  }
+  if (message.action === 'openTabFlow') {
+    chrome.tabs.create({ url: 'newtab.html' });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'openProxyView') {
+    chrome.tabs.create({ url: 'newtab.html#proxy' });
+    sendResponse({ success: true });
+  }
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
@@ -329,5 +423,3 @@ chrome.alarms.onAlarm.addListener(alarm => {
     }
   });
 });
-
-chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: 'newtab.html' }));

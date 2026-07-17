@@ -2558,3 +2558,79 @@ body::before {
   .td-ana-hero{flex-direction:column;gap:12px;padding:12px}
   .td-ana-hero-cards{flex-wrap:wrap}
 }
+
+/* ===== Proxy Management ===== */
+.proxy-container{padding:24px;max-width:1200px;margin:0 auto}
+.proxy-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.proxy-title{font-size:1.4rem;font-weight:700;color:var(--text)}
+.proxy-header-actions{display:flex;gap:10px}
+.proxy-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius);border:1px solid var(--w-08);background:var(--card);color:var(--text);cursor:pointer;font-size:.85rem;transition:all .2s}
+.proxy-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.proxy-btn svg{flex-shrink:0}
+.proxy-add-btn{background:var(--accent);color:#fff;border-color:var(--accent)}
+.proxy-add-btn:hover{filter:brightness(1.15)}
+
+.proxy-status-bar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--card);border-radius:var(--radius);margin-bottom:20px;border:1px solid var(--w-08)}
+.proxy-status-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;box-shadow:0 0 8px currentColor}
+.proxy-status-name{font-weight:600;font-size:1rem;color:var(--text)}
+.proxy-status-type{font-size:.8rem;color:var(--sub);padding:2px 8px;background:var(--w-04);border-radius:10px}
+.proxy-disconnect-btn{margin-left:auto;padding:6px 14px;border-radius:var(--radius);border:1px solid #f43f5e;color:#f43f5e;background:transparent;cursor:pointer;font-size:.8rem;transition:all .2s}
+.proxy-disconnect-btn:hover{background:#f43f5e;color:#fff}
+
+.proxy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.proxy-card{background:var(--card);border-radius:var(--radius);padding:18px;border:2px solid var(--w-06);transition:all .25s;position:relative}
+.proxy-card:hover{border-color:var(--w-10);transform:translateY(-2px);box-shadow:0 8px 24px var(--w-06)}
+.proxy-card.active{box-shadow:0 0 20px var(--w-08)}
+.proxy-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.proxy-card-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.proxy-card-name{font-weight:600;font-size:.95rem;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proxy-type-badge{font-size:.7rem;padding:2px 8px;border-radius:10px;background:var(--accent);color:#fff;font-weight:500;white-space:nowrap}
+.proxy-card-detail{font-size:.82rem;color:var(--sub);margin-bottom:6px;font-family:monospace;word-break:break-all}
+.proxy-card-bypass{font-size:.75rem;color:var(--sub);opacity:.7;margin-bottom:8px}
+.proxy-card-actions{display:flex;gap:8px;margin-top:12px}
+.proxy-card-btn{padding:6px 14px;border-radius:var(--radius);border:1px solid var(--w-08);background:transparent;color:var(--text);cursor:pointer;font-size:.8rem;transition:all .2s}
+.proxy-card-btn:hover{background:var(--w-06)}
+.proxy-activate-btn{border-color:var(--accent);color:var(--accent)}
+.proxy-activate-btn:hover{background:var(--accent);color:#fff}
+.proxy-activate-btn.active{background:var(--accent);color:#fff;cursor:default}
+.proxy-delete-btn:hover{background:#f43f5e;color:#fff;border-color:#f43f5e}
+
+.proxy-empty{text-align:center;padding:60px 20px;grid-column:1/-1}
+.proxy-empty-icon{font-size:3rem;margin-bottom:12px}
+.proxy-empty-text{font-size:1.1rem;color:var(--text);font-weight:600;margin-bottom:6px}
+.proxy-empty-sub{font-size:.85rem;color:var(--sub)}
+
+/* Proxy Editor Modal */
+.proxy-editor-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);z-index:9000;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease}
+.proxy-editor-overlay.closing{animation:fadeOut .2s ease forwards}
+.proxy-editor{background:var(--card);border-radius:var(--radius-lg,16px);padding:0;width:90%;max-width:520px;max-height:85vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,.4);border:1px solid var(--w-08)}
+.proxy-editor-header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--w-06)}
+.proxy-editor-header h3{font-size:1.1rem;font-weight:700;color:var(--text);margin:0}
+.proxy-editor-close{width:32px;height:32px;border-radius:50%;border:none;background:var(--w-06);color:var(--text);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.proxy-editor-close:hover{background:var(--accent);color:#fff}
+.proxy-editor-body{padding:20px 24px}
+.proxy-field{margin-bottom:16px}
+.proxy-field label{display:block;font-size:.82rem;font-weight:600;color:var(--sub);margin-bottom:6px}
+.proxy-field-row{display:flex;gap:12px}
+.proxy-input{width:100%;padding:10px 14px;border-radius:var(--radius);border:1px solid var(--w-08);background:var(--bg);color:var(--text);font-size:.9rem;outline:none;transition:border-color .2s;box-sizing:border-box}
+.proxy-input:focus{border-color:var(--accent)}
+.proxy-textarea{width:100%;padding:10px 14px;border-radius:var(--radius);border:1px solid var(--w-08);background:var(--bg);color:var(--text);font-size:.85rem;outline:none;min-height:80px;resize:vertical;font-family:monospace;transition:border-color .2s;box-sizing:border-box}
+.proxy-textarea:focus{border-color:var(--accent)}
+.proxy-pac-script{min-height:120px}
+.proxy-color-picker{display:flex;gap:8px;flex-wrap:wrap}
+.proxy-color-dot{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:all .2s;box-sizing:border-box}
+.proxy-color-dot:hover{transform:scale(1.15)}
+.proxy-color-dot.active{border-color:var(--text);box-shadow:0 0 0 2px var(--bg),0 0 0 4px currentColor}
+.proxy-type-group{display:flex;gap:6px;flex-wrap:wrap}
+.proxy-type-btn{padding:8px 16px;border-radius:var(--radius);border:1px solid var(--w-08);background:transparent;color:var(--text);cursor:pointer;font-size:.85rem;transition:all .2s}
+.proxy-type-btn:hover{border-color:var(--accent)}
+.proxy-type-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.proxy-editor-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:16px;border-top:1px solid var(--w-06)}
+.proxy-cancel-btn{background:var(--w-06)}
+.proxy-save-btn{background:var(--accent);color:#fff;border-color:var(--accent)}
+.proxy-save-btn:hover{filter:brightness(1.15)}
+
+/* Proxy Toast */
+.proxy-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);padding:12px 24px;background:var(--accent);color:#fff;border-radius:var(--radius);font-size:.9rem;z-index:9999;opacity:0;transition:all .3s ease;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.proxy-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.proxy-toast.error{background:#f43f5e}
