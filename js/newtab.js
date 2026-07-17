@@ -400,6 +400,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);return}
         const todoModal=document.querySelector('.td-modal-overlay');
         if(todoModal){const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click();return}
+        const lightbox=document.querySelector('.td-lightbox-overlay');
+        if(lightbox){lightbox.remove();return}
+        const drill=document.querySelector('.td-drill-overlay');
+        if(drill){drill.remove();return}
+        const timePopup=document.getElementById('time-popup-overlay');
+        if(timePopup){closeTimePopup(timePopup);return}
         const wxPopup=document.querySelector('.wx-popup-overlay');
         if(wxPopup){closeWxPopup(wxPopup);return}
         const settings=$('settingsOverlay');
