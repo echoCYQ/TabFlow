@@ -108,7 +108,8 @@ document.addEventListener('DOMContentLoaded', () => {
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
-    weatherRefreshInterval:30, showTodoList:true
+    weatherRefreshInterval:30, showTodoList:true,
+    autoBackup:false
   };
 
   const state = {
@@ -213,6 +214,8 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showSeconds',s.showSeconds); syncCB('showDateToggle',s.showDate);
     syncCB('showWeatherToggle',s.showWeather); syncCB('showTodayStatsToggle',s.showTodayStats); syncCB('showAudioPanelToggle',s.showAudioPanel);
     syncCB('showTodoToggle',s.showTodoList); syncTG('weatherRefreshGroup',String(s.weatherRefreshInterval||30));
+    syncCB('autoBackupToggle',s.autoBackup);
+    const abInfo=$('autoBackupInfo'); if(abInfo) abInfo.style.display=s.autoBackup?'':'none';
     const cityDisplay=$('weatherCityDisplay');
     if(cityDisplay)cityDisplay.textContent=s.weatherCity||t().weatherCityNone;
 
@@ -303,6 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showTodayStatsToggle',v=>{state.settings.showTodayStats=v;applyAndSave();render()});
     bindCB('showAudioPanelToggle',v=>{state.settings.showAudioPanel=v;applyAndSave();render()});
     bindCB('showTodoToggle',v=>{state.settings.showTodoList=v;applyAndSave();render()});
+    bindCB('autoBackupToggle',v=>{state.settings.autoBackup=v;applyAndSave();msg({action:v?'enableAutoBackup':'disableAutoBackup'});const info=document.getElementById('autoBackupInfo');if(info)info.style.display=v?'flex':'none'});
     bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
 
     const weatherCityDisplay=$('weatherCityDisplay');

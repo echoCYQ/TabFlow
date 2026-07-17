@@ -1299,8 +1299,74 @@ window.TabFlowTodo = (function() {
     parent.appendChild(empty);
   }
 
+  /* ---- Render: Drafts Section ---- */
+  async function renderDraftsSection(page, pageContainer) {
+    const res = await _msg({ action: 'getDrafts' });
+    const drafts = res?.drafts || [];
+    if (!drafts.length) return;
+
+    const zh = _state.settings.lang === 'zh';
+    const section = document.createElement('div');
+    section.className = 'td-drafts-section';
+    section.innerHTML = `
+      <div class="td-drafts-header" id="tdDraftsToggle">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v3H4zM5 7v7a1 1 0 001 1h8a1 1 0 001-1V7M8 10h4"/></svg>
+        <span>${zh ? '草稿箱' : 'Drafts'}</span>
+        <span class="td-drafts-count">${drafts.length}</span>
+        <svg class="td-drafts-arrow" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4"/></svg>
+      </div>
+      <div class="td-drafts-list" id="tdDraftsList"></div>
+    `;
+
+    const list = section.querySelector('#tdDraftsList');
+    const toggle = section.querySelector('#tdDraftsToggle');
+    toggle.onclick = () => section.classList.toggle('expanded');
+
+    drafts.forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'td-draft-card';
+      const ago = formatTimeAgo(d.savedAt, zh);
+      card.innerHTML = `
+        <div class="td-draft-card-body">
+          <div class="td-draft-card-title">${_esc(d.title || (zh ? '无标题' : 'Untitled'))}</div>
+          ${d.desc ? `<div class="td-draft-card-desc">${_esc(d.desc.slice(0, 60))}${d.desc.length > 60 ? '...' : ''}</div>` : ''}
+          <div class="td-draft-card-meta">
+            <span class="td-draft-card-type">${_esc(d.type || '其他')}</span>
+            <span class="td-draft-card-time">${ago}</span>
+          </div>
+        </div>
+        <div class="td-draft-card-actions">
+          <button class="td-draft-card-btn td-draft-resume">${zh ? '继续编辑' : 'Resume'}</button>
+          <button class="td-draft-card-btn td-draft-remove">${zh ? '删除' : 'Delete'}</button>
+        </div>
+      `;
+      card.querySelector('.td-draft-resume').onclick = async () => {
+        await _msg({ action: 'deleteDraft', draftId: d.id });
+        showTodoModal(null, pageContainer, null, d);
+      };
+      card.querySelector('.td-draft-remove').onclick = async () => {
+        await _msg({ action: 'deleteDraft', draftId: d.id });
+        renderTodoPage(pageContainer);
+      };
+      list.appendChild(card);
+    });
+
+    page.appendChild(section);
+  }
+
+  function formatTimeAgo(ts, zh) {
+    const diff = Date.now() - ts;
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return zh ? '刚刚' : 'Just now';
+    if (mins < 60) return zh ? `${mins}分钟前` : `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return zh ? `${hours}小时前` : `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return zh ? `${days}天前` : `${days}d ago`;
+  }
+
   /* ---- Render: Main Todo Page ---- */
-  function renderTodoPage(container) {
+  async function renderTodoPage(container) {
     if (container._dropdownHandler) {
       document.removeEventListener('click', container._dropdownHandler);
     }
@@ -1366,6 +1432,7 @@ window.TabFlowTodo = (function() {
       renderStatsBar(page);
       renderToolbar(page, container);
       renderActionsBar(page, container);
+      await renderDraftsSection(page, container);
 
       const filtered = getFilteredTodos();
       const sorted = getSortedTodos(filtered);
@@ -1508,13 +1575,14 @@ window.TabFlowTodo = (function() {
   }
 
   /* ---- Modal: Add/Edit Todo ---- */
-  function showTodoModal(todo, pageContainer, defaultParentId) {
+  function showTodoModal(todo, pageContainer, defaultParentId, draftData) {
     const isEdit = !!todo;
     const zh = _state.settings.lang === 'zh';
     const overlay = document.createElement('div');
     overlay.className = 'td-modal-overlay';
 
     const data = isEdit ? { ...todo, tags:[...(todo.tags||[])], subtasks:(todo.subtasks||[]).map(s=>({...s})), attachments:[...(todo.attachments||[])] }
+      : draftData ? { ...draftData, tags:[...(draftData.tags||[])], subtasks:(draftData.subtasks||[]).map(s=>({...s})), attachments:[] }
       : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:null, remindAt:null, repeat:'none', parentId: defaultParentId || null, tags:[], subtasks:[], attachments:[] };
 
     overlay.innerHTML = `
@@ -1866,9 +1934,45 @@ window.TabFlowTodo = (function() {
       revokeImageUrls();
       setTimeout(() => overlay.remove(), 400);
     }
-    overlay.querySelector('.td-modal-close').addEventListener('click', closeModal);
-    overlay.querySelector('.td-btn-cancel').addEventListener('click', closeModal);
-    overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+    function tryClose() {
+      if (isEdit) { closeModal(); return; }
+      const title = overlay.querySelector('#tdTitle')?.value?.trim() || '';
+      const desc = overlay.querySelector('#tdDesc')?.value?.trim() || '';
+      const hasContent = title || desc || data.tags.length || data.subtasks.length;
+      if (!hasContent) { closeModal(); return; }
+      const prompt = document.createElement('div');
+      prompt.className = 'td-draft-prompt';
+      prompt.innerHTML = `
+        <div class="td-draft-prompt-card">
+          <div class="td-draft-prompt-text">内容未保存，是否保存至草稿箱？</div>
+          <div class="td-draft-prompt-actions">
+            <button class="td-draft-btn td-draft-save">保存草稿</button>
+            <button class="td-draft-btn td-draft-discard">不保存</button>
+            <button class="td-draft-btn td-draft-continue">继续编辑</button>
+          </div>
+        </div>
+      `;
+      overlay.querySelector('.td-modal').appendChild(prompt);
+      prompt.querySelector('.td-draft-save').onclick = async () => {
+        const draft = {
+          id: 'draft_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+          title, desc,
+          type: data.type, priority: data.priority, color: data.color,
+          dueDate: data.dueDate, remindAt: data.remindAt, repeat: data.repeat,
+          parentId: data.parentId, tags: [...data.tags],
+          subtasks: data.subtasks.map(s => ({...s})),
+          savedAt: Date.now()
+        };
+        await _msg({ action: 'saveDraft', draft });
+        closeModal();
+        if (pageContainer) renderTodoPage(pageContainer);
+      };
+      prompt.querySelector('.td-draft-discard').onclick = () => closeModal();
+      prompt.querySelector('.td-draft-continue').onclick = () => prompt.remove();
+    }
+    overlay.querySelector('.td-modal-close').addEventListener('click', tryClose);
+    overlay.querySelector('.td-btn-cancel').addEventListener('click', tryClose);
+    overlay.addEventListener('click', e => { if (e.target === overlay) tryClose(); });
 
     // Save
     overlay.querySelector('.td-btn-save').addEventListener('click', async () => {

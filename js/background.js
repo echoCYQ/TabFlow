@@ -434,9 +434,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.tabs.create({ url: 'newtab.html#proxy' });
     sendResponse({ success: true });
   }
+  if (message.action === 'getDrafts') {
+    chrome.storage.local.get('tf_todo_drafts').then(data => {
+      sendResponse({ drafts: data.tf_todo_drafts || [] });
+    });
+    return true;
+  }
+  if (message.action === 'saveDraft') {
+    chrome.storage.local.get('tf_todo_drafts').then(data => {
+      const drafts = data.tf_todo_drafts || [];
+      drafts.unshift(message.draft);
+      chrome.storage.local.set({ tf_todo_drafts: drafts });
+      sendResponse({ success: true });
+    });
+    return true;
+  }
+  if (message.action === 'deleteDraft') {
+    chrome.storage.local.get('tf_todo_drafts').then(data => {
+      const drafts = (data.tf_todo_drafts || []).filter(d => d.id !== message.draftId);
+      chrome.storage.local.set({ tf_todo_drafts: drafts });
+      sendResponse({ success: true });
+    });
+    return true;
+  }
+  if (message.action === 'enableAutoBackup') {
+    chrome.alarms.create('auto_daily_backup', { periodInMinutes: 1440 });
+    runAutoBackup();
+    sendResponse({ success: true });
+  }
+  if (message.action === 'disableAutoBackup') {
+    chrome.alarms.clear('auto_daily_backup');
+    sendResponse({ success: true });
+  }
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === 'auto_daily_backup') {
+    runAutoBackup();
+    return;
+  }
   if (!alarm.name.startsWith('todo_remind_')) return;
   const todoId = alarm.name.replace('todo_remind_', '');
   chrome.storage.local.get('tf_todos_v2').then(data => {
@@ -449,4 +485,33 @@ chrome.alarms.onAlarm.addListener(alarm => {
       });
     }
   });
+});
+
+function runAutoBackup() {
+  chrome.storage.local.get(null).then(allData => {
+    const exportObj = { version: '2.3', type: 'tabflow-full-backup', data: allData, exportedAt: Date.now(), autoBackup: true };
+    const json = JSON.stringify(exportObj, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const reader = new FileReader();
+    reader.onload = () => {
+      chrome.downloads.download({
+        url: reader.result,
+        filename: 'TabFlow/tabflow-auto-backup.json',
+        conflictAction: 'overwrite',
+        saveAs: false
+      }, () => {
+        console.log('[TabFlow] Auto backup completed');
+      });
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+chrome.storage.local.get('tabflow_settings').then(data => {
+  const s = data.tabflow_settings || {};
+  if (s.autoBackup) {
+    chrome.alarms.get('auto_daily_backup', alarm => {
+      if (!alarm) chrome.alarms.create('auto_daily_backup', { periodInMinutes: 1440 });
+    });
+  }
 });

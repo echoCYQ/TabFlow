@@ -370,6 +370,13 @@
             <label class="settings-label" data-i18n="sBackupImport">还原全部数据</label>
             <button class="stg-btn" id="importAllDataBtn" data-i18n="sBackupImportBtn">选择备份文件</button>
           </div>
+          <div class="settings-row">
+            <label class="settings-label">每日自动备份</label>
+            <label class="settings-switch"><input type="checkbox" id="autoBackupToggle"/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row" id="autoBackupInfo" style="display:none">
+            <label class="settings-label" style="font-size:.75rem;color:var(--sub)">备份保存至下载目录 TabFlow/tabflow-auto-backup.json</label>
+          </div>
         </div>
 
       </div>

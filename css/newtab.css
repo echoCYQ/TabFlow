@@ -2646,3 +2646,39 @@ body::before {
 .proxy-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);padding:12px 24px;background:var(--accent);color:#fff;border-radius:var(--radius);font-size:.9rem;z-index:9999;opacity:0;transition:all .3s ease;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .proxy-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .proxy-toast.error{background:#f43f5e}
+
+/* Todo Drafts Section */
+.td-drafts-section{margin-bottom:16px}
+.td-drafts-header{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--w-04);border-radius:var(--radius);cursor:pointer;user-select:none;transition:background .2s}
+.td-drafts-header:hover{background:var(--w-06)}
+.td-drafts-header svg{color:var(--sub);flex-shrink:0}
+.td-drafts-header span{font-size:.9rem;color:var(--sub);font-weight:500}
+.td-drafts-count{background:var(--accent);color:#fff;font-size:.7rem;padding:1px 7px;border-radius:10px;font-weight:600;min-width:18px;text-align:center}
+.td-drafts-arrow{margin-left:auto;color:var(--sub);transition:transform .3s;font-size:.75rem}
+.td-drafts-arrow.open{transform:rotate(180deg)}
+.td-drafts-list{display:none;padding:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.td-drafts-list.collapsed{display:none}
+.td-draft-card{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--w-04);border-radius:var(--radius);border:1px solid var(--w-06);transition:all .2s}
+.td-draft-card:hover{background:var(--w-06);border-color:var(--w-08)}
+.td-draft-card-body{flex:1;min-width:0}
+.td-draft-card-title{font-size:.88rem;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-draft-card-desc{font-size:.78rem;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-draft-card-meta{display:flex;align-items:center;gap:8px;margin-top:4px}
+.td-draft-card-type{font-size:.7rem;padding:1px 6px;border-radius:4px;background:var(--w-06);color:var(--sub)}
+.td-draft-card-time{font-size:.7rem;color:var(--w-20)}
+.td-draft-card-actions{display:flex;gap:4px;flex-shrink:0}
+.td-draft-card-btn{padding:4px 10px;font-size:.78rem;border:1px solid var(--w-08);border-radius:6px;background:transparent;color:var(--sub);cursor:pointer;transition:all .2s}
+.td-draft-card-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.td-draft-card-btn.del:hover{background:#f43f5e;border-color:#f43f5e}
+
+/* Todo Draft Prompt */
+.td-draft-prompt{position:absolute;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;z-index:10;animation:fadeIn .2s ease}
+.td-draft-prompt-card{background:var(--card);border:1px solid var(--w-08);border-radius:var(--radius);padding:24px 28px;text-align:center;max-width:320px;width:90%}
+.td-draft-prompt-text{font-size:.95rem;color:var(--fg);margin-bottom:18px;line-height:1.5}
+.td-draft-prompt-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.td-draft-btn{padding:8px 16px;border-radius:8px;border:1px solid var(--w-08);background:transparent;color:var(--sub);cursor:pointer;font-size:.85rem;transition:all .2s}
+.td-draft-btn:hover{background:var(--w-06)}
+.td-draft-save{background:var(--accent);color:#fff;border-color:var(--accent)}
+.td-draft-save:hover{filter:brightness(1.15);background:var(--accent)}
+.td-draft-discard:hover{background:#f43f5e;color:#fff;border-color:#f43f5e}
+.td-draft-continue:hover{background:var(--w-08)}

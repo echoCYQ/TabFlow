@@ -13,7 +13,8 @@
     "history",
     "alarms",
     "notifications",
-    "proxy"
+    "proxy",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
