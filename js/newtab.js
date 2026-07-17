@@ -395,6 +395,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){
+        const proxyEditor=document.querySelector('.proxy-editor-overlay');
+        if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);return}
+        const todoModal=document.querySelector('.td-modal-overlay');
+        if(todoModal){const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click();return}
+        const wxPopup=document.querySelector('.wx-popup-overlay');
+        if(wxPopup){closeWxPopup(wxPopup);return}
+        const settings=$('settingsOverlay');
+        if(settings&&settings.classList.contains('open')){closeSettings();return}
+      }
       if(e.ctrlKey&&e.key==='n'&&state.view==='todo'){
         e.preventDefault();
         if(window.TabFlowTodo)window.TabFlowTodo.showTodoModal(null,document.querySelector('.group-container'));
