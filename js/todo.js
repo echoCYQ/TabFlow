@@ -200,8 +200,43 @@ window.TabFlowTodo = (function() {
       if (t.repeat === undefined) { t.repeat = 'none'; needsSave = true; }
       if (t.parentId === undefined) { t.parentId = null; needsSave = true; }
     });
+    // Repair: backfill missing repeat instances for completed repeating todos
+    const repaired = repairMissingRepeats();
+    if (repaired) needsSave = true;
     if (needsSave) await saveTodos();
     if (_updateBadge) _updateBadge();
+  }
+
+  function repairMissingRepeats() {
+    const now = Date.now();
+    const todos = todoState.todos;
+    let repaired = false;
+    const completedRepeats = todos.filter(t => t.done && t.repeat && t.repeat !== 'none');
+    for (const todo of completedRepeats) {
+      const hasPending = todos.some(t => !t.done && t.repeat === todo.repeat && t.title === todo.title);
+      if (hasPending) continue;
+      const base = todo.dueDate ? new Date(todo.dueDate) : new Date(todo.completedAt || todo.updatedAt || now);
+      const today = new Date(); today.setHours(0,0,0,0);
+      let limit = 200;
+      while (base.getTime() < today.getTime() && --limit > 0) {
+        switch (todo.repeat) {
+          case 'daily': base.setDate(base.getDate() + 1); break;
+          case 'weekly': base.setDate(base.getDate() + 7); break;
+          case 'biweekly': base.setDate(base.getDate() + 14); break;
+          case 'monthly': base.setMonth(base.getMonth() + 1); break;
+          case 'yearly': base.setFullYear(base.getFullYear() + 1); break;
+        }
+      }
+      const next = makeTodo({
+        title: todo.title, desc: todo.desc, type: todo.type,
+        priority: todo.priority, color: todo.color,
+        dueDate: base.getTime(), repeat: todo.repeat,
+        parentId: todo.parentId, tags: [...(todo.tags||[])],
+      });
+      todos.unshift(next);
+      repaired = true;
+    }
+    return repaired;
   }
 
   async function saveTodos() {
