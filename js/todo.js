@@ -4,7 +4,7 @@ window.TabFlowTodo = (function() {
 
   const todoState = {
     todos: [],
-    filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'' },
+    filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'', customStart:null, customEnd:null },
     sort: { field:'createdAt', asc:false },
     viewMode: 'list',
     pageMode: 'todos',
@@ -68,8 +68,9 @@ window.TabFlowTodo = (function() {
   }
 
   function createNextRepeat(todo) {
-    if (!todo.repeat || todo.repeat === 'none' || !todo.dueDate) return;
-    const due = new Date(todo.dueDate);
+    if (!todo.repeat || todo.repeat === 'none') return;
+    const due = todo.dueDate ? new Date(todo.dueDate) : new Date();
+    if (!todo.dueDate) due.setHours(0,0,0,0);
     switch (todo.repeat) {
       case 'daily': due.setDate(due.getDate() + 1); break;
       case 'weekly': due.setDate(due.getDate() + 7); break;
@@ -77,12 +78,13 @@ window.TabFlowTodo = (function() {
       case 'monthly': due.setMonth(due.getMonth() + 1); break;
       case 'yearly': due.setFullYear(due.getFullYear() + 1); break;
     }
+    const remindOffset = todo.remindAt && todo.dueDate ? todo.dueDate - todo.remindAt : null;
     const next = makeTodo({
       title: todo.title, desc: todo.desc, type: todo.type,
       priority: todo.priority, color: todo.color,
       dueDate: due.getTime(), repeat: todo.repeat,
       parentId: todo.parentId, tags: [...(todo.tags||[])],
-      remindAt: todo.remindAt ? due.getTime() - (todo.dueDate - todo.remindAt) : null
+      remindAt: remindOffset ? due.getTime() - remindOffset : null
     });
     todoState.todos.unshift(next);
     if (next.remindAt) _msg({ action:'setTodoReminder', todoId: next.id, remindAt: next.remindAt });
@@ -280,6 +282,14 @@ window.TabFlowTodo = (function() {
     } else if (f.time === 'month') {
       const s = new Date(); s.setHours(0,0,0,0); s.setDate(1); const e = new Date(s.getFullYear(), s.getMonth()+1, 1).getTime();
       list = list.filter(t => { const d = t.dueDate ? new Date(t.dueDate).getTime() : t.createdAt; return d >= s.getTime() && d < e; });
+    } else if (f.time === 'lastWeek') {
+      const s = new Date(); s.setHours(0,0,0,0); s.setDate(s.getDate() - s.getDay() - 7); const e = s.getTime() + 604800000;
+      list = list.filter(t => { const d = t.dueDate ? new Date(t.dueDate).getTime() : t.createdAt; return d >= s.getTime() && d < e; });
+    } else if (f.time === 'custom') {
+      if (f.customStart && f.customEnd) {
+        const s = f.customStart, e = f.customEnd + 86400000;
+        list = list.filter(t => { const d = t.dueDate ? new Date(t.dueDate).getTime() : t.createdAt; return d >= s && d < e; });
+      }
     }
 
     if (f.priority !== 'all') list = list.filter(t => t.priority === f.priority);
@@ -757,7 +767,7 @@ window.TabFlowTodo = (function() {
     const filters = [
       { key:'status', label:zh?'状态':'Status', opts:[{v:'all',l:zh?'全部':'All'},{v:'pending',l:zh?'待办':'Pending'},{v:'completed',l:zh?'已完成':'Done'},{v:'overdue',l:zh?'逾期':'Overdue'}]},
       { key:'type', label:zh?'类型':'Type', opts: typeOpts },
-      { key:'time', label:zh?'时间':'Time', opts:[{v:'all',l:zh?'全部':'All'},{v:'today',l:zh?'今天':'Today'},{v:'week',l:zh?'本周':'This Week'},{v:'month',l:zh?'本月':'This Month'}]},
+      { key:'time', label:zh?'时间':'Time', opts:[{v:'all',l:zh?'全部':'All'},{v:'today',l:zh?'今天':'Today'},{v:'week',l:zh?'本周':'This Week'},{v:'lastWeek',l:zh?'上周':'Last Week'},{v:'month',l:zh?'本月':'This Month'}]},
       { key:'priority', label:zh?'优先级':'Priority', opts:[{v:'all',l:zh?'全部':'All'},{v:'high',l:zh?'高':'High'},{v:'mid',l:zh?'中':'Mid'},{v:'low',l:zh?'低':'Low'}]}
     ];
     filters.forEach(f => {
@@ -904,7 +914,7 @@ window.TabFlowTodo = (function() {
       batchComplete.addEventListener('click', async () => {
         todoState.selectedIds.forEach(id => {
           const todo = todoState.todos.find(t => t.id === id);
-          if (todo) { todo.done = true; todo.status = 'completed'; todo.completedAt = Date.now(); todo.updatedAt = Date.now(); }
+          if (todo) { todo.done = true; todo.status = 'completed'; todo.completedAt = Date.now(); todo.updatedAt = Date.now(); createNextRepeat(todo); }
         });
         todoState.selectedIds.clear();
         await saveTodos(); renderTodoPage(container);
@@ -1277,6 +1287,7 @@ window.TabFlowTodo = (function() {
         todo.done = col.status === 'completed';
         todo.completedAt = todo.done ? Date.now() : null;
         todo.updatedAt = Date.now();
+        if (todo.done) createNextRepeat(todo);
         await saveTodos(); renderTodoPage(container);
       });
 
@@ -1415,8 +1426,15 @@ window.TabFlowTodo = (function() {
           <button class="td-date-btn${todoState.filter.time==='all'?' active':''}" data-time="all">${zh?'全部':'All'}</button>
           <button class="td-date-btn${todoState.filter.time==='today'?' active':''}" data-time="today">${zh?'今天':'Today'}</button>
           <button class="td-date-btn${todoState.filter.time==='week'?' active':''}" data-time="week">${zh?'本周':'Week'}</button>
+          <button class="td-date-btn${todoState.filter.time==='lastWeek'?' active':''}" data-time="lastWeek">${zh?'上周':'Last Week'}</button>
           <button class="td-date-btn${todoState.filter.time==='month'?' active':''}" data-time="month">${zh?'本月':'Month'}</button>
+          <button class="td-date-btn${todoState.filter.time==='custom'?' active':''}" data-time="custom">${zh?'自定义':'Custom'}</button>
         </div>
+        ${todoState.filter.time==='custom'?`<div class="td-custom-range">
+          <input type="date" class="td-range-input" id="tdRangeStart" value="${todoState.filter.customStart?new Date(todoState.filter.customStart).toISOString().slice(0,10):''}" />
+          <span class="td-range-sep">—</span>
+          <input type="date" class="td-range-input" id="tdRangeEnd" value="${todoState.filter.customEnd?new Date(todoState.filter.customEnd).toISOString().slice(0,10):''}" />
+        </div>`:''}
         <div class="td-type-filter">
           <button class="td-type-tab${todoState.filter.type==='all'?' active':''}" data-type="all">${zh?'全部':'All'}</button>
           ${getAllTypes().map(t => `<button class="td-type-tab td-type-${TYPE_CLASSES[t]||'other'}${todoState.filter.type===t?' active':''}" data-type="${t}">${t}</button>`).join('')}
@@ -1424,6 +1442,19 @@ window.TabFlowTodo = (function() {
       filterRow.querySelectorAll('.td-date-btn').forEach(btn => {
         btn.addEventListener('click', () => { todoState.filter.time = btn.dataset.time; renderTodoPage(container); });
       });
+      const rangeStart = filterRow.querySelector('#tdRangeStart');
+      const rangeEnd = filterRow.querySelector('#tdRangeEnd');
+      if (rangeStart && rangeEnd) {
+        const applyRange = () => {
+          if (rangeStart.value && rangeEnd.value) {
+            todoState.filter.customStart = new Date(rangeStart.value).getTime();
+            todoState.filter.customEnd = new Date(rangeEnd.value).getTime();
+            renderTodoPage(container);
+          }
+        };
+        rangeStart.addEventListener('change', applyRange);
+        rangeEnd.addEventListener('change', applyRange);
+      }
       filterRow.querySelectorAll('.td-type-tab').forEach(btn => {
         btn.addEventListener('click', () => { todoState.filter.type = btn.dataset.type; renderTodoPage(container); });
       });
@@ -1520,6 +1551,7 @@ window.TabFlowTodo = (function() {
           todo.status = todo.done ? 'completed' : 'pending';
           todo.completedAt = todo.done ? Date.now() : null;
           todo.updatedAt = Date.now();
+          if (todo.done) createNextRepeat(todo);
           await saveTodos();
           renderHomeWidget(container);
         });
