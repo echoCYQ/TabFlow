@@ -1709,9 +1709,8 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-offset="1">${zh?'明天':'Tomorrow'}</button>
                     <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
                     <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
-                    <button class="td-preset-btn td-preset-custom" data-action="custom">⚙ ${zh?'自定义':'Custom'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" style="display:none" />
+                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : new Date().toISOString().slice(0,16)}" />
                 </div>
               </div>
               <div class="td-form-group td-form-half">
@@ -1729,9 +1728,8 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-minutes="30">${zh?'30分钟后':'30 min'}</button>
                     <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
                     <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
-                    <button class="td-preset-btn td-preset-custom" data-action="custom">⚙ ${zh?'自定义':'Custom'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" style="display:none" />
+                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : new Date().toISOString().slice(0,16)}" />
                 </div>
               </div>
             </div>
@@ -1903,19 +1901,10 @@ window.TabFlowTodo = (function() {
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.preventDefault();
-        if (btn.dataset.action === 'custom') {
-          const inp = overlay.querySelector('#tdDueDate');
-          const wasHidden = inp.style.display === 'none';
-          inp.style.display = wasHidden ? '' : 'none';
-          if (wasHidden) { if (!inp.value) { const d = new Date(); d.setHours(23,59,0,0); inp.value = d.toISOString().slice(0,16); } inp.focus(); }
-          return;
-        }
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
-        d.setHours(23,59,0,0);
         data.dueDate = d.getTime();
-        overlay.querySelector('#tdDueDate').value = d.toISOString().slice(0,16);
-        overlay.querySelector('#tdDueDate').style.display = 'none';
+        overlay.querySelector('#tdDueDate').value = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
         updateTimeDisplay('due');
       });
     });
@@ -1928,18 +1917,10 @@ window.TabFlowTodo = (function() {
     overlay.querySelectorAll('#tdRemindPresets .td-preset-btn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.preventDefault();
-        if (btn.dataset.action === 'custom') {
-          const inp = overlay.querySelector('#tdRemindAt');
-          const wasHidden = inp.style.display === 'none';
-          inp.style.display = wasHidden ? '' : 'none';
-          if (wasHidden) { if (!inp.value) { const d = new Date(); d.setMinutes(d.getMinutes()+30); inp.value = d.toISOString().slice(0,16); } inp.focus(); }
-          return;
-        }
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
-        overlay.querySelector('#tdRemindAt').value = d.toISOString().slice(0,16);
-        overlay.querySelector('#tdRemindAt').style.display = 'none';
+        overlay.querySelector('#tdRemindAt').value = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
         updateTimeDisplay('remind');
       });
     });
