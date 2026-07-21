@@ -301,11 +301,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'setTodoReminder') {
-    chrome.alarms.create('todo_remind_' + message.todoId, { when: message.remindAt });
+    const alarmName = 'todo_remind_' + message.todoId;
+    const when = message.remindAt;
+    const now = Date.now();
+    if (when <= now) {
+      // Fire immediately if the time is in the past or now
+      chrome.alarms.create(alarmName, { when: now + 3000 });
+      console.log('[TabFlow] Reminder in past/now, firing in 3s:', alarmName, new Date(when).toLocaleString());
+    } else {
+      chrome.alarms.create(alarmName, { when });
+      console.log('[TabFlow] Reminder set:', alarmName, 'at', new Date(when).toLocaleString(), 'in', Math.round((when-now)/1000), 'seconds');
+    }
     sendResponse({ success: true });
   }
   if (message.action === 'clearTodoReminder') {
     chrome.alarms.clear('todo_remind_' + message.todoId);
+    console.log('[TabFlow] Reminder cleared:', message.todoId);
     sendResponse({ success: true });
   }
   if (message.action === 'fetchWeather') {
@@ -486,8 +497,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
         title: 'TabFlow - 待办提醒',
         message: todo.title + (priorityLabel ? ' [' + priorityLabel + ']' : '') + dueInfo,
         priority: 2,
-        requireInteraction: true,
-        silent: false
+        requireInteraction: true
       }, (notifId) => {
         if (chrome.runtime.lastError) {
           console.error('[TabFlow] Notification failed:', chrome.runtime.lastError.message);

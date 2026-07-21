@@ -1710,7 +1710,7 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
                     <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : new Date().toISOString().slice(0,16)}" />
+                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" />
                 </div>
               </div>
               <div class="td-form-group td-form-half">
@@ -1729,7 +1729,7 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
                     <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : new Date().toISOString().slice(0,16)}" />
+                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" />
                 </div>
               </div>
             </div>
@@ -1877,6 +1877,10 @@ window.TabFlowTodo = (function() {
     });
 
     // Time pickers
+    function toLocalDatetime(ts) {
+      const d = ts ? new Date(ts) : new Date();
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    }
     function updateTimeDisplay(target) {
       const isDue = target === 'due';
       const val = isDue ? data.dueDate : data.remindAt;
@@ -1897,6 +1901,10 @@ window.TabFlowTodo = (function() {
       }
     }
 
+    // Set initial input values using local time
+    overlay.querySelector('#tdDueDate').value = toLocalDatetime(data.dueDate);
+    overlay.querySelector('#tdRemindAt').value = toLocalDatetime(data.remindAt);
+
     // Due date presets
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -1904,14 +1912,17 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
         data.dueDate = d.getTime();
-        overlay.querySelector('#tdDueDate').value = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+        overlay.querySelector('#tdDueDate').value = toLocalDatetime(d.getTime());
         updateTimeDisplay('due');
       });
     });
-    overlay.querySelector('#tdDueDate').addEventListener('change', function() {
+    const dueInput = overlay.querySelector('#tdDueDate');
+    const onDueChange = function() {
       data.dueDate = this.value ? new Date(this.value).getTime() : null;
       updateTimeDisplay('due');
-    });
+    };
+    dueInput.addEventListener('change', onDueChange);
+    dueInput.addEventListener('input', onDueChange);
 
     // Remind presets
     overlay.querySelectorAll('#tdRemindPresets .td-preset-btn').forEach(btn => {
@@ -1920,14 +1931,17 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
-        overlay.querySelector('#tdRemindAt').value = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+        overlay.querySelector('#tdRemindAt').value = toLocalDatetime(d.getTime());
         updateTimeDisplay('remind');
       });
     });
-    overlay.querySelector('#tdRemindAt').addEventListener('change', function() {
+    const remindInput = overlay.querySelector('#tdRemindAt');
+    const onRemindChange = function() {
       data.remindAt = this.value ? new Date(this.value).getTime() : null;
       updateTimeDisplay('remind');
-    });
+    };
+    remindInput.addEventListener('change', onRemindChange);
+    remindInput.addEventListener('input', onRemindChange);
 
     // Init clear buttons
     overlay.querySelectorAll('.td-time-clear').forEach(btn => {
