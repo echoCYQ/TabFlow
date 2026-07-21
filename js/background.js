@@ -478,13 +478,48 @@ chrome.alarms.onAlarm.addListener(alarm => {
   chrome.storage.local.get('tf_todos_v2').then(data => {
     const todo = (data.tf_todos_v2 || []).find(t => t.id === todoId);
     if (todo && !todo.done) {
+      const priorityLabel = todo.priority === 'high' ? '❗高优先级' : todo.priority === 'mid' ? '⬆ 中优先级' : '';
+      const dueInfo = todo.dueDate ? '\n截止: ' + new Date(todo.dueDate).toLocaleString('zh-CN') : '';
       chrome.notifications.create('todo_notify_' + todoId, {
-        type: 'basic', iconUrl: 'icons/icon128.png',
-        title: 'TabFlow - 待办提醒', message: todo.title,
-        priority: todo.priority === 'high' ? 2 : 1
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+        title: 'TabFlow - 待办提醒',
+        message: todo.title + (priorityLabel ? ' [' + priorityLabel + ']' : '') + dueInfo,
+        priority: 2,
+        requireInteraction: true,
+        silent: false
+      }, (notifId) => {
+        if (chrome.runtime.lastError) {
+          console.error('[TabFlow] Notification failed:', chrome.runtime.lastError.message);
+        } else {
+          console.log('[TabFlow] Notification shown:', notifId);
+        }
       });
     }
   });
+});
+
+chrome.notifications.onClicked.addListener(notifId => {
+  if (!notifId.startsWith('todo_notify_')) return;
+  chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html#todo') });
+  chrome.notifications.clear(notifId);
+});
+
+chrome.notifications.onButtonClicked.addListener((notifId, btnIdx) => {
+  if (!notifId.startsWith('todo_notify_')) return;
+  const todoId = notifId.replace('todo_notify_', '');
+  if (btnIdx === 0) {
+    chrome.storage.local.get('tf_todos_v2').then(data => {
+      const todos = data.tf_todos_v2 || [];
+      const todo = todos.find(t => t.id === todoId);
+      if (todo) {
+        todo.done = true; todo.status = 'completed';
+        todo.completedAt = Date.now(); todo.updatedAt = Date.now();
+        chrome.storage.local.set({ tf_todos_v2: todos });
+      }
+    });
+  }
+  chrome.notifications.clear(notifId);
 });
 
 function runAutoBackup() {
@@ -514,4 +549,20 @@ chrome.storage.local.get('tabflow_settings').then(data => {
       if (!alarm) chrome.alarms.create('auto_daily_backup', { periodInMinutes: 1440 });
     });
   }
+});
+
+// Restore reminder alarms on service worker startup
+chrome.storage.local.get('tf_todos_v2').then(data => {
+  const todos = data.tf_todos_v2 || [];
+  const now = Date.now();
+  todos.forEach(todo => {
+    if (todo.remindAt && !todo.done && todo.remindAt > now) {
+      chrome.alarms.get('todo_remind_' + todo.id, existing => {
+        if (!existing) {
+          chrome.alarms.create('todo_remind_' + todo.id, { when: todo.remindAt });
+          console.log('[TabFlow] Restored reminder alarm for:', todo.title);
+        }
+      });
+    }
+  });
 });
