@@ -1698,11 +1698,41 @@ window.TabFlowTodo = (function() {
             <div class="td-form-row">
               <div class="td-form-group td-form-half">
                 <label class="td-form-label">${zh?'到期时间':'Due Date'}</label>
-                <input class="td-form-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" />
+                <div class="td-time-picker" id="tdDuePicker">
+                  <div class="td-time-display" id="tdDueDisplay">
+                    <span class="td-time-icon">📅</span>
+                    <span class="td-time-text">${data.dueDate ? new Date(data.dueDate).toLocaleString(zh?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : (zh?'未设置':'Not set')}</span>
+                    ${data.dueDate ? '<button class="td-time-clear" data-target="due">&times;</button>' : ''}
+                  </div>
+                  <div class="td-time-presets" id="tdDuePresets">
+                    <button class="td-preset-btn" data-offset="0">${zh?'今天':'Today'}</button>
+                    <button class="td-preset-btn" data-offset="1">${zh?'明天':'Tomorrow'}</button>
+                    <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
+                    <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
+                    <button class="td-preset-btn td-preset-custom" data-action="custom">⚙ ${zh?'自定义':'Custom'}</button>
+                  </div>
+                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" value="${data.dueDate ? new Date(data.dueDate).toISOString().slice(0,16) : ''}" style="display:none" />
+                </div>
               </div>
               <div class="td-form-group td-form-half">
-                <label class="td-form-label">${zh?'提醒时间':'Remind At'}</label>
-                <input class="td-form-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" />
+                <label class="td-form-label">${zh?'提醒时间':'Remind At'} <span class="td-remind-icon">🔔</span></label>
+                <div class="td-time-picker" id="tdRemindPicker">
+                  <div class="td-time-display" id="tdRemindDisplay">
+                    <span class="td-time-icon">⏰</span>
+                    <span class="td-time-text">${data.remindAt ? new Date(data.remindAt).toLocaleString(zh?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : (zh?'未设置':'Not set')}</span>
+                    ${data.remindAt ? '<button class="td-time-clear" data-target="remind">&times;</button>' : ''}
+                  </div>
+                  <div class="td-time-presets" id="tdRemindPresets">
+                    <button class="td-preset-btn td-preset-now" data-minutes="0">⚡ ${zh?'现在':'Now'}</button>
+                    <button class="td-preset-btn" data-minutes="5">${zh?'5分钟后':'5 min'}</button>
+                    <button class="td-preset-btn" data-minutes="15">${zh?'15分钟后':'15 min'}</button>
+                    <button class="td-preset-btn" data-minutes="30">${zh?'30分钟后':'30 min'}</button>
+                    <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
+                    <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
+                    <button class="td-preset-btn td-preset-custom" data-action="custom">⚙ ${zh?'自定义':'Custom'}</button>
+                  </div>
+                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" value="${data.remindAt ? new Date(data.remindAt).toISOString().slice(0,16) : ''}" style="display:none" />
+                </div>
               </div>
             </div>
             <div class="td-form-group">
@@ -1846,6 +1876,87 @@ window.TabFlowTodo = (function() {
         data.color = preset.value;
       });
       colorSelector.appendChild(dot);
+    });
+
+    // Time pickers
+    function updateTimeDisplay(target) {
+      const isDue = target === 'due';
+      const val = isDue ? data.dueDate : data.remindAt;
+      const display = overlay.querySelector(isDue ? '#tdDueDisplay' : '#tdRemindDisplay');
+      const icon = isDue ? '📅' : '⏰';
+      if (val) {
+        const d = new Date(val);
+        const text = d.toLocaleString(zh?'zh-CN':'en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+        display.innerHTML = `<span class="td-time-icon">${icon}</span><span class="td-time-text td-time-set">${text}</span><button class="td-time-clear" data-target="${target}">&times;</button>`;
+        display.querySelector('.td-time-clear').addEventListener('click', e => {
+          e.stopPropagation();
+          if (isDue) { data.dueDate = null; } else { data.remindAt = null; }
+          overlay.querySelector(isDue ? '#tdDueDate' : '#tdRemindAt').value = '';
+          updateTimeDisplay(target);
+        });
+      } else {
+        display.innerHTML = `<span class="td-time-icon">${icon}</span><span class="td-time-text">${zh?'未设置':'Not set'}</span>`;
+      }
+    }
+
+    // Due date presets
+    overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        if (btn.dataset.action === 'custom') {
+          const inp = overlay.querySelector('#tdDueDate');
+          const wasHidden = inp.style.display === 'none';
+          inp.style.display = wasHidden ? '' : 'none';
+          if (wasHidden) { if (!inp.value) { const d = new Date(); d.setHours(23,59,0,0); inp.value = d.toISOString().slice(0,16); } inp.focus(); }
+          return;
+        }
+        const d = new Date();
+        d.setDate(d.getDate() + parseInt(btn.dataset.offset));
+        d.setHours(23,59,0,0);
+        data.dueDate = d.getTime();
+        overlay.querySelector('#tdDueDate').value = d.toISOString().slice(0,16);
+        overlay.querySelector('#tdDueDate').style.display = 'none';
+        updateTimeDisplay('due');
+      });
+    });
+    overlay.querySelector('#tdDueDate').addEventListener('change', function() {
+      data.dueDate = this.value ? new Date(this.value).getTime() : null;
+      updateTimeDisplay('due');
+    });
+
+    // Remind presets
+    overlay.querySelectorAll('#tdRemindPresets .td-preset-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        if (btn.dataset.action === 'custom') {
+          const inp = overlay.querySelector('#tdRemindAt');
+          const wasHidden = inp.style.display === 'none';
+          inp.style.display = wasHidden ? '' : 'none';
+          if (wasHidden) { if (!inp.value) { const d = new Date(); d.setMinutes(d.getMinutes()+30); inp.value = d.toISOString().slice(0,16); } inp.focus(); }
+          return;
+        }
+        const d = new Date();
+        d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
+        data.remindAt = d.getTime();
+        overlay.querySelector('#tdRemindAt').value = d.toISOString().slice(0,16);
+        overlay.querySelector('#tdRemindAt').style.display = 'none';
+        updateTimeDisplay('remind');
+      });
+    });
+    overlay.querySelector('#tdRemindAt').addEventListener('change', function() {
+      data.remindAt = this.value ? new Date(this.value).getTime() : null;
+      updateTimeDisplay('remind');
+    });
+
+    // Init clear buttons
+    overlay.querySelectorAll('.td-time-clear').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const target = btn.dataset.target;
+        if (target === 'due') { data.dueDate = null; overlay.querySelector('#tdDueDate').value = ''; }
+        else { data.remindAt = null; overlay.querySelector('#tdRemindAt').value = ''; }
+        updateTimeDisplay(target);
+      });
     });
 
     // Tags
@@ -2047,10 +2158,8 @@ window.TabFlowTodo = (function() {
       if (!title) { overlay.querySelector('#tdTitle').classList.add('td-error'); return; }
 
       const desc = overlay.querySelector('#tdDesc').value.trim();
-      const dueVal = overlay.querySelector('#tdDueDate').value;
-      const remindVal = overlay.querySelector('#tdRemindAt').value;
-      const dueDate = dueVal ? new Date(dueVal).getTime() : null;
-      const remindAt = remindVal ? new Date(remindVal).getTime() : null;
+      const dueDate = data.dueDate || null;
+      const remindAt = data.remindAt || null;
       const parentId = parentSelect.value || null;
       data.subtasks = data.subtasks.filter(s => s.text.trim());
 
