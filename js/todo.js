@@ -1642,7 +1642,7 @@ window.TabFlowTodo = (function() {
   }
 
   /* ---- Modal: Add/Edit Todo ---- */
-  function showTodoModal(todo, pageContainer, defaultParentId, draftData) {
+  function showTodoModal(todo, pageContainer, defaultParentId, draftData, defaultDueDate) {
     const isEdit = !!todo;
     const zh = _state.settings.lang === 'zh';
     const overlay = document.createElement('div');
@@ -1650,7 +1650,7 @@ window.TabFlowTodo = (function() {
 
     const data = isEdit ? { ...todo, tags:[...(todo.tags||[])], subtasks:(todo.subtasks||[]).map(s=>({...s})), attachments:[...(todo.attachments||[])] }
       : draftData ? { ...draftData, tags:[...(draftData.tags||[])], subtasks:(draftData.subtasks||[]).map(s=>({...s})), attachments:[] }
-      : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:null, remindAt:null, repeat:'none', parentId: defaultParentId || null, tags:[], subtasks:[], attachments:[] };
+      : { title:'', desc:'', type:'其他', priority:'low', color:'', dueDate:defaultDueDate||null, remindAt:null, repeat:'none', parentId: defaultParentId || null, tags:[], subtasks:[], attachments:[] };
 
     overlay.innerHTML = `
     <div class="td-modal-panel">
@@ -2277,6 +2277,17 @@ window.TabFlowTodo = (function() {
     renderTodoPage,
     renderHomeWidget,
     showTodoModal,
+    async markTodoDone(todoId, done) {
+      const todo = todoState.todos.find(t => t.id === todoId);
+      if (!todo) return;
+      todo.done = done;
+      todo.status = done ? 'completed' : 'pending';
+      todo.completedAt = done ? Date.now() : null;
+      todo.updatedAt = Date.now();
+      if (done) createNextRepeat(todo);
+      await saveTodos();
+      if (_updateBadge) _updateBadge();
+    },
     exportData,
     importData,
     get todos() { return todoState.todos; }

@@ -290,6 +290,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.local.set({ tf_custom_types: message.types });
     sendResponse({ success: true });
   }
+  // Calendar storage
+  if (message.action === 'getCalSubscriptions') {
+    chrome.storage.local.get('tf_cal_subscriptions').then(data => {
+      sendResponse({ data: data.tf_cal_subscriptions || [] });
+    });
+    return true;
+  }
+  if (message.action === 'saveCalSubscriptions') {
+    chrome.storage.local.set({ tf_cal_subscriptions: message.data });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'getCalEventsCache') {
+    chrome.storage.local.get('tf_cal_events_cache').then(data => {
+      sendResponse({ data: data.tf_cal_events_cache || {} });
+    });
+    return true;
+  }
+  if (message.action === 'saveCalEventsCache') {
+    chrome.storage.local.set({ tf_cal_events_cache: message.data });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'fetchIcal') {
+    fetch(message.url).then(r => r.text()).then(text => {
+      sendResponse({ success: true, data: text });
+    }).catch(err => {
+      sendResponse({ success: false, error: err.message });
+    });
+    return true;
+  }
   if (message.action === 'saveAutoBackup') {
     chrome.storage.local.set({ tf_todos_backup: message.data, tf_todos_backup_time: Date.now() });
     sendResponse({ success: true });

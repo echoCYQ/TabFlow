@@ -53,6 +53,10 @@
           <span data-i18n="todoPage">待办</span>
           <span class="sidebar-count" id="todoSidebarCount"></span>
         </button>
+        <button class="sidebar-btn" data-view="calendar">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg>
+          <span data-i18n="calendarPage">日历</span>
+        </button>
         <button class="sidebar-btn" data-view="proxy">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 2a8 8 0 100 16 8 8 0 000-16z"/><path d="M10 6v4l3 2"/><circle cx="10" cy="10" r="2"/><path d="M4 10h4M12 10h4M10 4v4M10 12v4"/></svg>
           <span>代理</span>
@@ -192,6 +196,10 @@
             <label class="settings-switch"><input type="checkbox" id="showTodoToggle" checked/><span class="settings-switch-slider"></span></label>
           </div>
           <div class="settings-row">
+            <label class="settings-label" data-i18n="sShowCalendar">显示日历</label>
+            <label class="settings-switch"><input type="checkbox" id="showCalendarToggle" checked/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row">
             <label class="settings-label" data-i18n="sWeatherRefresh">天气刷新间隔</label>
             <div class="settings-toggle-group" id="weatherRefreshGroup">
               <button class="stg-btn" data-val="15">15min</button>
@@ -325,6 +333,7 @@
               <button class="stg-btn" data-val="groups" data-i18n="viewGroup">标签组</button>
               <button class="stg-btn" data-val="bookmarks" data-i18n="viewBookmark">收藏夹</button>
               <button class="stg-btn" data-val="todo" data-i18n="todoPage">待办</button>
+              <button class="stg-btn" data-val="calendar" data-i18n="calendarPage">日历</button>
               <button class="stg-btn" data-val="proxy">代理</button>
             </div>
           </div>
@@ -384,6 +393,7 @@
   </div>
 
   <div class="particles" id="particles"></div>
+  <script src="js/calendar.js"></script>
   <script src="js/todo.js"></script>
   <script src="js/newtab.js"></script>
 </body>

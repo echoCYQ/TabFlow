@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sWeatherRefresh:'天气刷新间隔', todoTitle:'待办事项', todoAdd:'添加待办...', todoEmpty:'暂无待办事项',
       todoCreated:'创建', todoCompleted:'完成', todoDelete:'删除', sShowTodo:'显示待办', weatherCached:'已缓存',
       todoPage:'待办',
+      calendarPage:'日历', sShowCalendar:'显示日历',
       sDataBackup:'数据备份', sDataBackupDesc:'导出或还原全部数据（待办、设置、自定义分类等）。',
       sBackupExport:'导出全部数据', sBackupExportBtn:'导出备份',
       sBackupImport:'还原全部数据', sBackupImportBtn:'选择备份文件',
@@ -94,6 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sWeatherRefresh:'Refresh interval', todoTitle:'To-Do', todoAdd:'Add todo...', todoEmpty:'No todos yet',
       todoCreated:'Created', todoCompleted:'Done', todoDelete:'Delete', sShowTodo:'Show todo list', weatherCached:'Cached',
       todoPage:'Todos',
+      calendarPage:'Calendar', sShowCalendar:'Show calendar',
       sDataBackup:'Data Backup', sDataBackupDesc:'Export or restore all data (todos, settings, custom types, etc.).',
       sBackupExport:'Export All Data', sBackupExportBtn:'Export Backup',
       sBackupImport:'Restore All Data', sBackupImportBtn:'Select Backup File',
@@ -108,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
-    weatherRefreshInterval:30, showTodoList:true,
+    weatherRefreshInterval:30, showTodoList:true, showCalendar:true,
     autoBackup:false
   };
 
@@ -135,6 +137,13 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       window.TabFlowTodo.setUpdateBadge(updateTodoBadge);
       await window.TabFlowTodo.loadTodos();
+    }
+    if(window.TabFlowCalendar){
+      await window.TabFlowCalendar.init(msg,t,esc,state,(view)=>{
+        state.view=view;
+        document.querySelectorAll('.sidebar-btn[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+        render();
+      });
     }
     await loadSettings();
     applyAllSettings();
@@ -306,6 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showTodayStatsToggle',v=>{state.settings.showTodayStats=v;applyAndSave();render()});
     bindCB('showAudioPanelToggle',v=>{state.settings.showAudioPanel=v;applyAndSave();render()});
     bindCB('showTodoToggle',v=>{state.settings.showTodoList=v;applyAndSave();render()});
+    bindCB('showCalendarToggle',v=>{state.settings.showCalendar=v;applyAndSave();render()});
     bindCB('autoBackupToggle',v=>{state.settings.autoBackup=v;applyAndSave();msg({action:v?'enableAutoBackup':'disableAutoBackup'});const info=document.getElementById('autoBackupInfo');if(info)info.style.display=v?'flex':'none'});
     bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
 
@@ -457,6 +467,11 @@ document.addEventListener('DOMContentLoaded', () => {
       renderProxy(container);return;
     }
 
+    if(state.view==='calendar'&&window.TabFlowCalendar){
+      const container=document.createElement('div');content.appendChild(container);
+      window.TabFlowCalendar.renderCalendarPage(container);return;
+    }
+
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
 
     const container=document.createElement('div');
@@ -516,6 +531,14 @@ document.addEventListener('DOMContentLoaded', () => {
       window.TabFlowTodo.renderHomeWidget(todoCol);
     }
     topRow.appendChild(hero);
+    const showCal=s.showCalendar!==false&&window.TabFlowCalendar;
+    if(showCal){
+      const calCol=document.createElement('div');
+      calCol.className='home-cal-col';
+      calCol.id='homeCalWrap';
+      topRow.appendChild(calCol);
+      window.TabFlowCalendar.renderHomeWidget(calCol);
+    }
     c.appendChild(topRow);
     if(showWeather)loadHomeWeather();
     if(showStats)populateTodayCard();
