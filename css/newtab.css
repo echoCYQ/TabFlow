@@ -1274,32 +1274,32 @@ body::before {
 /* ===== Home view ===== */
 .home-container{display:flex;flex-direction:column;gap:16px}
 
-/* Top row: todo (left) + calendar (right, large) */
-.home-top-row{display:flex;gap:14px;align-items:stretch;animation:homeFade .5s .05s cubic-bezier(.22,1,.36,1) backwards}
-
-/* Hero banner — compact horizontal strip above content */
-.home-hero-banner{
-  display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:10px 18px;border-radius:var(--radius);
-  border:1px solid var(--border);
-  background:linear-gradient(135deg,var(--accent-bg),var(--w-012) 60%);
-  margin-bottom:14px;position:relative;overflow:hidden;
-  animation:homeFade .5s cubic-bezier(.22,1,.36,1) backwards;
-}
-.home-hero-left{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.home-hero-right{display:flex;gap:12px;align-items:center;flex-shrink:0}
+/* Top row: todo | greeting+stats | weather | calendar(grid+agenda) — all one line */
+.home-top-row{display:flex;gap:14px;align-items:stretch;animation:homeFade .5s cubic-bezier(.22,1,.36,1) backwards}
 @keyframes homeFade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 
-/* Greeting */
-.home-hero-greeting{font-size:20px;font-weight:700;color:var(--text-primary);letter-spacing:-.3px;white-space:nowrap}
-.home-hero-sep{display:inline;color:var(--border);font-size:14px;margin:0 2px}
-.home-hero-date{font-size:12px;color:var(--text-secondary);white-space:nowrap}
-.home-hero-counts{display:flex;gap:10px}
+/* Greeting + stats column */
+.home-greet-col{flex:0 0 auto;width:clamp(180px,14vw,240px);animation:homeFade .5s .04s cubic-bezier(.22,1,.36,1) backwards}
+.home-greet-card{
+  height:100%;display:flex;flex-direction:column;justify-content:center;
+  background:linear-gradient(135deg,var(--accent-bg),var(--w-012) 60%);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;backdrop-filter:blur(8px);
+}
+.home-greet-hello{font-size:20px;font-weight:700;color:var(--text-primary);letter-spacing:-.3px}
+.home-greet-date{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.home-greet-counts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px}
+.home-greet-stats{margin-top:10px}
 .home-hc{font-size:11px;color:var(--text-muted);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .home-hc.audio{color:var(--pink)}
 
-.home-hero-weather{min-width:0;flex-shrink:0}
-.home-hero-today{min-width:0;flex-shrink:0}
+/* Weather column */
+.home-weather-col{
+  flex:0 0 auto;width:clamp(180px,14vw,240px);
+  background:var(--w-018);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;backdrop-filter:blur(8px);
+  animation:homeFade .5s .08s cubic-bezier(.22,1,.36,1) backwards;
+}
 .home-today-loading{font-size:12px;color:var(--text-muted)}
 
 /* Enriched stats grid */
@@ -1320,10 +1320,10 @@ body::before {
 .hero-top-name{font-size:11px;color:var(--text-secondary);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hero-top-count{font-size:11px;font-weight:700;color:var(--accent-light);font-variant-numeric:tabular-nums}
 
-/* Todo column (LEFT side of top row) */
+/* Todo column */
 .home-todo-col{
-  flex-shrink:0;width:clamp(260px,22vw,340px);
-  animation:homeFade .6s .08s cubic-bezier(.22,1,.36,1) backwards;
+  flex-shrink:0;width:clamp(200px,16vw,280px);
+  animation:homeFade .6s cubic-bezier(.22,1,.36,1) backwards;
 }
 .todo-col-card{
   height:100%;display:flex;flex-direction:column;
@@ -1386,7 +1386,7 @@ body::before {
 .todo-col-edit:hover{background:var(--w-08);color:var(--accent-light)}
 .todo-col-footer{padding-top:8px;margin-top:auto;text-align:center}
 
-.home-today-card,.home-hero-today{
+.home-today-card,.home-greet-stats{
   padding:0;border-radius:0;background:transparent;border:none;backdrop-filter:none;
 }
 
@@ -1514,18 +1514,20 @@ body::before {
 .audio-pl-domain{font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 @media(max-width:1100px){
-  .home-top-row{flex-direction:column}
+  .home-top-row{flex-wrap:wrap}
   .home-todo-col{width:100%}
+  .home-greet-col{width:48%;flex:1}
+  .home-weather-col{width:48%;flex:1}
+  .home-cal-col{width:100%}
   .home-body{flex-direction:column}
   .home-audio-col{width:100%;position:static}
 }
 
-/* ===== Home weather (inline in hero) ===== */
-.home-weather-card,.home-hero-weather{
+/* ===== Home weather ===== */
+.home-weather-card{
   padding:0;border-radius:0;background:transparent;border:none;backdrop-filter:none;
   transition:all .2s;
 }
-.home-hero-weather:hover{background:var(--w-03);border-radius:var(--radius);padding:4px 8px;margin:-4px -8px}
 .home-weather-loading{display:flex;align-items:center;justify-content:center;padding:12px 0}
 .home-weather-empty{display:flex;align-items:center;justify-content:center;gap:6px;padding:16px 0;font-size:11px;color:var(--text-muted)}
 .hw-header{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-muted);margin-bottom:10px;font-weight:600;letter-spacing:.3px}
@@ -3047,9 +3049,10 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 /* Responsive */
 @media(max-width:1100px){
   .home-cal-col{width:100%}
-  .home-hero-banner{flex-direction:column;align-items:flex-start}
-  .home-top-row{flex-direction:column}
+  .home-top-row{flex-wrap:wrap}
   .home-todo-col{width:100%}
+  .home-greet-col{width:48%;flex:1}
+  .home-weather-col{width:48%;flex:1}
   .cal-home-body{flex-direction:column}
   .cal-year-grid{grid-template-columns:repeat(3,1fr)}
   .cal-day-layout{flex-direction:column}
