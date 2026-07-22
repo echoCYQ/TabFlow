@@ -312,11 +312,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'fetchIcal') {
-    fetch(message.url).then(r => r.text()).then(text => {
-      sendResponse({ success: true, data: text });
-    }).catch(err => {
-      sendResponse({ success: false, error: err.message });
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    fetch(message.url, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+      .then(text => { clearTimeout(timeout); sendResponse({ success: true, data: text }); })
+      .catch(err => { clearTimeout(timeout); sendResponse({ success: false, error: err.message }); });
     return true;
   }
   if (message.action === 'saveAutoBackup') {

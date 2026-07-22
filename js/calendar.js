@@ -133,10 +133,10 @@ window.TabFlowCalendar = (function() {
       const ev = {};
       const lines = block.split('\n');
       for (const line of lines) {
-        const m = line.match(/^([A-Z\-;=]+?)[:](.*)/);
-        if (!m) continue;
-        const key = m[1].split(';')[0];
-        const val = m[2].trim();
+        const colonIdx = line.indexOf(':');
+        if (colonIdx < 1) continue;
+        const key = line.substring(0, colonIdx).split(';')[0].toUpperCase();
+        const val = line.substring(colonIdx + 1).trim();
         switch (key) {
           case 'SUMMARY': ev.title = val; break;
           case 'DESCRIPTION': ev.description = val.replace(/\\n/g, '\n').replace(/\\,/g, ','); break;
@@ -223,8 +223,9 @@ window.TabFlowCalendar = (function() {
   async function fetchAndParseSubscription(sub) {
     try {
       const res = await _msg({ action: 'fetchIcal', url: sub.url });
-      if (!res?.success) return false;
+      if (!res?.success) { sub._lastError = res?.error || 'fetch failed'; return false; }
       const raw = parseICS(res.data);
+      if (!raw.length) { sub._lastError = zh()?'未找到任何事件':'No events found in file'; return false; }
       const now = new Date();
       const rangeStart = new Date(now.getFullYear() - 1, 0, 1);
       const rangeEnd = new Date(now.getFullYear() + 1, 11, 31);
@@ -835,7 +836,8 @@ window.TabFlowCalendar = (function() {
         if (page) renderCalendarPage(page);
       } else {
         calState.subscriptions = calState.subscriptions.filter(s => s.id !== sub.id);
-        showToast(zh()?'订阅失败，请检查链接是否正确':'Subscription failed. Check the URL.', 'error');
+        const errDetail = sub._lastError ? ` (${sub._lastError})` : '';
+        showToast(zh()?`订阅失败，请检查链接是否正确${errDetail}`:`Subscription failed. Check the URL.${errDetail}`, 'error');
         saveBtn.textContent = origText;
         saveBtn.disabled = false;
         saveBtn.style.opacity = '1';
