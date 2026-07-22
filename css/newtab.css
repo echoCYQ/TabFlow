@@ -1962,55 +1962,129 @@ body::before {
   display:flex;align-items:center;gap:8px;
   padding:10px 14px;background:var(--w-04);
   border:1px solid var(--border);border-radius:10px;
-  cursor:default;transition:all .3s cubic-bezier(.4,0,.2,1);
-  min-height:20px;
+  cursor:default;transition:all .4s cubic-bezier(.4,0,.2,1);
+  min-height:20px;position:relative;overflow:hidden;
+}
+.td-time-display::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,var(--accent-glow),transparent);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+}
+.td-time-display.td-time-flash::after{
+  animation:tdDisplayFlash .6s cubic-bezier(.4,0,.2,1);
+}
+@keyframes tdDisplayFlash{
+  0%{opacity:0;transform:translateX(-100%)}
+  30%{opacity:.4}
+  100%{opacity:0;transform:translateX(100%)}
 }
 .td-time-display:hover{background:var(--w-06)}
-.td-time-icon{font-size:14px;flex-shrink:0}
+.td-time-icon{
+  font-size:14px;flex-shrink:0;
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.td-time-display.td-time-flash .td-time-icon{
+  animation:tdIconBounce .5s cubic-bezier(.4,0,.2,1);
+}
+@keyframes tdIconBounce{
+  0%{transform:scale(1)}
+  30%{transform:scale(1.3) rotate(-10deg)}
+  60%{transform:scale(.9) rotate(5deg)}
+  100%{transform:scale(1) rotate(0)}
+}
 .td-time-text{
   flex:1;font-size:12px;color:var(--text-muted);
-  transition:color .3s;
+  transition:all .35s cubic-bezier(.4,0,.2,1);
 }
 .td-time-text.td-time-set{
   color:var(--accent-light);font-weight:600;
+  animation:tdTextIn .4s cubic-bezier(.4,0,.2,1);
+}
+@keyframes tdTextIn{
+  from{opacity:0;transform:translateY(6px);filter:blur(4px)}
+  to{opacity:1;transform:translateY(0);filter:blur(0)}
 }
 .td-time-clear{
   width:20px;height:20px;border-radius:50%;
   border:none;background:var(--w-08);
   color:var(--text-muted);font-size:14px;line-height:1;
-  cursor:pointer;transition:all .2s;
+  cursor:pointer;transition:all .25s cubic-bezier(.4,0,.2,1);
   display:flex;align-items:center;justify-content:center;
+  animation:tdClearIn .3s cubic-bezier(.34,1.56,.64,1);
 }
-.td-time-clear:hover{background:rgba(239,68,68,.2);color:#ef4444;transform:scale(1.15)}
+@keyframes tdClearIn{
+  from{opacity:0;transform:scale(0) rotate(-90deg)}
+  to{opacity:1;transform:scale(1) rotate(0)}
+}
+.td-time-clear:hover{background:rgba(239,68,68,.2);color:#ef4444;transform:scale(1.2) rotate(90deg)}
+.td-time-clear:active{transform:scale(.9)}
 .td-time-presets{
   display:flex;flex-wrap:wrap;gap:5px;
-  animation:tdPresetsIn .35s cubic-bezier(.4,0,.2,1);
-}
-@keyframes tdPresetsIn{
-  from{opacity:0;transform:translateY(-6px)}
-  to{opacity:1;transform:translateY(0)}
 }
 .td-preset-btn{
   padding:5px 10px;font-size:10px;font-weight:500;
   background:var(--w-04);border:1px solid var(--border);
   border-radius:7px;color:var(--text-secondary);
-  cursor:pointer;transition:all .25s cubic-bezier(.4,0,.2,1);
+  cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);
   font-family:inherit;white-space:nowrap;
+  position:relative;overflow:hidden;
+  opacity:0;animation:tdPresetStagger .4s cubic-bezier(.34,1.56,.64,1) forwards;
+}
+.td-preset-btn:nth-child(1){animation-delay:.03s}
+.td-preset-btn:nth-child(2){animation-delay:.06s}
+.td-preset-btn:nth-child(3){animation-delay:.09s}
+.td-preset-btn:nth-child(4){animation-delay:.12s}
+.td-preset-btn:nth-child(5){animation-delay:.15s}
+.td-preset-btn:nth-child(6){animation-delay:.18s}
+.td-preset-btn:nth-child(7){animation-delay:.21s}
+@keyframes tdPresetStagger{
+  from{opacity:0;transform:translateY(8px) scale(.85)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.td-preset-btn::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at var(--ripple-x,50%) var(--ripple-y,50%),var(--accent-glow) 0%,transparent 70%);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+}
+.td-preset-btn.td-ripple::after{
+  animation:tdRipple .5s cubic-bezier(.4,0,.2,1);
+}
+@keyframes tdRipple{
+  0%{opacity:.6;transform:scale(0)}
+  100%{opacity:0;transform:scale(2.5)}
 }
 .td-preset-btn:hover{
   background:var(--w-08);border-color:var(--w-15);
-  transform:translateY(-1px);
+  transform:translateY(-2px);
+  box-shadow:0 4px 12px var(--w-08);
 }
-.td-preset-btn:active{transform:translateY(0) scale(.96)}
+.td-preset-btn:active{transform:translateY(0) scale(.94);transition-duration:.1s}
 .td-preset-now{
   background:linear-gradient(135deg,var(--accent-bg),var(--w-06));
   border-color:var(--accent);color:var(--accent-light);
   font-weight:600;
+  animation:tdPresetStagger .4s cubic-bezier(.34,1.56,.64,1) forwards,tdNowPulse 2s ease-in-out 1s infinite;
+}
+@keyframes tdNowPulse{
+  0%,100%{box-shadow:0 0 0 0 var(--accent-glow)}
+  50%{box-shadow:0 0 12px 3px var(--accent-glow)}
 }
 .td-preset-now:hover{
-  box-shadow:0 2px 12px var(--accent-glow);
+  box-shadow:0 2px 16px var(--accent-glow);
+  transform:translateY(-2px) scale(1.05);
 }
-.td-time-custom-input{margin-top:2px}
+.td-time-custom-input{
+  margin-top:2px;
+  animation:tdInputReveal .35s cubic-bezier(.4,0,.2,1);
+}
+@keyframes tdInputReveal{
+  from{opacity:0;transform:translateY(-4px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.td-time-custom-input:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 20px var(--accent-glow),0 0 0 3px rgba(139,92,246,.1);
+}
 .td-remind-icon{font-size:12px;vertical-align:middle}
 
 .td-type-selector,.td-priority-selector{display:flex;gap:6px;flex-wrap:wrap}

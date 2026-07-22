@@ -1881,6 +1881,21 @@ window.TabFlowTodo = (function() {
       const d = ts ? new Date(ts) : new Date();
       return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     }
+    function flashDisplay(display) {
+      display.classList.remove('td-time-flash');
+      void display.offsetWidth;
+      display.classList.add('td-time-flash');
+      display.addEventListener('animationend', () => display.classList.remove('td-time-flash'), { once: true });
+    }
+    function rippleBtn(btn, e) {
+      const rect = btn.getBoundingClientRect();
+      btn.style.setProperty('--ripple-x', ((e.clientX - rect.left) / rect.width * 100) + '%');
+      btn.style.setProperty('--ripple-y', ((e.clientY - rect.top) / rect.height * 100) + '%');
+      btn.classList.remove('td-ripple');
+      void btn.offsetWidth;
+      btn.classList.add('td-ripple');
+      btn.addEventListener('animationend', () => btn.classList.remove('td-ripple'), { once: true });
+    }
     function updateTimeDisplay(target) {
       const isDue = target === 'due';
       const val = isDue ? data.dueDate : data.remindAt;
@@ -1896,6 +1911,7 @@ window.TabFlowTodo = (function() {
           overlay.querySelector(isDue ? '#tdDueDate' : '#tdRemindAt').value = '';
           updateTimeDisplay(target);
         });
+        flashDisplay(display);
       } else {
         display.innerHTML = `<span class="td-time-icon">${icon}</span><span class="td-time-text">${zh?'未设置':'Not set'}</span>`;
       }
@@ -1909,6 +1925,7 @@ window.TabFlowTodo = (function() {
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.preventDefault();
+        rippleBtn(btn, e);
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
         data.dueDate = d.getTime();
@@ -1928,6 +1945,7 @@ window.TabFlowTodo = (function() {
     overlay.querySelectorAll('#tdRemindPresets .td-preset-btn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.preventDefault();
+        rippleBtn(btn, e);
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
