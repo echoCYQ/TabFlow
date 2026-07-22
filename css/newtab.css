@@ -3,6 +3,7 @@
 /* ===== Themes ===== */
 /* --- Dark Themes --- */
 :root, [data-theme="violet"] {
+  color-scheme: dark;
   --bg-primary: #0a0a14; --bg-secondary: #0f0f1e;
   --bg-card: var(--w-035); --bg-card-hover: rgba(139,92,246,0.1);
   --border: var(--w-07); --border-hover: rgba(139,92,246,0.45);
@@ -40,6 +41,7 @@
   --w-9: rgba(255,255,255,.9);
 }
 [data-theme="ocean"] {
+  color-scheme: dark;
   --bg-primary:#060d14; --bg-secondary:#0a1420; --accent:#06b6d4; --accent-light:#22d3ee; --accent-dark:#0284c7;
   --accent-glow:rgba(6,182,212,0.15); --accent-bg:rgba(6,182,212,0.08);
   --border-hover:rgba(6,182,212,0.4); --bg-card-hover:rgba(6,182,212,0.1);
@@ -49,6 +51,7 @@
   --text-primary:#f0f0f5; --text-secondary:var(--w-55); --text-muted:var(--w-3);
 }
 [data-theme="rose"] {
+  color-scheme: dark;
   --bg-primary:#0f0608; --bg-secondary:#14080c; --accent:#f43f5e; --accent-light:#fb7185; --accent-dark:#e11d48;
   --accent-glow:rgba(244,63,94,0.15); --accent-bg:rgba(244,63,94,0.08);
   --border-hover:rgba(244,63,94,0.4); --bg-card-hover:rgba(244,63,94,0.1);
@@ -58,6 +61,7 @@
   --text-primary:#f0f0f5; --text-secondary:var(--w-55); --text-muted:var(--w-3);
 }
 [data-theme="emerald"] {
+  color-scheme: dark;
   --bg-primary:#060f0a; --bg-secondary:#0a160e; --accent:#10b981; --accent-light:#34d399; --accent-dark:#059669;
   --accent-glow:rgba(16,185,129,0.15); --accent-bg:rgba(16,185,129,0.08);
   --border-hover:rgba(16,185,129,0.4); --bg-card-hover:rgba(16,185,129,0.1);
@@ -68,6 +72,7 @@
 }
 /* --- Light Themes (白色基底) --- */
 [data-theme="lightViolet"] {
+  color-scheme: light;
   --bg-primary: #f5f3fa; --bg-secondary: #ffffff;
   --bg-card: rgba(139,92,246,0.04); --bg-card-hover: rgba(139,92,246,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(139,92,246,0.35);
@@ -105,6 +110,7 @@
   --w-9: rgba(0,0,0,.9);
 }
 [data-theme="lightBlue"] {
+  color-scheme: light;
   --bg-primary: #f0f6fa; --bg-secondary: #ffffff;
   --bg-card: rgba(6,182,212,0.04); --bg-card-hover: rgba(6,182,212,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(6,182,212,0.35);
@@ -142,6 +148,7 @@
   --w-9: rgba(0,0,0,.9);
 }
 [data-theme="lightRose"] {
+  color-scheme: light;
   --bg-primary: #fdf3f5; --bg-secondary: #ffffff;
   --bg-card: rgba(244,63,94,0.04); --bg-card-hover: rgba(244,63,94,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(244,63,94,0.35);
@@ -179,6 +186,7 @@
   --w-9: rgba(0,0,0,.9);
 }
 [data-theme="lightEmerald"] {
+  color-scheme: light;
   --bg-primary: #f0f9f4; --bg-secondary: #ffffff;
   --bg-card: rgba(16,185,129,0.04); --bg-card-hover: rgba(16,185,129,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(16,185,129,0.35);
@@ -216,6 +224,7 @@
   --w-9: rgba(0,0,0,.9);
 }
 [data-theme="lightAmber"] {
+  color-scheme: light;
   --bg-primary: #fef9ef; --bg-secondary: #ffffff;
   --bg-card: rgba(245,158,11,0.04); --bg-card-hover: rgba(245,158,11,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(245,158,11,0.35);
@@ -253,6 +262,7 @@
   --w-9: rgba(0,0,0,.9);
 }
 [data-theme="lightSlate"] {
+  color-scheme: light;
   --bg-primary: #f4f6f8; --bg-secondary: #ffffff;
   --bg-card: rgba(100,116,139,0.04); --bg-card-hover: rgba(100,116,139,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(100,116,139,0.35);
@@ -291,6 +301,7 @@
 }
 /* --- Special Theme (彩色星河) --- */
 [data-theme="galaxy"] {
+  color-scheme: dark;
   --bg-primary: #08060f; --bg-secondary: #0e0a1a;
   --bg-card: var(--w-035); --bg-card-hover: rgba(139,92,246,0.1);
   --border: var(--w-07); --border-hover: rgba(167,139,250,0.45);
@@ -329,6 +340,7 @@
 }
 /* --- Light Theme (白底彩色) --- */
 [data-theme="lightGalaxy"] {
+  color-scheme: light;
   --bg-primary: #faf8ff; --bg-secondary: #ffffff;
   --bg-card: rgba(167,139,250,0.04); --bg-card-hover: rgba(167,139,250,0.1);
   --border: rgba(0,0,0,0.07); --border-hover: rgba(167,139,250,0.35);
@@ -364,6 +376,45 @@
   --w-7: rgba(0,0,0,.7);
   --w-85: rgba(0,0,0,.85);
   --w-9: rgba(0,0,0,.9);
+}
+
+/* --- Special Theme (极光彩-深色多彩) --- */
+[data-theme="aurora"] {
+  color-scheme: dark;
+  --bg-primary: #050810; --bg-secondary: #0a0e1a;
+  --bg-card: rgba(99,102,241,0.04); --bg-card-hover: rgba(99,102,241,0.1);
+  --border: rgba(255,255,255,0.07); --border-hover: rgba(99,102,241,0.45);
+  --text-primary: #eef0ff; --text-secondary: rgba(255,255,255,0.55); --text-muted: rgba(255,255,255,0.3);
+  --accent: #6366f1; --accent-light: #818cf8; --accent-dark: #4338ca;
+  --accent-glow: rgba(99,102,241,0.15); --accent-bg: rgba(99,102,241,0.08);
+  --pink: #ec4899; --sidebar-bg: rgba(10,14,26,0.85);
+  --g1: rgba(99,102,241,0.06); --g2: rgba(236,72,153,0.04); --g3: rgba(34,211,238,0.04);
+
+  --w-001: rgba(255,255,255,.01);
+  --w-012: rgba(255,255,255,.012);
+  --w-015: rgba(255,255,255,.015);
+  --w-018: rgba(255,255,255,.018);
+  --w-02: rgba(255,255,255,.02);
+  --w-025: rgba(255,255,255,.025);
+  --w-03: rgba(255,255,255,.03);
+  --w-035: rgba(255,255,255,.035);
+  --w-04: rgba(255,255,255,.04);
+  --w-05: rgba(255,255,255,.05);
+  --w-06: rgba(255,255,255,.06);
+  --w-07: rgba(255,255,255,.07);
+  --w-08: rgba(255,255,255,.08);
+  --w-1: rgba(255,255,255,.1);
+  --w-12: rgba(255,255,255,.12);
+  --w-15: rgba(255,255,255,.15);
+  --w-2: rgba(255,255,255,.2);
+  --w-25: rgba(255,255,255,.25);
+  --w-3: rgba(255,255,255,.3);
+  --w-4: rgba(255,255,255,.4);
+  --w-55: rgba(255,255,255,.55);
+  --w-6: rgba(255,255,255,.6);
+  --w-7: rgba(255,255,255,.7);
+  --w-85: rgba(255,255,255,.85);
+  --w-9: rgba(255,255,255,.9);
 }
 
 /* Corner style variants */
@@ -671,6 +722,10 @@ body::before {
 .theme-card[data-theme="lightRose"] .theme-card-name{color:#e11d48}
 .theme-card[data-theme="lightEmerald"] .theme-card-name{color:#059669}
 .theme-card[data-theme="lightAmber"] .theme-card-name{color:#d97706}
+.theme-card[data-theme="lightSlate"] .theme-card-name{color:#475569}
+.theme-card[data-theme="galaxy"] .theme-card-name{color:#c084fc}
+.theme-card[data-theme="lightGalaxy"] .theme-card-name{color:#7c3aed}
+.theme-card[data-theme="aurora"] .theme-card-name{color:#818cf8}
 
 /* Media */
 @media(max-width:900px){
@@ -1685,6 +1740,11 @@ body::before {
 }
 .td-range-input:focus{border-color:var(--accent)}
 .td-range-input::-webkit-calendar-picker-indicator{filter:invert(.5);cursor:pointer}
+[data-theme="violet"] .td-range-input::-webkit-calendar-picker-indicator,
+[data-theme="ocean"] .td-range-input::-webkit-calendar-picker-indicator,
+[data-theme="rose"] .td-range-input::-webkit-calendar-picker-indicator,
+[data-theme="emerald"] .td-range-input::-webkit-calendar-picker-indicator,
+[data-theme="galaxy"] .td-range-input::-webkit-calendar-picker-indicator{filter:invert(1)}
 .td-range-sep{color:var(--text-muted);font-size:11px;font-weight:500}
 .td-filter-dropdown{
   position:absolute;top:calc(100% + 6px);left:0;min-width:140px;
@@ -2651,6 +2711,7 @@ body::before {
   background-repeat:no-repeat;background-position:right 10px center;
 }
 .td-form-select:focus{border-color:var(--accent);outline:none}
+.td-form-select{color-scheme:inherit}
 .td-form-select option{background:var(--bg-secondary);color:var(--text-primary)}
 
 /* ===== Tree Hierarchy ===== */
@@ -2791,7 +2852,7 @@ body::before {
 .proxy-rule-del:hover{background:#f43f5e;color:#fff;border-color:#f43f5e}
 .proxy-rule-add-btn{width:100%;padding:10px;border-style:dashed;color:var(--text-secondary);justify-content:center;font-size:.9rem}
 .proxy-rule-add-btn:hover{color:var(--accent);border-color:var(--accent)}
-.proxy-field select.proxy-input{appearance:auto;cursor:pointer}
+.proxy-field select.proxy-input{appearance:auto;cursor:pointer;color-scheme:inherit}
 select.proxy-input option{background:var(--bg-secondary);color:var(--text-primary);padding:8px}
 
 /* Proxy Toast */
