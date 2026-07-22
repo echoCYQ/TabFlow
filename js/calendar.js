@@ -751,6 +751,17 @@ window.TabFlowCalendar = (function() {
     });
   }
 
+  function showToast(msg, type) {
+    const existing = document.querySelector('.cal-toast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.className = 'cal-toast cal-toast-' + type;
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+  }
+
   // ---- Subscription Panel ----
   function renderSubscriptionPanel(panel) {
     if (!panel) return;
@@ -804,16 +815,31 @@ window.TabFlowCalendar = (function() {
       const url = panel.querySelector('#calSubUrl').value.trim();
       const name = panel.querySelector('#calSubName').value.trim() || url.split('/').pop() || 'Calendar';
       const color = panel.querySelector('.cal-sub-color-dot.active')?.dataset.color || COLORS[0];
-      if (!url) return;
+      if (!url) { showToast(zh()?'请输入日历链接':'Please enter a calendar URL', 'error'); return; }
+      const saveBtn = panel.querySelector('#calSubSave');
+      const origText = saveBtn.textContent;
+      saveBtn.textContent = zh()?'订阅中...':'Subscribing...';
+      saveBtn.disabled = true;
+      saveBtn.style.opacity = '.6';
       const sub = { id: Date.now().toString(36), name, url, color, enabled: true, lastFetched: null };
       calState.subscriptions.push(sub);
-      await fetchAndParseSubscription(sub);
-      await saveSubscriptions();
-      await saveEventsCache();
-      form.style.display = 'none';
-      renderSubscriptionPanel(panel);
-      const page = panel.closest('.cal-page');
-      if (page) renderCalendarPage(page);
+      const ok = await fetchAndParseSubscription(sub);
+      if (ok) {
+        const evCount = (calState.icalEvents[sub.id] || []).length;
+        showToast(zh()?`订阅成功！已加载 ${evCount} 个事件`:`Subscribed! ${evCount} events loaded`, 'success');
+        await saveSubscriptions();
+        await saveEventsCache();
+        form.style.display = 'none';
+        renderSubscriptionPanel(panel);
+        const page = panel.closest('.cal-page');
+        if (page) renderCalendarPage(page);
+      } else {
+        calState.subscriptions = calState.subscriptions.filter(s => s.id !== sub.id);
+        showToast(zh()?'订阅失败，请检查链接是否正确':'Subscription failed. Check the URL.', 'error');
+        saveBtn.textContent = origText;
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = '1';
+      }
     });
 
     panel.querySelectorAll('.cal-sub-enabled').forEach(cb => {
@@ -832,7 +858,13 @@ window.TabFlowCalendar = (function() {
         const sub = calState.subscriptions.find(s => s.id === id);
         if (sub) {
           btn.style.animation = 'wspin .8s linear infinite';
-          await fetchAndParseSubscription(sub);
+          const ok = await fetchAndParseSubscription(sub);
+          if (ok) {
+            const evCount = (calState.icalEvents[sub.id] || []).length;
+            showToast(zh()?`已刷新「${sub.name}」${evCount} 个事件`:`Refreshed "${sub.name}" (${evCount} events)`, 'success');
+          } else {
+            showToast(zh()?`刷新「${sub.name}」失败`:`Failed to refresh "${sub.name}"`, 'error');
+          }
           await saveSubscriptions();
           await saveEventsCache();
           renderSubscriptionPanel(panel);

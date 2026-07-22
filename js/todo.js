@@ -1710,7 +1710,7 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
                     <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdDueDate" type="datetime-local" />
+                  <div class="td-scroll-picker" id="tdDueScroll"></div>
                 </div>
               </div>
               <div class="td-form-group td-form-half">
@@ -1729,7 +1729,7 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
                     <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
                   </div>
-                  <input class="td-form-input td-time-custom-input" id="tdRemindAt" type="datetime-local" />
+                  <div class="td-scroll-picker" id="tdRemindScroll"></div>
                 </div>
               </div>
             </div>
@@ -1877,10 +1877,6 @@ window.TabFlowTodo = (function() {
     });
 
     // Time pickers
-    function toLocalDatetime(ts) {
-      const d = ts ? new Date(ts) : new Date();
-      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    }
     function flashDisplay(display) {
       display.classList.remove('td-time-flash');
       void display.offsetWidth;
@@ -1908,8 +1904,8 @@ window.TabFlowTodo = (function() {
         display.querySelector('.td-time-clear').addEventListener('click', e => {
           e.stopPropagation();
           if (isDue) { data.dueDate = null; } else { data.remindAt = null; }
-          overlay.querySelector(isDue ? '#tdDueDate' : '#tdRemindAt').value = '';
           updateTimeDisplay(target);
+          syncScrollPicker(isDue ? 'tdDueScroll' : 'tdRemindScroll', null);
         });
         flashDisplay(display);
       } else {
@@ -1917,9 +1913,150 @@ window.TabFlowTodo = (function() {
       }
     }
 
-    // Set initial input values using local time
-    overlay.querySelector('#tdDueDate').value = toLocalDatetime(data.dueDate);
-    overlay.querySelector('#tdRemindAt').value = toLocalDatetime(data.remindAt);
+    // ---- Scroll picker builder ----
+    function buildScrollPicker(containerId, initialTs, onChange) {
+      const container = overlay.querySelector('#' + containerId);
+      if (!container) return;
+      const d = initialTs ? new Date(initialTs) : new Date();
+      const ITEM_H = 40;
+      const monthNames = zh ? ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
+        : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+      const state = { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() };
+
+      function makeCol(items, selected, className, onSelect) {
+        const col = document.createElement('div');
+        col.className = 'td-scroll-col ' + (className || '');
+        const highlight = document.createElement('div');
+        highlight.className = 'td-scroll-highlight';
+        col.appendChild(highlight);
+        const maskTop = document.createElement('div');
+        maskTop.className = 'td-scroll-mask-top';
+        col.appendChild(maskTop);
+        const maskBottom = document.createElement('div');
+        maskBottom.className = 'td-scroll-mask-bottom';
+        col.appendChild(maskBottom);
+        const list = document.createElement('div');
+        list.className = 'td-scroll-list';
+        items.forEach((item, i) => {
+          const el = document.createElement('div');
+          el.className = 'td-scroll-item' + (item.value === selected ? ' active' : '');
+          el.textContent = item.label;
+          el.dataset.value = item.value;
+          el.dataset.index = i;
+          el.addEventListener('click', () => {
+            onSelect(item.value, i);
+            scrollToIndex(list, i);
+            list.querySelectorAll('.td-scroll-item').forEach(s => s.classList.remove('active'));
+            el.classList.add('active');
+          });
+          list.appendChild(el);
+        });
+        col.appendChild(list);
+
+        const selIdx = items.findIndex(it => it.value === selected);
+        requestAnimationFrame(() => scrollToIndex(list, selIdx >= 0 ? selIdx : 0));
+
+        let startY = 0, startT = 0, curTranslate = 0;
+        col.addEventListener('wheel', e => {
+          e.preventDefault();
+          const activeEl = list.querySelector('.active');
+          let idx = activeEl ? +activeEl.dataset.index : 0;
+          idx += (e.deltaY > 0 ? 1 : -1);
+          idx = Math.max(0, Math.min(items.length - 1, idx));
+          onSelect(items[idx].value, idx);
+          scrollToIndex(list, idx);
+          list.querySelectorAll('.td-scroll-item').forEach(s => s.classList.remove('active'));
+          list.children[idx].classList.add('active');
+        }, { passive: false });
+
+        col.addEventListener('touchstart', e => {
+          startY = e.touches[0].clientY;
+          startT = parseFloat(list.style.transform.replace(/[^0-9\-\.]/g,'')) || 0;
+          list.style.transition = 'none';
+        }, { passive: true });
+        col.addEventListener('touchmove', e => {
+          const dy = e.touches[0].clientY - startY;
+          curTranslate = startT + dy;
+          list.style.transform = `translateY(${curTranslate}px)`;
+        }, { passive: true });
+        col.addEventListener('touchend', () => {
+          list.style.transition = 'transform .3s cubic-bezier(.22,1,.36,1)';
+          const idx = Math.round(-curTranslate / ITEM_H);
+          const clamped = Math.max(0, Math.min(items.length - 1, idx));
+          scrollToIndex(list, clamped);
+          onSelect(items[clamped].value, clamped);
+          list.querySelectorAll('.td-scroll-item').forEach(s => s.classList.remove('active'));
+          list.children[clamped].classList.add('active');
+        });
+
+        return col;
+      }
+
+      function scrollToIndex(list, idx) {
+        list.style.transition = 'transform .3s cubic-bezier(.22,1,.36,1)';
+        list.style.transform = `translateY(${-idx * ITEM_H}px)`;
+      }
+
+      function getDaysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+
+      function fireChange() {
+        const maxDay = getDaysInMonth(state.year, state.month);
+        if (state.day > maxDay) state.day = maxDay;
+        const ts = new Date(state.year, state.month, state.day, state.hour, state.minute).getTime();
+        onChange(ts);
+      }
+
+      function rebuildDays() {
+        const maxDay = getDaysInMonth(state.year, state.month);
+        if (state.day > maxDay) state.day = maxDay;
+        const dayItems = [];
+        for (let i = 1; i <= maxDay; i++) dayItems.push({ label: String(i).padStart(2,'0'), value: i });
+        const oldDayCol = container.querySelector('.td-scroll-day');
+        if (oldDayCol) {
+          const newDayCol = makeCol(dayItems, state.day, 'td-scroll-col-narrow td-scroll-day', (v) => { state.day = v; fireChange(); });
+          oldDayCol.replaceWith(newDayCol);
+        }
+      }
+
+      const years = [];
+      const curYear = new Date().getFullYear();
+      for (let y = curYear - 1; y <= curYear + 3; y++) years.push({ label: String(y), value: y });
+      const months = monthNames.map((n, i) => ({ label: n, value: i }));
+      const maxDay = getDaysInMonth(state.year, state.month);
+      const days = [];
+      for (let i = 1; i <= maxDay; i++) days.push({ label: String(i).padStart(2,'0'), value: i });
+      const hours = [];
+      for (let i = 0; i < 24; i++) hours.push({ label: String(i).padStart(2,'0'), value: i });
+      const minutes = [];
+      for (let i = 0; i < 60; i += 5) minutes.push({ label: String(i).padStart(2,'0'), value: i });
+
+      container.innerHTML = '';
+      container.appendChild(makeCol(years, state.year, 'td-scroll-col-wide', (v) => { state.year = v; rebuildDays(); fireChange(); }));
+      container.appendChild(makeCol(months, state.month, 'td-scroll-col-wide', (v) => { state.month = v; rebuildDays(); fireChange(); }));
+      container.appendChild(makeCol(days, state.day, 'td-scroll-col-narrow td-scroll-day', (v) => { state.day = v; fireChange(); }));
+
+      const sep = document.createElement('span');
+      sep.className = 'td-scroll-sep';
+      sep.textContent = ':';
+      const sep2 = sep.cloneNode(true);
+
+      container.appendChild(makeCol(hours, state.hour, 'td-scroll-col-narrow', (v) => { state.hour = v; fireChange(); }));
+      container.appendChild(sep2);
+      container.appendChild(makeCol(minutes, state.minute, 'td-scroll-col-narrow', (v) => { state.minute = v; fireChange(); }));
+    }
+
+    function syncScrollPicker(containerId, ts) {
+      buildScrollPicker(containerId, ts, (newTs) => {
+        const isDue = containerId === 'tdDueScroll';
+        if (isDue) data.dueDate = newTs; else data.remindAt = newTs;
+        updateTimeDisplay(isDue ? 'due' : 'remind');
+      });
+    }
+
+    // Init scroll pickers
+    buildScrollPicker('tdDueScroll', data.dueDate, (ts) => { data.dueDate = ts; updateTimeDisplay('due'); });
+    buildScrollPicker('tdRemindScroll', data.remindAt, (ts) => { data.remindAt = ts; updateTimeDisplay('remind'); });
 
     // Due date presets
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
@@ -1929,17 +2066,10 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
         data.dueDate = d.getTime();
-        overlay.querySelector('#tdDueDate').value = toLocalDatetime(d.getTime());
+        syncScrollPicker('tdDueScroll', data.dueDate);
         updateTimeDisplay('due');
       });
     });
-    const dueInput = overlay.querySelector('#tdDueDate');
-    const onDueChange = function() {
-      data.dueDate = this.value ? new Date(this.value).getTime() : null;
-      updateTimeDisplay('due');
-    };
-    dueInput.addEventListener('change', onDueChange);
-    dueInput.addEventListener('input', onDueChange);
 
     // Remind presets
     overlay.querySelectorAll('#tdRemindPresets .td-preset-btn').forEach(btn => {
@@ -1949,25 +2079,18 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
-        overlay.querySelector('#tdRemindAt').value = toLocalDatetime(d.getTime());
+        syncScrollPicker('tdRemindScroll', data.remindAt);
         updateTimeDisplay('remind');
       });
     });
-    const remindInput = overlay.querySelector('#tdRemindAt');
-    const onRemindChange = function() {
-      data.remindAt = this.value ? new Date(this.value).getTime() : null;
-      updateTimeDisplay('remind');
-    };
-    remindInput.addEventListener('change', onRemindChange);
-    remindInput.addEventListener('input', onRemindChange);
 
     // Init clear buttons
     overlay.querySelectorAll('.td-time-clear').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
         const target = btn.dataset.target;
-        if (target === 'due') { data.dueDate = null; overlay.querySelector('#tdDueDate').value = ''; }
-        else { data.remindAt = null; overlay.querySelector('#tdRemindAt').value = ''; }
+        if (target === 'due') { data.dueDate = null; syncScrollPicker('tdDueScroll', null); }
+        else { data.remindAt = null; syncScrollPicker('tdRemindScroll', null); }
         updateTimeDisplay(target);
       });
     });
