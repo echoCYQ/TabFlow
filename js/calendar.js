@@ -921,14 +921,28 @@ window.TabFlowCalendar = (function() {
     html += '<div class="cal-home-grid">';
     days.forEach(item => {
       const dk = dateKey(item.date);
-      const hasTodos = getTodosForDate(dk).length > 0;
-      const hasIcal = getIcalEventsForDate(dk).length > 0;
+      const todos = getTodosForDate(dk);
+      const icals = getIcalEventsForDate(dk);
       let cls = 'cal-home-day';
       if (item.other) cls += ' cal-home-other';
       if (isToday(item.date)) cls += ' cal-home-today';
       if (isWeekend(item.date)) cls += ' cal-home-we-day';
-      if (hasTodos || hasIcal) cls += ' cal-home-has-event';
-      html += `<span class="${cls}">${item.date.getDate()}</span>`;
+      html += `<div class="${cls}" data-date="${dk}">`;
+      html += `<span class="cal-home-day-num">${item.date.getDate()}</span>`;
+      if (icals.length || todos.length) {
+        html += '<div class="cal-home-day-chips">';
+        icals.slice(0, 2).forEach(ev => {
+          html += `<div class="cal-home-chip" style="background:${ev.color}">${_esc(ev.title)}</div>`;
+        });
+        todos.slice(0, 2 - Math.min(icals.length, 2)).forEach(todo => {
+          const color = PRIORITY_COLORS[todo.priority] || PRIORITY_COLORS.low;
+          html += `<div class="cal-home-chip cal-home-chip-todo" style="border-left:2px solid ${color};opacity:${todo.done?0.4:1}">${_esc(todo.title)}</div>`;
+        });
+        const total = icals.length + todos.length;
+        if (total > 2) html += `<div class="cal-home-chip-more">+${total - 2}</div>`;
+        html += '</div>';
+      }
+      html += '</div>';
     });
     html += '</div>';
     html += '</div>';
@@ -977,6 +991,14 @@ window.TabFlowCalendar = (function() {
 
     container.querySelector('.cal-home-more')?.addEventListener('click', () => {
       if (_onNavigate) _onNavigate('calendar');
+    });
+    container.querySelectorAll('.cal-home-day').forEach(cell => {
+      cell.addEventListener('click', () => {
+        calState.selectedDate = cell.dataset.date;
+        calState.currentDate = new Date(cell.dataset.date + 'T00:00:00');
+        calState.view = 'month';
+        if (_onNavigate) _onNavigate('calendar');
+      });
     });
   }
 
