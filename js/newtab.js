@@ -223,6 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCB('showSeconds',s.showSeconds); syncCB('showDateToggle',s.showDate);
     syncCB('showWeatherToggle',s.showWeather); syncCB('showTodayStatsToggle',s.showTodayStats); syncCB('showAudioPanelToggle',s.showAudioPanel);
     syncCB('showTodoToggle',s.showTodoList); syncTG('weatherRefreshGroup',String(s.weatherRefreshInterval||30));
+    syncTG('calAgendaDaysGroup',String(s.calAgendaDays||3));
     syncCB('autoBackupToggle',s.autoBackup);
     const abInfo=$('autoBackupInfo'); if(abInfo) abInfo.style.display=s.autoBackup?'':'none';
 
@@ -316,6 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindCB('showAudioPanelToggle',v=>{state.settings.showAudioPanel=v;applyAndSave();render()});
     bindCB('showTodoToggle',v=>{state.settings.showTodoList=v;applyAndSave();render()});
     bindCB('showCalendarToggle',v=>{state.settings.showCalendar=v;applyAndSave();render()});
+    bindTG('calAgendaDaysGroup',v=>{state.settings.calAgendaDays=+v;applyAndSave();render()});
     bindCB('autoBackupToggle',v=>{state.settings.autoBackup=v;applyAndSave();msg({action:v?'enableAutoBackup':'disableAutoBackup'});const info=document.getElementById('autoBackupInfo');if(info)info.style.display=v?'flex':'none'});
     bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
 

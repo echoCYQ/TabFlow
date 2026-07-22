@@ -14,7 +14,7 @@ window.TabFlowCalendar = (function() {
     animDir: 'none'
   };
 
-  const COLORS = ['#8b5cf6','#06b6d4','#f43f5e','#10b981','#f59e0b','#3b82f6','#ec4899','#64748b'];
+  const COLORS = ['#6366f1','#38bdf8','#f43f5e','#10b981','#f59e0b','#ec4899','#8b5cf6','#06b6d4','#a78bfa','#7dd3fc','#fb7185','#6ee7b7','#fcd34d','#f9a8d4','#c4b5fd','#67e8f9'];
   const PRIORITY_COLORS = { high:'#ef4444', mid:'#f59e0b', low:'var(--accent)' };
 
   function ct() { return _t(); }
@@ -1503,9 +1503,9 @@ window.TabFlowCalendar = (function() {
       });
     });
 
-    panel.querySelectorAll('.cal-sub-edit').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.closest('.cal-sub-item').dataset.id;
+    panel.querySelectorAll('.cal-sub-edit, .cal-sub-name, .cal-sub-dot').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.closest('.cal-sub-item').dataset.id;
         const sub = calState.subscriptions.find(s => s.id === id);
         if (!sub) return;
         editingSubId = id;
@@ -1704,8 +1704,9 @@ window.TabFlowCalendar = (function() {
     html += '</div>';
 
     html += '<div class="cal-home-right">';
+    const agendaDays = (_state.settings.calAgendaDays != null) ? +_state.settings.calAgendaDays : 3;
     const upcoming = [];
-    for (let d = 0; d < 14; d++) {
+    for (let d = 0; d < agendaDays; d++) {
       const day = new Date(now);
       day.setDate(day.getDate() + d);
       const dk = dateKey(day);
