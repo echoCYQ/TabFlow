@@ -3000,6 +3000,9 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .cal-day-events{display:flex;flex-direction:column;gap:2px;margin-top:4px}
 .cal-event-chip{font-size:10px;padding:1px 6px;border-radius:4px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;line-height:1.5;transition:all .2s}
 .cal-event-chip:hover{filter:brightness(1.2)}
+.cal-ical-chip{cursor:pointer}
+.cal-detail-ical-text{cursor:pointer}
+.cal-detail-ical-text:hover{color:var(--accent-light)}
 .cal-todo-chip{background:var(--w-04)!important;color:var(--text-secondary);padding-left:9px}
 .cal-event-more{font-size:9px;color:var(--text-muted);padding:1px 4px}
 .cal-month-event-bar{

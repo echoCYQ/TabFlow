@@ -341,6 +341,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.storage.local.set({ tf_cal_local_events: message.data });
     sendResponse({ success: true });
   }
+  if (message.action === 'getCalIcalOverrides') {
+    chrome.storage.local.get('tf_cal_ical_overrides').then(data => {
+      sendResponse({ data: data.tf_cal_ical_overrides || {} });
+    });
+    return true;
+  }
+  if (message.action === 'saveCalIcalOverrides') {
+    chrome.storage.local.set({ tf_cal_ical_overrides: message.data });
+    sendResponse({ success: true });
+  }
   if (message.action === 'setCalEventReminder') {
     const alarmName = 'cal_remind_' + message.eventId;
     const when = message.remindAt;

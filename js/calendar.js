@@ -9,6 +9,7 @@ window.TabFlowCalendar = (function() {
     selectedDate: null,
     subscriptions: [],
     icalEvents: {},
+    icalOverrides: {},
     localEvents: [],
     localEventsExpanded: [],
     animDir: 'none'
@@ -108,7 +109,12 @@ window.TabFlowCalendar = (function() {
       const list = calState.icalEvents[subId] || [];
       list.forEach(ev => {
         const evEnd = ev.end || (ev.start + 1);
-        if (ev.start < dayEnd && evEnd > dayStart) events.push({ ...ev, color: sub.color, subName: sub.name });
+        if (ev.start < dayEnd && evEnd > dayStart) {
+          const override = getIcalOverride(subId, ev.uid, ev.start);
+          if (override && override.hidden) return;
+          const merged = override ? { ...ev, ...override, color: sub.color, subName: sub.name, subId } : { ...ev, color: sub.color, subName: sub.name, subId };
+          events.push(merged);
+        }
       });
     }
     return events;
@@ -299,6 +305,18 @@ window.TabFlowCalendar = (function() {
     } catch(e) {}
   }
 
+  async function loadIcalOverrides() {
+    try {
+      const res = await _msg({ action: 'getCalIcalOverrides' });
+      calState.icalOverrides = res?.data || {};
+    } catch(e) {}
+  }
+
+  function overrideKey(subId, uid, startTs) { return `${subId}:${uid}:${startTs}`; }
+  function getIcalOverride(subId, uid, startTs) { return calState.icalOverrides[overrideKey(subId, uid, startTs)] || null; }
+  function setIcalOverride(subId, uid, startTs, data) { calState.icalOverrides[overrideKey(subId, uid, startTs)] = data; }
+  function removeIcalOverride(subId, uid, startTs) { delete calState.icalOverrides[overrideKey(subId, uid, startTs)]; }
+
   async function saveSubscriptions() {
     await _msg({ action: 'saveCalSubscriptions', data: calState.subscriptions });
   }
@@ -309,6 +327,10 @@ window.TabFlowCalendar = (function() {
 
   async function saveLocalEvents() {
     await _msg({ action: 'saveCalLocalEvents', data: calState.localEvents });
+  }
+
+  async function saveIcalOverrides() {
+    await _msg({ action: 'saveCalIcalOverrides', data: calState.icalOverrides });
   }
 
   async function syncLocalEventReminder(ev) {
@@ -595,7 +617,7 @@ window.TabFlowCalendar = (function() {
         html += `<div class="cal-day-events" style="margin-top:${eventsTopMargin}px">`;
         let used = 0;
         icals.slice(0, 3).forEach(ev => {
-          html += `<div class="cal-event-chip" style="background:${ev.color}">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-event-chip cal-ical-chip" data-uid="${ev.uid||''}" data-sub-id="${ev.subId||''}" style="background:${ev.color}b3">${_esc(ev.title)}</div>`;
           used++;
         });
         locals.slice(0, Math.max(0, 3 - used)).forEach(ev => {
@@ -624,7 +646,7 @@ window.TabFlowCalendar = (function() {
     barPlacements.forEach(({ bar, rowIdx, colStart, colEnd, lane }) => {
       const localAttr = bar.localId ? ` data-local-id="${bar.localId}"` : '';
       html += `<div class="cal-month-event-bar${bar.localId ? ' cal-month-bar-local' : ''}"${localAttr}
-        style="grid-row:${rowIdx+1};grid-column:${colStart+1}/${colEnd+2};margin-top:${34+lane*18}px;background:${bar.color}"
+        style="grid-row:${rowIdx+1};grid-column:${colStart+1}/${colEnd+2};margin-top:${34+lane*18}px;background:${bar.color}${bar.localId ? '' : 'b3'}"
         >${_esc(bar.title)}</div>`;
     });
 
@@ -650,6 +672,18 @@ window.TabFlowCalendar = (function() {
         e.stopPropagation();
         const ev = calState.localEvents.find(le => le.id === chip.dataset.localId);
         if (ev) showEventModal(ev, page);
+      });
+      chip.addEventListener('dblclick', (e) => e.stopPropagation());
+    });
+
+    content.querySelectorAll('.cal-ical-chip').forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dk = chip.closest('.cal-day')?.dataset.date;
+        if (!dk) return;
+        const evs = getIcalEventsForDate(dk);
+        const ev = evs.find(ie => ie.uid === chip.dataset.uid);
+        if (ev) showIcalEditModal(ev, page);
       });
       chip.addEventListener('dblclick', (e) => e.stopPropagation());
     });
@@ -711,10 +745,10 @@ window.TabFlowCalendar = (function() {
 
     icals.forEach(ev => {
       const timeStr = ev.allDay ? (zh()?'全天':'All day') : new Date(ev.start).toLocaleTimeString(zh()?'zh-CN':'en-US', {hour:'2-digit',minute:'2-digit'});
-      html += `<div class="cal-detail-item cal-detail-ical">
-        <span class="cal-detail-dot" style="background:${ev.color}"></span>
+      html += `<div class="cal-detail-item cal-detail-ical" data-uid="${ev.uid||''}" data-sub-id="${ev.subId||''}" data-start="${ev.start}">
+        <span class="cal-detail-dot" style="background:${ev.color}b3"></span>
         <span class="cal-detail-time">${timeStr}</span>
-        <span class="cal-detail-text">${_esc(ev.title)}</span>
+        <span class="cal-detail-text cal-detail-ical-text">${_esc(ev.title)}</span>
         ${ev.location ? `<span class="cal-detail-loc">📍 ${_esc(ev.location)}</span>` : ''}
       </div>`;
     });
@@ -776,6 +810,19 @@ window.TabFlowCalendar = (function() {
         const id = txt.closest('.cal-detail-item')?.dataset.localId;
         const ev = calState.localEvents.find(le => le.id === id);
         if (ev) showEventModal(ev, page);
+      });
+    });
+
+    panel.querySelectorAll('.cal-detail-ical-text').forEach(txt => {
+      txt.addEventListener('click', () => {
+        const item = txt.closest('.cal-detail-item');
+        const uid = item?.dataset.uid;
+        const subId = item?.dataset.subId;
+        const startTs = +item?.dataset.start;
+        if (!uid || !subId) return;
+        const evs = getIcalEventsForDate(dk);
+        const ev = evs.find(ie => ie.uid === uid && ie.start === startTs);
+        if (ev) showIcalEditModal(ev, page);
       });
     });
 
@@ -1428,6 +1475,174 @@ window.TabFlowCalendar = (function() {
     });
   }
 
+  // ---- iCal Event Override Modal ----
+  function showIcalEditModal(ev, page) {
+    const zhLang = zh();
+    const override = getIcalOverride(ev.subId, ev.uid, ev.start) || {};
+    const data = {
+      title: override.title || ev.title,
+      description: override.description || ev.description || '',
+      start: override.start || ev.start,
+      end: override.end || ev.end,
+      allDay: override.allDay != null ? override.allDay : ev.allDay,
+    };
+
+    const overlay = document.createElement('div');
+    overlay.className = 'td-modal-overlay';
+    overlay.innerHTML = `
+    <div class="td-modal-panel cal-ev-modal-panel">
+      <div class="td-modal-header">
+        <h3>${zhLang?'编辑订阅事件':'Edit Subscription Event'}</h3>
+        <button class="td-modal-close">&times;</button>
+      </div>
+      <div class="td-modal-body">
+        <div class="cal-ev-form-group">
+          <label class="cal-ev-label">${zhLang?'来源':'Source'}</label>
+          <div style="font-size:12px;color:var(--text-muted);padding:4px 0">${_esc(ev.subName || '')} · ${_esc(ev.uid || '')}</div>
+        </div>
+        <div class="cal-ev-form-group">
+          <label class="cal-ev-label">${zhLang?'标题':'Title'}</label>
+          <input class="cal-sub-input" id="icalEditTitle" type="text" value="${_esc(data.title)}" />
+        </div>
+        <label class="cal-ev-allday-toggle">
+          <input type="checkbox" id="icalEditAllDay" ${data.allDay?'checked':''} />
+          <span>${zhLang?'全天':'All day'}</span>
+        </label>
+        <div class="cal-ev-form-group">
+          <label class="cal-ev-label">${zhLang?'开始时间':'Start'}</label>
+          <div class="td-scroll-picker" id="icalEditStartScroll"></div>
+        </div>
+        <div class="cal-ev-form-group">
+          <label class="cal-ev-label">${zhLang?'结束时间':'End'}</label>
+          <div class="td-scroll-picker" id="icalEditEndScroll"></div>
+        </div>
+        <div class="cal-ev-form-group">
+          <label class="cal-ev-label">${zhLang?'备注':'Notes'}</label>
+          <textarea class="cal-sub-input" id="icalEditDesc" rows="2">${_esc(data.description)}</textarea>
+        </div>
+      </div>
+      <div class="td-modal-footer">
+        <button class="cal-ev-btn-delete" id="icalEditHide">${zhLang?'隐藏此事件':'Hide this event'}</button>
+        ${override.title || override.start ? `<button class="cal-ev-btn-delete" id="icalEditReset" style="border-color:var(--accent);color:var(--accent)">${zhLang?'恢复原始':'Reset'}</button>` : ''}
+        <button class="td-btn-cancel">${zhLang?'取消':'Cancel'}</button>
+        <button class="td-btn-save">${zhLang?'保存修改':'Save'}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('open'));
+
+    function closeModal() {
+      overlay.classList.remove('open');
+      overlay.classList.add('closing');
+      setTimeout(() => overlay.remove(), 400);
+    }
+    overlay.querySelector('.td-modal-close').addEventListener('click', closeModal);
+    overlay.querySelector('.td-btn-cancel').addEventListener('click', closeModal);
+    overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+    const allDayCb = overlay.querySelector('#icalEditAllDay');
+    function applyAllDayMode() {
+      overlay.querySelectorAll('.td-scroll-picker').forEach(p => p.classList.toggle('cal-ev-hide-time', allDayCb.checked));
+    }
+    allDayCb.addEventListener('change', () => { data.allDay = allDayCb.checked; applyAllDayMode(); });
+
+    function buildScrollPicker(containerId, initialTs, onChange) {
+      const container = overlay.querySelector('#' + containerId);
+      if (!container) return;
+      const d = initialTs ? new Date(initialTs) : new Date();
+      const ITEM_H = 40;
+      const monthNames = zhLang ? ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
+        : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const st = { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() };
+      function makeCol(items, selected, className, onSelect) {
+        const col = document.createElement('div');
+        col.className = 'td-scroll-col ' + (className || '');
+        const highlight = document.createElement('div');
+        highlight.className = 'td-scroll-highlight';
+        col.appendChild(highlight);
+        col.appendChild(Object.assign(document.createElement('div'), { className: 'td-scroll-mask-top' }));
+        col.appendChild(Object.assign(document.createElement('div'), { className: 'td-scroll-mask-bottom' }));
+        const list = document.createElement('div');
+        list.className = 'td-scroll-list';
+        items.forEach((item, i) => {
+          const el = document.createElement('div');
+          el.className = 'td-scroll-item' + (item.value === selected ? ' active' : '');
+          el.textContent = item.label;
+          el.dataset.value = item.value;
+          el.dataset.index = i;
+          el.addEventListener('click', () => { onSelect(item.value, i); scrollTo(list, i); list.querySelectorAll('.td-scroll-item').forEach(s => s.classList.remove('active')); el.classList.add('active'); });
+          list.appendChild(el);
+        });
+        col.appendChild(list);
+        const selIdx = items.findIndex(it => it.value === selected);
+        requestAnimationFrame(() => scrollTo(list, selIdx >= 0 ? selIdx : 0));
+        col.addEventListener('wheel', e => { e.preventDefault(); const ae = list.querySelector('.active'); let idx = ae ? +ae.dataset.index : 0; idx += e.deltaY > 0 ? 1 : -1; idx = Math.max(0, Math.min(items.length - 1, idx)); onSelect(items[idx].value, idx); scrollTo(list, idx); list.querySelectorAll('.td-scroll-item').forEach(s => s.classList.remove('active')); list.children[idx].classList.add('active'); }, { passive: false });
+        return col;
+      }
+      function scrollTo(list, idx) { list.style.transition = 'transform .3s cubic-bezier(.22,1,.36,1)'; list.style.transform = `translateY(${-idx * ITEM_H}px)`; }
+      function getDaysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+      function fireChange() { const maxDay = getDaysInMonth(st.year, st.month); if (st.day > maxDay) st.day = maxDay; onChange(new Date(st.year, st.month, st.day, st.hour, st.minute).getTime()); }
+      function rebuildDays() { const maxDay = getDaysInMonth(st.year, st.month); if (st.day > maxDay) st.day = maxDay; const dayItems = []; for (let i = 1; i <= maxDay; i++) dayItems.push({ label: String(i).padStart(2,'0'), value: i }); const oldCol = container.querySelector('.td-scroll-day'); if (oldCol) oldCol.replaceWith(makeCol(dayItems, st.day, 'td-scroll-col-narrow td-scroll-day', v => { st.day = v; fireChange(); })); }
+      const years = []; const curYear = new Date().getFullYear(); for (let y = curYear - 1; y <= curYear + 3; y++) years.push({ label: String(y), value: y });
+      const months = monthNames.map((n, i) => ({ label: n, value: i }));
+      const maxDay = getDaysInMonth(st.year, st.month); const days = []; for (let i = 1; i <= maxDay; i++) days.push({ label: String(i).padStart(2,'0'), value: i });
+      const hours = []; for (let i = 0; i < 24; i++) hours.push({ label: String(i).padStart(2,'0'), value: i });
+      const minutes = []; for (let i = 0; i < 60; i += 5) minutes.push({ label: String(i).padStart(2,'0'), value: i });
+      container.innerHTML = '';
+      container.appendChild(makeCol(years, st.year, 'td-scroll-col-wide', v => { st.year = v; rebuildDays(); fireChange(); }));
+      container.appendChild(makeCol(months, st.month, 'td-scroll-col-wide', v => { st.month = v; rebuildDays(); fireChange(); }));
+      container.appendChild(makeCol(days, st.day, 'td-scroll-col-narrow td-scroll-day', v => { st.day = v; fireChange(); }));
+      const sep = document.createElement('span'); sep.className = 'td-scroll-sep'; sep.textContent = ':';
+      container.appendChild(makeCol(hours, st.hour, 'td-scroll-col-narrow', v => { st.hour = v; fireChange(); }));
+      container.appendChild(sep);
+      container.appendChild(makeCol(minutes, st.minute, 'td-scroll-col-narrow', v => { st.minute = v; fireChange(); }));
+    }
+    buildScrollPicker('icalEditStartScroll', data.start, ts => { data.start = ts; });
+    buildScrollPicker('icalEditEndScroll', data.end, ts => { data.end = ts; });
+    applyAllDayMode();
+
+    overlay.querySelector('#icalEditHide')?.addEventListener('click', async () => {
+      setIcalOverride(ev.subId, ev.uid, ev.start, { hidden: true });
+      await saveIcalOverrides();
+      closeModal();
+      if (page) renderCalendarPage(page);
+      showToast(zhLang?'事件已隐藏':'Event hidden', 'success');
+    });
+
+    overlay.querySelector('#icalEditReset')?.addEventListener('click', async () => {
+      removeIcalOverride(ev.subId, ev.uid, ev.start);
+      await saveIcalOverrides();
+      closeModal();
+      if (page) renderCalendarPage(page);
+      showToast(zhLang?'已恢复原始':'Reset to original', 'success');
+    });
+
+    overlay.querySelector('.td-btn-save').addEventListener('click', async () => {
+      const title = overlay.querySelector('#icalEditTitle').value.trim();
+      if (!title) { overlay.querySelector('#icalEditTitle').classList.add('td-error'); return; }
+      let startTs = data.start, endTs = data.end;
+      if (allDayCb.checked) {
+        const sd = new Date(startTs); sd.setHours(0,0,0,0); startTs = sd.getTime();
+        const ed = new Date(endTs || startTs); ed.setHours(23,59,59,999); endTs = ed.getTime();
+      }
+      if (endTs < startTs) endTs = startTs + 3600000;
+      const desc = overlay.querySelector('#icalEditDesc').value.trim();
+      const overrideData = {};
+      if (title !== ev.title) overrideData.title = title;
+      if (startTs !== ev.start) overrideData.start = startTs;
+      if (endTs !== ev.end) overrideData.end = endTs;
+      if (data.allDay !== ev.allDay) overrideData.allDay = data.allDay;
+      if (desc !== (ev.description || '')) overrideData.description = desc;
+      if (Object.keys(overrideData).length) {
+        setIcalOverride(ev.subId, ev.uid, ev.start, overrideData);
+        await saveIcalOverrides();
+      }
+      closeModal();
+      if (page) renderCalendarPage(page);
+      showToast(zhLang?'已保存修改':'Changes saved', 'success');
+    });
+  }
+
   function showToast(msg, type, duration) {
     const existing = document.querySelector('.cal-toast');
     if (existing) existing.remove();
@@ -1683,7 +1898,7 @@ window.TabFlowCalendar = (function() {
         html += '<div class="cal-home-day-chips">';
         let used = 0;
         icals.slice(0, 2).forEach(ev => {
-          html += `<div class="cal-home-chip" style="background:${ev.color}">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-home-chip" style="background:${ev.color}b3">${_esc(ev.title)}</div>`;
           used++;
         });
         locals.slice(0, Math.max(0, 2 - used)).forEach(ev => {
@@ -1764,6 +1979,7 @@ window.TabFlowCalendar = (function() {
       _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
       await loadSubscriptions();
       await loadLocalEvents();
+      await loadIcalOverrides();
       autoRefreshIfNeeded();
     },
     renderHomeWidget,
