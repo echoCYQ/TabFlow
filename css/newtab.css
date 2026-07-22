@@ -3082,3 +3082,49 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .td-scroll-mask-bottom{bottom:0;background:linear-gradient(to top,var(--bg-secondary),transparent)}
 .td-scroll-highlight{position:absolute;top:40px;left:4px;right:4px;height:40px;border-radius:8px;background:var(--accent-bg);border:1px solid var(--accent);opacity:.5;pointer-events:none;z-index:1}
 .td-scroll-sep{font-size:16px;font-weight:700;color:var(--text-muted);flex-shrink:0;padding:0 2px}
+
+/* ============ Double-click Date Context Menu ============ */
+.cal-ctx-menu{
+  position:fixed;min-width:150px;background:var(--bg-secondary);border:1px solid var(--border);
+  border-radius:12px;padding:6px;z-index:2000;box-shadow:0 12px 40px var(--w-25);
+  backdrop-filter:blur(20px);opacity:0;transform:scale(.92);
+  transition:opacity .2s cubic-bezier(.22,1,.36,1),transform .2s cubic-bezier(.22,1,.36,1);
+}
+.cal-ctx-menu.open{opacity:1;transform:scale(1)}
+.cal-ctx-menu-item{
+  display:block;width:100%;padding:8px 14px;font-size:13px;text-align:left;
+  background:transparent;border:none;color:var(--text-secondary);cursor:pointer;
+  border-radius:8px;transition:all .2s;font-family:inherit;
+}
+.cal-ctx-menu-item:hover{background:var(--w-06);color:var(--text-primary)}
+
+/* ============ Event Create/Edit Modal ============ */
+.cal-ev-modal-panel{width:480px}
+.cal-ev-form-group{margin-bottom:14px}
+.cal-ev-label{display:block;font-size:12px;color:var(--text-secondary);margin-bottom:6px;font-weight:500}
+.cal-ev-form-row{display:flex;gap:12px;margin-bottom:14px}
+.cal-ev-half{flex:1;margin-bottom:0}
+.cal-ev-allday-toggle{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:13px;color:var(--text-secondary);cursor:pointer}
+.cal-ev-allday-toggle input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+.cal-ev-repeat-custom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px;font-size:12px;color:var(--text-muted)}
+.cal-ev-interval{width:56px;flex:0 0 56px;text-align:center}
+.cal-ev-until{flex:0 0 140px}
+.cal-ev-btn-delete{
+  padding:9px 16px;border-radius:10px;border:1px solid rgba(239,68,68,.4);background:rgba(239,68,68,.08);
+  color:#ef4444;font-size:13px;cursor:pointer;transition:all .25s;margin-right:auto;
+}
+.cal-ev-btn-delete:hover{background:rgba(239,68,68,.18)}
+.cal-sub-input.td-error{border-color:#ef4444;box-shadow:0 0 16px rgba(239,68,68,.2)}
+.cal-ev-hide-time > *:nth-last-child(-n+3){display:none}
+
+/* Local event chip/detail affordances */
+.cal-local-chip{cursor:pointer}
+.cal-detail-local-text{cursor:pointer}
+.cal-detail-local-text:hover{color:var(--accent-light)}
+.cal-detail-local-delete{
+  border:none;background:transparent;color:var(--text-muted);font-size:15px;cursor:pointer;
+  width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.cal-detail-local-delete:hover{background:rgba(239,68,68,.15);color:#ef4444}
+.cal-time-event-local{border-style:solid}

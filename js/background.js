@@ -320,6 +320,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch(err => { clearTimeout(timeout); sendResponse({ success: false, error: err.message }); });
     return true;
   }
+  if (message.action === 'getCalLocalEvents') {
+    chrome.storage.local.get('tf_cal_local_events').then(data => {
+      sendResponse({ data: data.tf_cal_local_events || [] });
+    });
+    return true;
+  }
+  if (message.action === 'saveCalLocalEvents') {
+    chrome.storage.local.set({ tf_cal_local_events: message.data });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'setCalEventReminder') {
+    const alarmName = 'cal_remind_' + message.eventId;
+    const when = message.remindAt;
+    const now = Date.now();
+    chrome.alarms.create(alarmName, { when: when <= now ? now + 3000 : when });
+    sendResponse({ success: true });
+  }
+  if (message.action === 'clearCalEventReminder') {
+    chrome.alarms.clear('cal_remind_' + message.eventId);
+    sendResponse({ success: true });
+  }
   if (message.action === 'saveAutoBackup') {
     chrome.storage.local.set({ tf_todos_backup: message.data, tf_todos_backup_time: Date.now() });
     sendResponse({ success: true });
@@ -514,6 +535,28 @@ chrome.alarms.onAlarm.addListener(alarm => {
     runAutoBackup();
     return;
   }
+  if (alarm.name.startsWith('cal_remind_')) {
+    const eventId = alarm.name.replace('cal_remind_', '');
+    chrome.storage.local.get('tf_cal_local_events').then(data => {
+      const ev = (data.tf_cal_local_events || []).find(e => e.id === eventId);
+      if (ev) {
+        const timeInfo = ev.allDay ? '' : '\n' + new Date(ev.start).toLocaleString('zh-CN');
+        chrome.notifications.create('cal_notify_' + eventId, {
+          type: 'basic',
+          iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+          title: 'TabFlow - 日程提醒',
+          message: ev.title + timeInfo,
+          priority: 2,
+          requireInteraction: true
+        }, (notifId) => {
+          if (chrome.runtime.lastError) {
+            console.error('[TabFlow] Notification failed:', chrome.runtime.lastError.message);
+          }
+        });
+      }
+    });
+    return;
+  }
   if (!alarm.name.startsWith('todo_remind_')) return;
   const todoId = alarm.name.replace('todo_remind_', '');
   chrome.storage.local.get('tf_todos_v2').then(data => {
@@ -540,6 +583,11 @@ chrome.alarms.onAlarm.addListener(alarm => {
 });
 
 chrome.notifications.onClicked.addListener(notifId => {
+  if (notifId.startsWith('cal_notify_')) {
+    chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html#calendar') });
+    chrome.notifications.clear(notifId);
+    return;
+  }
   if (!notifId.startsWith('todo_notify_')) return;
   chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html#todo') });
   chrome.notifications.clear(notifId);
@@ -601,6 +649,22 @@ chrome.storage.local.get('tf_todos_v2').then(data => {
         if (!existing) {
           chrome.alarms.create('todo_remind_' + todo.id, { when: todo.remindAt });
           console.log('[TabFlow] Restored reminder alarm for:', todo.title);
+        }
+      });
+    }
+  });
+});
+
+// Restore calendar event reminder alarms on service worker startup
+chrome.storage.local.get('tf_cal_local_events').then(data => {
+  const events = data.tf_cal_local_events || [];
+  const now = Date.now();
+  events.forEach(ev => {
+    if (ev.nextRemindAt && ev.nextRemindAt > now) {
+      chrome.alarms.get('cal_remind_' + ev.id, existing => {
+        if (!existing) {
+          chrome.alarms.create('cal_remind_' + ev.id, { when: ev.nextRemindAt });
+          console.log('[TabFlow] Restored calendar reminder alarm for:', ev.title);
         }
       });
     }

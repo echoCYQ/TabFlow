@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.view = state.settings.defaultView || 'all';
     if(location.hash){
       const hv=location.hash.slice(1);
-      if(['home','all','domain','time','windows','groups','bookmarks','todo','proxy'].includes(hv)) state.view=hv;
+      if(['home','all','domain','time','windows','groups','bookmarks','todo','proxy','calendar'].includes(hv)) state.view=hv;
     }
   }
   function saveSettings() { msg({action:'setSettings',settings:state.settings}); }
