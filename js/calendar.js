@@ -907,14 +907,16 @@ window.TabFlowCalendar = (function() {
 
     let html = '<div class="cal-home-card">';
     html += `<div class="cal-home-header">
-      <span class="cal-home-title">${zh() ? `${getMonthName(month)}` : `${getMonthName(month)} ${year}`}</span>
+      <span class="cal-home-title">${zh() ? `${year}年${getMonthName(month)}` : `${getMonthName(month)} ${year}`}</span>
       <button class="cal-home-more">${zh()?'查看全部':'View all'} →</button>
     </div>`;
 
+    html += '<div class="cal-home-body">';
+
+    html += '<div class="cal-home-left">';
     html += '<div class="cal-home-weekdays">';
     dayNames.forEach((n, i) => { html += `<span class="${i===0||i===6?'cal-home-we':''}">${n}</span>`; });
     html += '</div>';
-
     html += '<div class="cal-home-grid">';
     days.forEach(item => {
       const dk = dateKey(item.date);
@@ -928,22 +930,43 @@ window.TabFlowCalendar = (function() {
       html += `<span class="${cls}">${item.date.getDate()}</span>`;
     });
     html += '</div>';
+    html += '</div>';
 
-    const todayTodos = getTodosForDate(todayDk).filter(t => !t.done).slice(0, 4);
-    const todayIcals = getIcalEventsForDate(todayDk).slice(0, 4 - todayTodos.length);
-    const agenda = [...todayIcals.map(e => ({ title: e.title, time: e.start, color: e.color, type: 'ical' })),
-      ...todayTodos.map(t => ({ title: t.title, time: t.dueDate, color: PRIORITY_COLORS[t.priority] || PRIORITY_COLORS.low, type: 'todo' }))];
-
-    if (agenda.length) {
-      html += `<div class="cal-home-agenda-title">${zh()?'今日日程':'Today\'s Agenda'}</div>`;
-      html += '<div class="cal-home-agenda">';
-      agenda.forEach(a => {
-        const timeStr = new Date(a.time).toLocaleTimeString(zh()?'zh-CN':'en-US', {hour:'2-digit',minute:'2-digit'});
-        html += `<div class="cal-home-agenda-item"><span class="cal-home-agenda-dot" style="background:${a.color}"></span><span class="cal-home-agenda-time">${timeStr}</span><span class="cal-home-agenda-text">${_esc(a.title)}</span></div>`;
-      });
-      html += '</div>';
+    html += '<div class="cal-home-right">';
+    const upcoming = [];
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(now);
+      day.setDate(day.getDate() + d);
+      const dk = dateKey(day);
+      const todos = getTodosForDate(dk).filter(t => !t.done);
+      const icals = getIcalEventsForDate(dk);
+      const items = [
+        ...icals.map(e => ({ title: e.title, time: e.start, color: e.color, type: 'ical', allDay: e.allDay })),
+        ...todos.map(t => ({ title: t.title, time: t.dueDate, color: PRIORITY_COLORS[t.priority] || PRIORITY_COLORS.low, type: 'todo' }))
+      ];
+      if (items.length) upcoming.push({ date: day, offset: d, items });
     }
 
+    if (upcoming.length) {
+      upcoming.forEach(g => {
+        const label = g.offset === 0 ? (zh()?'今天':'Today') :
+          g.offset === 1 ? (zh()?'明天':'Tomorrow') :
+          g.date.toLocaleDateString(zh()?'zh-CN':'en-US', {weekday:'short', month:'numeric', day:'numeric'});
+        html += `<div class="cal-home-day-group">`;
+        html += `<div class="cal-home-day-label">${label}</div>`;
+        g.items.slice(0, 5).forEach(a => {
+          const timeStr = a.allDay ? (zh()?'全天':'All day') :
+            new Date(a.time).toLocaleTimeString(zh()?'zh-CN':'en-US', {hour:'2-digit',minute:'2-digit'});
+          html += `<div class="cal-home-agenda-item"><span class="cal-home-agenda-dot" style="background:${a.color}"></span><span class="cal-home-agenda-time">${timeStr}</span><span class="cal-home-agenda-text">${_esc(a.title)}</span></div>`;
+        });
+        html += `</div>`;
+      });
+    } else {
+      html += `<div class="cal-home-empty">${zh()?'未来 7 天没有日程':'No events in next 7 days'}</div>`;
+    }
+    html += '</div>';
+
+    html += '</div>';
     html += '</div>';
     container.innerHTML = html;
 

@@ -498,15 +498,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const monthNames=s.lang==='zh'?['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const dateStr=s.lang==='zh'?`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]}${n.getDate()}日`:`${dayNames[n.getDay()]} ${monthNames[n.getMonth()]} ${n.getDate()}`;
     const dset=new Set();tabs.forEach(t=>{try{dset.add(new URL(t.url).hostname)}catch(e){}});
-    const hero=document.createElement('div');hero.className='home-hero';
     const showWeather=s.showWeather!==false;
     const showStats=s.showTodayStats!==false;
     const showAudio=s.showAudioPanel!==false;
     const showTodo=s.showTodoList!==false&&window.TabFlowTodo;
 
-    hero.innerHTML=`
-      <div class="home-hero-glow"></div>
-      <div class="home-hero-row">
+    const heroBanner=document.createElement('div');heroBanner.className='home-hero-banner';
+    heroBanner.innerHTML=`
+      <div class="home-hero-left">
         <span class="home-hero-greeting">${getGreeting()}</span>
         <span class="home-hero-sep">·</span>
         <span class="home-hero-date">${dateStr}</span>
@@ -517,10 +516,11 @@ document.addEventListener('DOMContentLoaded', () => {
           ${audible.length?`<span class="home-hc audio">${audible.length} ${t().nowPlaying}</span>`:''}
         </div>
       </div>
-      <div class="home-hero-modules">
+      <div class="home-hero-right">
         ${showWeather?`<div class="home-hero-weather" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
         ${showStats?`<div class="home-hero-today" id="homeTodayCard"><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
       </div>`;
+    c.appendChild(heroBanner);
 
     const topRow=document.createElement('div');topRow.className='home-top-row';
     if(showTodo){
@@ -530,7 +530,6 @@ document.addEventListener('DOMContentLoaded', () => {
       topRow.appendChild(todoCol);
       window.TabFlowTodo.renderHomeWidget(todoCol);
     }
-    topRow.appendChild(hero);
     const showCal=s.showCalendar!==false&&window.TabFlowCalendar;
     if(showCal){
       const calCol=document.createElement('div');
