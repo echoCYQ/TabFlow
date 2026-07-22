@@ -1,6 +1,7 @@
 window.TabFlowCalendar = (function() {
   'use strict';
   let _msg, _t, _esc, _state, _onNavigate;
+  let _activeDayPopup = null;
 
   const calState = {
     view: 'month',
@@ -380,6 +381,8 @@ window.TabFlowCalendar = (function() {
 
   // ---- Render Calendar Page ----
   function renderCalendarPage(container) {
+    if (_activeDayPopup) renderDayDetail(_activeDayPopup.panel, _activeDayPopup.dk, null);
+    if (!container) return;
     container.className = 'cal-page';
     container.innerHTML = '';
 
@@ -566,6 +569,38 @@ window.TabFlowCalendar = (function() {
     if (calState.selectedDate) {
       renderDayDetail(page.querySelector('#calDetailPanel'), calState.selectedDate, page);
     }
+  }
+
+  // ---- Day Events Popup (used by home widget: click a day, see its agenda without navigating away) ----
+  function showDayEventsPopup(dk, homeContainer) {
+    document.querySelector('.cal-day-popup-overlay')?.remove();
+    const d = new Date(dk + 'T00:00:00');
+    const dayName = getDayNames(false)[d.getDay()];
+    const overlay = document.createElement('div');
+    overlay.className = 'cal-day-popup-overlay';
+    overlay.innerHTML = `
+      <div class="cal-day-popup">
+        <button class="cal-day-popup-close">&times;</button>
+        <div class="cal-detail-panel cal-day-popup-panel" id="calDayPopupPanel"></div>
+      </div>`;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('open'));
+
+    function close() {
+      overlay.classList.remove('open');
+      document.removeEventListener('keydown', onKey);
+      setTimeout(() => overlay.remove(), 250);
+      _activeDayPopup = null;
+      if (homeContainer) renderHomeWidget(homeContainer);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.querySelector('.cal-day-popup-close').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+
+    const panel = overlay.querySelector('#calDayPopupPanel');
+    _activeDayPopup = { panel, dk };
+    renderDayDetail(panel, dk, null);
   }
 
   // ---- Day Detail Panel (below month grid) ----
@@ -1305,7 +1340,7 @@ window.TabFlowCalendar = (function() {
     });
   }
 
-  function showToast(msg, type) {
+  function showToast(msg, type, duration) {
     const existing = document.querySelector('.cal-toast');
     if (existing) existing.remove();
     const toast = document.createElement('div');
@@ -1313,7 +1348,7 @@ window.TabFlowCalendar = (function() {
     toast.textContent = msg;
     document.body.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('show'));
-    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, duration || 3000);
   }
 
   // ---- Subscription Panel ----
@@ -1375,9 +1410,13 @@ window.TabFlowCalendar = (function() {
       saveBtn.textContent = zh()?'订阅中...':'Subscribing...';
       saveBtn.disabled = true;
       saveBtn.style.opacity = '.6';
+      const slowHintTimer = setTimeout(() => {
+        saveBtn.textContent = zh()?'仍在加载，可能较慢…':'Still loading, may be slow…';
+      }, 6000);
       const sub = { id: Date.now().toString(36), name, url, color, enabled: true, lastFetched: null };
       calState.subscriptions.push(sub);
       const ok = await fetchAndParseSubscription(sub);
+      clearTimeout(slowHintTimer);
       if (ok) {
         const evCount = (calState.icalEvents[sub.id] || []).length;
         showToast(zh()?`订阅成功！已加载 ${evCount} 个事件`:`Subscribed! ${evCount} events loaded`, 'success');
@@ -1390,7 +1429,8 @@ window.TabFlowCalendar = (function() {
       } else {
         calState.subscriptions = calState.subscriptions.filter(s => s.id !== sub.id);
         const errDetail = sub._lastError ? ` (${sub._lastError})` : '';
-        showToast(zh()?`订阅失败，请检查链接是否正确${errDetail}`:`Subscription failed. Check the URL.${errDetail}`, 'error');
+        const hint = zh() ? '（GitHub Pages 在国内访问可能较慢或被拦截，可稍后重试或更换网络）' : '（GitHub Pages access may be slow/blocked; try again later or switch network）';
+        showToast((zh()?`订阅失败，请检查链接是否正确${errDetail}`:`Subscription failed. Check the URL.${errDetail}`) + hint, 'error', 7000);
         saveBtn.textContent = origText;
         saveBtn.disabled = false;
         saveBtn.style.opacity = '1';
@@ -1556,10 +1596,7 @@ window.TabFlowCalendar = (function() {
     });
     container.querySelectorAll('.cal-home-day').forEach(cell => {
       cell.addEventListener('click', () => {
-        calState.selectedDate = cell.dataset.date;
-        calState.currentDate = new Date(cell.dataset.date + 'T00:00:00');
-        calState.view = 'month';
-        if (_onNavigate) _onNavigate('calendar');
+        showDayEventsPopup(cell.dataset.date, container);
       });
     });
   }

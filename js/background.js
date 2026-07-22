@@ -312,12 +312,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
   if (message.action === 'fetchIcal') {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
-    fetch(message.url, { signal: controller.signal })
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
-      .then(text => { clearTimeout(timeout); sendResponse({ success: true, data: text }); })
-      .catch(err => { clearTimeout(timeout); sendResponse({ success: false, error: err.message }); });
+    const attemptFetch = (attemptsLeft) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90000);
+      fetch(message.url, { signal: controller.signal, cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+        .then(text => { clearTimeout(timeout); sendResponse({ success: true, data: text }); })
+        .catch(err => {
+          clearTimeout(timeout);
+          if (attemptsLeft > 0) {
+            attemptFetch(attemptsLeft - 1);
+          } else {
+            const isAbort = err.name === 'AbortError';
+            sendResponse({ success: false, error: isAbort ? 'timeout (90s)' : err.message });
+          }
+        });
+    };
+    attemptFetch(1);
     return true;
   }
   if (message.action === 'getCalLocalEvents') {

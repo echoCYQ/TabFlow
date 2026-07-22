@@ -1,17 +1,17 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
-/* ===== Themes (Morandi palette) ===== */
+/* ===== Themes (richer differentiated palette) ===== */
 /* --- Dark Themes --- */
 :root, [data-theme="violet"] {
   color-scheme: dark;
-  --bg-primary: #16141e; --bg-secondary: #1c1a26;
-  --bg-card: var(--w-035); --bg-card-hover: rgba(149,130,168,0.10);
-  --border: var(--w-07); --border-hover: rgba(149,130,168,0.40);
-  --text-primary: #e8e4ec; --text-secondary: var(--w-55); --text-muted: var(--w-3);
-  --accent: #9582a8; --accent-light: #b3a4c2; --accent-dark: #7a6b91;
-  --accent-glow: rgba(149,130,168,0.15); --accent-bg: rgba(149,130,168,0.08);
-  --pink: #c4a0aa; --sidebar-bg: rgba(22,20,30,0.8);
-  --g1: rgba(149,130,168,0.08); --g2: rgba(196,160,170,0.06); --g3: rgba(130,148,168,0.05);
+  --bg-primary: #171526; --bg-secondary: #1d1a30;
+  --bg-card: var(--w-035); --bg-card-hover: rgba(139,107,179,0.12);
+  --border: var(--w-07); --border-hover: rgba(139,107,179,0.45);
+  --text-primary: #ece7f5; --text-secondary: var(--w-55); --text-muted: var(--w-3);
+  --accent: #8b6bb3; --accent-light: #ab8ed1; --accent-dark: #6b4a92;
+  --accent-glow: rgba(139,107,179,0.18); --accent-bg: rgba(139,107,179,0.1);
+  --pink: #d68aa0; --sidebar-bg: rgba(23,21,38,0.82);
+  --g1: rgba(139,107,179,0.09); --g2: rgba(214,138,160,0.07); --g3: rgba(107,140,179,0.05);
 
   /* white overlay vars for dark theme */
   --w-001: rgba(255,255,255,.01);
@@ -47,45 +47,45 @@
 }
 [data-theme="ocean"] {
   color-scheme: dark;
-  --bg-primary:#10181c; --bg-secondary:#141f24; --accent:#7ea8a8; --accent-light:#9bbcbc; --accent-dark:#688e8e;
-  --accent-glow:rgba(126,168,168,0.15); --accent-bg:rgba(126,168,168,0.08);
-  --border-hover:rgba(126,168,168,0.4); --bg-card-hover:rgba(126,168,168,0.1);
-  --pink:#8fb0bd; --sidebar-bg:rgba(16,24,28,0.85);
-  --g1:rgba(126,168,168,0.08); --g2:rgba(143,176,189,0.06); --g3:rgba(120,150,168,0.05);
+  --bg-primary:#0f1e24; --bg-secondary:#12242c; --accent:#3fa9c4; --accent-light:#6cc3da; --accent-dark:#2a7a92;
+  --accent-glow:rgba(63,169,196,0.18); --accent-bg:rgba(63,169,196,0.1);
+  --border-hover:rgba(63,169,196,0.45); --bg-card-hover:rgba(63,169,196,0.12);
+  --pink:#5fb8cf; --sidebar-bg:rgba(15,30,36,0.82);
+  --g1:rgba(63,169,196,0.09); --g2:rgba(95,184,207,0.07); --g3:rgba(63,140,196,0.05);
   --bg-card: var(--w-035); --border: var(--w-07);
-  --text-primary:#e2e8e8; --text-secondary:var(--w-55); --text-muted:var(--w-3);
+  --text-primary:#e6f1f4; --text-secondary:var(--w-55); --text-muted:var(--w-3);
 }
 [data-theme="rose"] {
   color-scheme: dark;
-  --bg-primary:#1a1214; --bg-secondary:#201619; --accent:#b08a8e; --accent-light:#c6a4a7; --accent-dark:#957074;
-  --accent-glow:rgba(176,138,142,0.15); --accent-bg:rgba(176,138,142,0.08);
-  --border-hover:rgba(176,138,142,0.4); --bg-card-hover:rgba(176,138,142,0.1);
-  --pink:#caa0ab; --sidebar-bg:rgba(26,18,20,0.85);
-  --g1:rgba(176,138,142,0.08); --g2:rgba(201,163,171,0.06); --g3:rgba(180,140,148,0.05);
+  --bg-primary:#21131a; --bg-secondary:#291720; --accent:#c65d74; --accent-light:#dd8598; --accent-dark:#9c3f54;
+  --accent-glow:rgba(198,93,116,0.18); --accent-bg:rgba(198,93,116,0.1);
+  --border-hover:rgba(198,93,116,0.45); --bg-card-hover:rgba(198,93,116,0.12);
+  --pink:#dd8598; --sidebar-bg:rgba(33,19,26,0.82);
+  --g1:rgba(198,93,116,0.09); --g2:rgba(221,133,152,0.07); --g3:rgba(198,110,93,0.05);
   --bg-card: var(--w-035); --border: var(--w-07);
-  --text-primary:#ece4e6; --text-secondary:var(--w-55); --text-muted:var(--w-3);
+  --text-primary:#f5e8ec; --text-secondary:var(--w-55); --text-muted:var(--w-3);
 }
 [data-theme="emerald"] {
   color-scheme: dark;
-  --bg-primary:#0f1712; --bg-secondary:#131e17; --accent:#7ea896; --accent-light:#9bbcae; --accent-dark:#688e7e;
-  --accent-glow:rgba(126,168,150,0.15); --accent-bg:rgba(126,168,150,0.08);
-  --border-hover:rgba(126,168,150,0.4); --bg-card-hover:rgba(126,168,150,0.1);
-  --pink:#9bc0ad; --sidebar-bg:rgba(15,23,18,0.85);
-  --g1:rgba(126,168,150,0.08); --g2:rgba(155,192,174,0.06); --g3:rgba(140,180,160,0.05);
+  --bg-primary:#0f1e18; --bg-secondary:#12251d; --accent:#4a9c7a; --accent-light:#72bd9d; --accent-dark:#337259;
+  --accent-glow:rgba(74,156,122,0.18); --accent-bg:rgba(74,156,122,0.1);
+  --border-hover:rgba(74,156,122,0.45); --bg-card-hover:rgba(74,156,122,0.12);
+  --pink:#6bc2a0; --sidebar-bg:rgba(15,30,24,0.82);
+  --g1:rgba(74,156,122,0.09); --g2:rgba(107,194,160,0.07); --g3:rgba(74,156,190,0.05);
   --bg-card: var(--w-035); --border: var(--w-07);
-  --text-primary:#e4ece6; --text-secondary:var(--w-55); --text-muted:var(--w-3);
+  --text-primary:#e6f2ec; --text-secondary:var(--w-55); --text-muted:var(--w-3);
 }
 /* --- Light Themes (白色基底) --- */
 [data-theme="lightViolet"] {
   color-scheme: light;
-  --bg-primary: #f2eff5; --bg-secondary: #fefefe;
-  --bg-card: rgba(149,130,168,0.05); --bg-card-hover: rgba(149,130,168,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(149,130,168,0.3);
-  --text-primary: #2e2938; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #9582a8; --accent-light: #b3a4c2; --accent-dark: #7a6b91;
-  --accent-glow: rgba(149,130,168,0.1); --accent-bg: rgba(149,130,168,0.06);
-  --pink: #c4a0aa; --sidebar-bg: rgba(242,239,245,0.92);
-  --g1: rgba(149,130,168,0.04); --g2: rgba(196,160,170,0.03); --g3: rgba(130,148,168,0.02);
+  --bg-primary: #efe9f7; --bg-secondary: #fefefe;
+  --bg-card: rgba(139,107,179,0.06); --bg-card-hover: rgba(139,107,179,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(139,107,179,0.35);
+  --text-primary: #2c2438; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #8b6bb3; --accent-light: #ab8ed1; --accent-dark: #6b4a92;
+  --accent-glow: rgba(139,107,179,0.12); --accent-bg: rgba(139,107,179,0.08);
+  --pink: #d68aa0; --sidebar-bg: rgba(239,233,247,0.92);
+  --g1: rgba(139,107,179,0.05); --g2: rgba(214,138,160,0.04); --g3: rgba(107,140,179,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -121,14 +121,14 @@
 }
 [data-theme="lightBlue"] {
   color-scheme: light;
-  --bg-primary: #eef3f3; --bg-secondary: #fefefe;
-  --bg-card: rgba(126,168,168,0.05); --bg-card-hover: rgba(126,168,168,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(126,168,168,0.3);
-  --text-primary: #20302f; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #7ea8a8; --accent-light: #9bbcbc; --accent-dark: #688e8e;
-  --accent-glow: rgba(126,168,168,0.1); --accent-bg: rgba(126,168,168,0.06);
-  --pink: #8fb0bd; --sidebar-bg: rgba(238,243,243,0.92);
-  --g1: rgba(126,168,168,0.04); --g2: rgba(143,176,189,0.03); --g3: rgba(120,150,168,0.02);
+  --bg-primary: #e6f2f5; --bg-secondary: #fefefe;
+  --bg-card: rgba(63,169,196,0.06); --bg-card-hover: rgba(63,169,196,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(63,169,196,0.35);
+  --text-primary: #142a30; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #3fa9c4; --accent-light: #6cc3da; --accent-dark: #2a7a92;
+  --accent-glow: rgba(63,169,196,0.12); --accent-bg: rgba(63,169,196,0.08);
+  --pink: #5fb8cf; --sidebar-bg: rgba(230,242,245,0.92);
+  --g1: rgba(63,169,196,0.05); --g2: rgba(95,184,207,0.04); --g3: rgba(63,140,196,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -164,14 +164,14 @@
 }
 [data-theme="lightRose"] {
   color-scheme: light;
-  --bg-primary: #f5eeef; --bg-secondary: #fefefe;
-  --bg-card: rgba(176,138,142,0.05); --bg-card-hover: rgba(176,138,142,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(176,138,142,0.3);
-  --text-primary: #332327; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #b08a8e; --accent-light: #c6a4a7; --accent-dark: #957074;
-  --accent-glow: rgba(176,138,142,0.1); --accent-bg: rgba(176,138,142,0.06);
-  --pink: #caa0ab; --sidebar-bg: rgba(245,238,239,0.92);
-  --g1: rgba(176,138,142,0.04); --g2: rgba(201,163,171,0.03); --g3: rgba(180,140,148,0.02);
+  --bg-primary: #f8ebee; --bg-secondary: #fefefe;
+  --bg-card: rgba(198,93,116,0.06); --bg-card-hover: rgba(198,93,116,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(198,93,116,0.35);
+  --text-primary: #341620; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #c65d74; --accent-light: #dd8598; --accent-dark: #9c3f54;
+  --accent-glow: rgba(198,93,116,0.12); --accent-bg: rgba(198,93,116,0.08);
+  --pink: #dd8598; --sidebar-bg: rgba(248,235,238,0.92);
+  --g1: rgba(198,93,116,0.05); --g2: rgba(221,133,152,0.04); --g3: rgba(198,110,93,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -207,14 +207,14 @@
 }
 [data-theme="lightEmerald"] {
   color-scheme: light;
-  --bg-primary: #eef3ef; --bg-secondary: #fefefe;
-  --bg-card: rgba(126,168,150,0.05); --bg-card-hover: rgba(126,168,150,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(126,168,150,0.3);
-  --text-primary: #20302a; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #7ea896; --accent-light: #9bbcae; --accent-dark: #688e7e;
-  --accent-glow: rgba(126,168,150,0.1); --accent-bg: rgba(126,168,150,0.06);
-  --pink: #9bc0ad; --sidebar-bg: rgba(238,243,239,0.92);
-  --g1: rgba(126,168,150,0.04); --g2: rgba(155,192,174,0.03); --g3: rgba(140,180,160,0.02);
+  --bg-primary: #e7f5ee; --bg-secondary: #fefefe;
+  --bg-card: rgba(74,156,122,0.06); --bg-card-hover: rgba(74,156,122,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(74,156,122,0.35);
+  --text-primary: #142a1f; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #4a9c7a; --accent-light: #72bd9d; --accent-dark: #337259;
+  --accent-glow: rgba(74,156,122,0.12); --accent-bg: rgba(74,156,122,0.08);
+  --pink: #6bc2a0; --sidebar-bg: rgba(231,245,238,0.92);
+  --g1: rgba(74,156,122,0.05); --g2: rgba(107,194,160,0.04); --g3: rgba(74,156,190,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -250,14 +250,14 @@
 }
 [data-theme="lightAmber"] {
   color-scheme: light;
-  --bg-primary: #f5f1ea; --bg-secondary: #fefefe;
-  --bg-card: rgba(176,154,126,0.05); --bg-card-hover: rgba(176,154,126,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(176,154,126,0.3);
-  --text-primary: #332a1e; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #b09a7e; --accent-light: #c6b49a; --accent-dark: #8e7c64;
-  --accent-glow: rgba(176,154,126,0.1); --accent-bg: rgba(176,154,126,0.06);
-  --pink: #c9b58f; --sidebar-bg: rgba(245,241,234,0.92);
-  --g1: rgba(176,154,126,0.04); --g2: rgba(201,184,154,0.03); --g3: rgba(210,195,168,0.02);
+  --bg-primary: #faf1e0; --bg-secondary: #fefefe;
+  --bg-card: rgba(201,154,74,0.06); --bg-card-hover: rgba(201,154,74,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(201,154,74,0.35);
+  --text-primary: #332711; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #c99a4a; --accent-light: #dcb877; --accent-dark: #a17530;
+  --accent-glow: rgba(201,154,74,0.12); --accent-bg: rgba(201,154,74,0.08);
+  --pink: #dcb877; --sidebar-bg: rgba(250,241,224,0.92);
+  --g1: rgba(201,154,74,0.05); --g2: rgba(220,184,119,0.04); --g3: rgba(201,154,74,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -293,14 +293,14 @@
 }
 [data-theme="lightSlate"] {
   color-scheme: light;
-  --bg-primary: #f1efed; --bg-secondary: #fefefe;
-  --bg-card: rgba(140,130,120,0.05); --bg-card-hover: rgba(140,130,120,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(140,130,120,0.3);
-  --text-primary: #2d2a27; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #8c8278; --accent-light: #a89e94; --accent-dark: #6e6459;
-  --accent-glow: rgba(140,130,120,0.08); --accent-bg: rgba(140,130,120,0.05);
-  --pink: #a89e94; --sidebar-bg: rgba(241,239,237,0.92);
-  --g1: rgba(140,130,120,0.03); --g2: rgba(168,158,148,0.02); --g3: rgba(190,182,174,0.015);
+  --bg-primary: #efe9e0; --bg-secondary: #fefefe;
+  --bg-card: rgba(138,120,98,0.05); --bg-card-hover: rgba(138,120,98,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(138,120,98,0.35);
+  --text-primary: #2d2721; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #8a7862; --accent-light: #ab9a85; --accent-dark: #6b5c48;
+  --accent-glow: rgba(138,120,98,0.1); --accent-bg: rgba(138,120,98,0.06);
+  --pink: #ab9a85; --sidebar-bg: rgba(239,233,224,0.92);
+  --g1: rgba(138,120,98,0.04); --g2: rgba(171,154,133,0.03); --g3: rgba(190,175,155,0.02);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -334,17 +334,17 @@
   --w-85: rgba(0,0,0,.85);
   --w-9: rgba(0,0,0,.9);
 }
-/* --- Special Theme (雾感星河) --- */
+/* --- Special Theme (灵动星河) --- */
 [data-theme="galaxy"] {
   color-scheme: dark;
-  --bg-primary: #14101c; --bg-secondary: #1a1524;
-  --bg-card: var(--w-035); --bg-card-hover: rgba(168,154,188,0.1);
-  --border: var(--w-07); --border-hover: rgba(168,154,188,0.45);
-  --text-primary: #e6e2ec; --text-secondary: var(--w-55); --text-muted: var(--w-3);
-  --accent: #a89abc; --accent-light: #c0b4d0; --accent-dark: #8a7ea2;
-  --accent-glow: rgba(168,154,188,0.18); --accent-bg: rgba(168,154,188,0.08);
-  --pink: #c9a3b4; --sidebar-bg: rgba(20,16,28,0.85);
-  --g1: rgba(168,154,188,0.1); --g2: rgba(201,163,180,0.08); --g3: rgba(150,180,196,0.06);
+  --bg-primary: #150f28; --bg-secondary: #1a1332;
+  --bg-card: var(--w-035); --bg-card-hover: rgba(139,107,214,0.12);
+  --border: var(--w-07); --border-hover: rgba(139,107,214,0.5);
+  --text-primary: #ece7f7; --text-secondary: var(--w-55); --text-muted: var(--w-3);
+  --accent: #8b6bd6; --accent-light: #ab93e6; --accent-dark: #6a4bb0;
+  --accent-glow: rgba(139,107,214,0.2); --accent-bg: rgba(139,107,214,0.1);
+  --pink: #d68aa0; --sidebar-bg: rgba(21,15,40,0.85);
+  --g1: rgba(139,107,214,0.12); --g2: rgba(214,138,160,0.09); --g3: rgba(95,184,214,0.07);
 
   /* white overlay vars for dark theme */
   --w-001: rgba(255,255,255,.01);
@@ -378,17 +378,17 @@
   --w-85: rgba(255,255,255,.85);
   --w-9: rgba(255,255,255,.9);
 }
-/* --- Light Theme (白底雾彩) --- */
+/* --- Light Theme (白底灵动) --- */
 [data-theme="lightGalaxy"] {
   color-scheme: light;
-  --bg-primary: #f4f1f7; --bg-secondary: #fefefe;
-  --bg-card: rgba(168,154,188,0.05); --bg-card-hover: rgba(168,154,188,0.1);
-  --border: rgba(0,0,0,0.08); --border-hover: rgba(168,154,188,0.3);
-  --text-primary: #2e2938; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
-  --accent: #a89abc; --accent-light: #c0b4d0; --accent-dark: #8a7ea2;
-  --accent-glow: rgba(168,154,188,0.1); --accent-bg: rgba(168,154,188,0.06);
-  --pink: #c9a3b4; --sidebar-bg: rgba(244,241,247,0.92);
-  --g1: rgba(168,154,188,0.04); --g2: rgba(201,163,180,0.03); --g3: rgba(150,180,196,0.02);
+  --bg-primary: #f1eaf9; --bg-secondary: #fefefe;
+  --bg-card: rgba(139,107,214,0.06); --bg-card-hover: rgba(139,107,214,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(139,107,214,0.35);
+  --text-primary: #2c2438; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #8b6bd6; --accent-light: #ab93e6; --accent-dark: #6a4bb0;
+  --accent-glow: rgba(139,107,214,0.12); --accent-bg: rgba(139,107,214,0.08);
+  --pink: #c589b0; --sidebar-bg: rgba(241,234,249,0.92);
+  --g1: rgba(139,107,214,0.06); --g2: rgba(197,137,176,0.04); --g3: rgba(95,184,214,0.03);
 
   /* black overlay vars for light theme */
   --w-001: rgba(0,0,0,.01);
@@ -423,17 +423,17 @@
   --w-9: rgba(0,0,0,.9);
 }
 
-/* --- Special Theme (极光彩-深色多彩) --- */
+/* --- Special Theme (极光多彩-深色) --- */
 [data-theme="aurora"] {
   color-scheme: dark;
-  --bg-primary: #101018; --bg-secondary: #16151f;
-  --bg-card: rgba(143,146,192,0.05); --bg-card-hover: rgba(143,146,192,0.1);
-  --border: rgba(255,255,255,0.07); --border-hover: rgba(143,146,192,0.4);
-  --text-primary: #e8e8f0; --text-secondary: rgba(255,255,255,0.55); --text-muted: rgba(255,255,255,0.3);
-  --accent: #8f92c0; --accent-light: #adb0d4; --accent-dark: #6e70a0;
-  --accent-glow: rgba(143,146,192,0.16); --accent-bg: rgba(143,146,192,0.08);
-  --pink: #c9a3b4; --sidebar-bg: rgba(16,16,24,0.85);
-  --g1: rgba(143,146,192,0.07); --g2: rgba(201,163,180,0.05); --g3: rgba(126,180,196,0.05);
+  --bg-primary: #10101c; --bg-secondary: #141428;
+  --bg-card: rgba(106,114,201,0.06); --bg-card-hover: rgba(106,114,201,0.12);
+  --border: rgba(255,255,255,0.07); --border-hover: rgba(106,114,201,0.45);
+  --text-primary: #e8e9f5; --text-secondary: rgba(255,255,255,0.55); --text-muted: rgba(255,255,255,0.3);
+  --accent: #6a72c9; --accent-light: #8f95d9; --accent-dark: #4d54a3;
+  --accent-glow: rgba(106,114,201,0.18); --accent-bg: rgba(106,114,201,0.1);
+  --pink: #c589b0; --sidebar-bg: rgba(16,16,28,0.85);
+  --g1: rgba(106,114,201,0.1); --g2: rgba(197,137,176,0.07); --g3: rgba(95,184,214,0.06);
 
   --w-001: rgba(255,255,255,.01);
   --w-012: rgba(255,255,255,.012);
@@ -763,19 +763,19 @@ body::before {
 .theme-preview-dots span{width:10px;height:10px;border-radius:50%}
 .theme-card-name{font-size:12px;font-weight:600;color:var(--text-primary)}
 .theme-card-sub{font-size:10px;color:var(--text-secondary)}
-.theme-card[data-theme="violet"] .theme-card-name{color:#b3a4c2}
-.theme-card[data-theme="ocean"] .theme-card-name{color:#9bbcbc}
-.theme-card[data-theme="rose"] .theme-card-name{color:#c6a4a7}
-.theme-card[data-theme="emerald"] .theme-card-name{color:#9bbcae}
-.theme-card[data-theme="lightViolet"] .theme-card-name{color:#7a6b91}
-.theme-card[data-theme="lightBlue"] .theme-card-name{color:#688e8e}
-.theme-card[data-theme="lightRose"] .theme-card-name{color:#957074}
-.theme-card[data-theme="lightEmerald"] .theme-card-name{color:#688e7e}
-.theme-card[data-theme="lightAmber"] .theme-card-name{color:#8e7c64}
-.theme-card[data-theme="lightSlate"] .theme-card-name{color:#6e6459}
-.theme-card[data-theme="galaxy"] .theme-card-name{color:#c0b4d0}
-.theme-card[data-theme="lightGalaxy"] .theme-card-name{color:#8a7ea2}
-.theme-card[data-theme="aurora"] .theme-card-name{color:#adb0d4}
+.theme-card[data-theme="violet"] .theme-card-name{color:#ab8ed1}
+.theme-card[data-theme="ocean"] .theme-card-name{color:#6cc3da}
+.theme-card[data-theme="rose"] .theme-card-name{color:#dd8598}
+.theme-card[data-theme="emerald"] .theme-card-name{color:#72bd9d}
+.theme-card[data-theme="lightViolet"] .theme-card-name{color:#6b4a92}
+.theme-card[data-theme="lightBlue"] .theme-card-name{color:#2a7a92}
+.theme-card[data-theme="lightRose"] .theme-card-name{color:#9c3f54}
+.theme-card[data-theme="lightEmerald"] .theme-card-name{color:#337259}
+.theme-card[data-theme="lightAmber"] .theme-card-name{color:#a17530}
+.theme-card[data-theme="lightSlate"] .theme-card-name{color:#6b5c48}
+.theme-card[data-theme="galaxy"] .theme-card-name{color:#ab93e6}
+.theme-card[data-theme="lightGalaxy"] .theme-card-name{color:#6a4bb0}
+.theme-card[data-theme="aurora"] .theme-card-name{color:#8f95d9}
 
 /* Media */
 @media(max-width:900px){
@@ -1384,7 +1384,7 @@ body::before {
 @keyframes homeFade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 
 /* Greeting + weather + stats column */
-.home-greet-col{flex:0 0 auto;width:clamp(260px,22vw,360px);animation:homeFade .5s .04s cubic-bezier(.22,1,.36,1) backwards}
+.home-greet-col{flex:0 0 auto;width:clamp(220px,18vw,300px);animation:homeFade .5s .04s cubic-bezier(.22,1,.36,1) backwards}
 .home-greet-card{
   height:100%;display:flex;flex-direction:column;
   background:linear-gradient(135deg,var(--accent-bg),var(--w-012) 60%);
@@ -1421,7 +1421,7 @@ body::before {
 
 /* Todo column */
 .home-todo-col{
-  flex-shrink:0;width:clamp(200px,16vw,280px);
+  flex-shrink:0;width:clamp(180px,14vw,240px);
   animation:homeFade .6s cubic-bezier(.22,1,.36,1) backwards;
 }
 .todo-col-card{
@@ -3013,6 +3013,31 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .cal-detail-add{width:28px;height:28px;border-radius:50%;border:1px dashed var(--border);background:transparent;color:var(--accent-light);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .25s cubic-bezier(.22,1,.36,1)}
 .cal-detail-add:hover{background:var(--accent-bg);border-color:var(--accent);transform:rotate(90deg) scale(1.1)}
 .cal-detail-empty{text-align:center;color:var(--text-muted);font-size:13px;padding:16px 0}
+
+/* Day events popup (home widget day click) */
+.cal-day-popup-overlay{
+  position:fixed;inset:0;z-index:1500;
+  background:rgba(0,0,0,0);backdrop-filter:blur(0px);
+  display:flex;align-items:center;justify-content:center;
+  transition:background .3s ease,backdrop-filter .3s ease;
+}
+.cal-day-popup-overlay.open{background:rgba(0,0,0,.5);backdrop-filter:blur(12px)}
+.cal-day-popup{
+  position:relative;width:380px;max-width:90vw;max-height:80vh;overflow-y:auto;
+  background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;transform:scale(.9) translateY(20px);opacity:0;
+  transition:all .3s cubic-bezier(.22,1,.36,1);
+  box-shadow:0 30px 80px var(--w-25),0 0 60px var(--accent-glow);
+}
+.cal-day-popup-overlay.open .cal-day-popup{transform:scale(1) translateY(0);opacity:1}
+.cal-day-popup-close{
+  position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;
+  border:none;background:var(--w-06);color:var(--text-secondary);font-size:18px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;z-index:1;line-height:1;
+}
+.cal-day-popup-close:hover{background:var(--w-1);color:var(--text-primary);transform:rotate(90deg)}
+.cal-day-popup-panel{display:block!important;margin-top:0;padding:0;background:transparent;border:none}
 .cal-detail-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--radius-xs);transition:background .2s;animation:calDetailIn .3s cubic-bezier(.22,1,.36,1) backwards}
 .cal-detail-item:hover{background:var(--w-04)}
 .cal-detail-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
@@ -3123,30 +3148,30 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 
 /* Home widget */
 .home-cal-col{flex:1;min-width:0;animation:homeFade .6s .12s cubic-bezier(.22,1,.36,1) backwards}
-.cal-home-card{background:var(--w-018);border:1px solid var(--border);border-radius:var(--radius);padding:18px;backdrop-filter:blur(8px);height:100%;display:flex;flex-direction:column}
-.cal-home-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.cal-home-title{font-size:15px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:8px}
+.cal-home-card{background:var(--w-018);border:1px solid var(--border);border-radius:var(--radius);padding:20px;backdrop-filter:blur(8px);height:100%;display:flex;flex-direction:column}
+.cal-home-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cal-home-title{font-size:17px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:8px}
 .cal-home-sub-badge{font-size:10px;font-weight:500;color:var(--accent-light);background:var(--accent-bg);padding:2px 8px;border-radius:10px;border:1px solid var(--accent)}
-.cal-home-more{border:none;background:none;color:var(--accent-light);font-size:11px;cursor:pointer;padding:0;transition:color .2s}
+.cal-home-more{border:none;background:none;color:var(--accent-light);font-size:12px;cursor:pointer;padding:0;transition:color .2s}
 .cal-home-more:hover{color:var(--accent)}
-.cal-home-body{display:flex;gap:20px;flex:1;min-height:0}
+.cal-home-body{display:flex;gap:22px;flex:1;min-height:0}
 .cal-home-left{flex:1;min-width:0}
-.cal-home-right{flex:0 0 auto;width:clamp(180px,16vw,260px);overflow-y:auto;padding-right:4px}
+.cal-home-right{flex:0 0 auto;width:clamp(190px,17vw,270px);overflow-y:auto;padding-right:4px}
 .cal-home-right::-webkit-scrollbar{width:3px}
 .cal-home-right::-webkit-scrollbar-thumb{background:var(--w-1);border-radius:2px}
-.cal-home-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--text-muted);margin-bottom:8px;font-weight:500}
+.cal-home-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--text-muted);margin-bottom:10px;font-weight:500}
 .cal-home-weekdays .cal-home-we{color:var(--w-2)}
-.cal-home-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.cal-home-day{min-height:64px;padding:4px 5px;border-radius:var(--radius-xs);background:var(--w-018);cursor:pointer;transition:all .2s;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cal-home-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-home-day{min-height:88px;padding:6px 6px;border-radius:var(--radius-xs);background:var(--w-018);cursor:pointer;transition:all .2s;display:flex;flex-direction:column;gap:3px;overflow:hidden}
 .cal-home-day:hover{background:var(--w-06)}
-.cal-home-day-num{font-size:12px;color:var(--text-secondary);font-weight:500;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;flex-shrink:0}
+.cal-home-day-num{font-size:14px;color:var(--text-secondary);font-weight:500;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;flex-shrink:0}
 .cal-home-other{opacity:.3}
 .cal-home-today .cal-home-day-num{background:var(--accent);color:#fff;font-weight:700}
 .cal-home-we-day .cal-home-day-num{color:var(--text-muted)}
-.cal-home-day-chips{display:flex;flex-direction:column;gap:1px;min-width:0}
-.cal-home-chip{font-size:9px;padding:1px 4px;border-radius:3px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+.cal-home-day-chips{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cal-home-chip{font-size:10px;padding:1px 5px;border-radius:3px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
 .cal-home-chip-todo{background:var(--w-06)!important;color:var(--text-secondary)}
-.cal-home-chip-more{font-size:8px;color:var(--text-muted);padding:0 4px}
+.cal-home-chip-more{font-size:9px;color:var(--text-muted);padding:0 4px}
 .cal-home-day-group{margin-bottom:12px}
 .cal-home-day-group:last-child{margin-bottom:0}
 .cal-home-day-label{font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
