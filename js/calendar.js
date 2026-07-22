@@ -996,25 +996,11 @@ window.TabFlowCalendar = (function() {
         <div class="cal-ev-form-row">
           <div class="cal-ev-form-group cal-ev-half">
             <label class="cal-ev-label">${zhLang?'重复':'Repeat'}</label>
-            <select class="cal-sub-input" id="calEvRepeatType">
-              <option value="none">${zhLang?'不重复':'None'}</option>
-              <option value="daily">${zhLang?'每天':'Daily'}</option>
-              <option value="weekly">${zhLang?'每周':'Weekly'}</option>
-              <option value="monthly">${zhLang?'每月':'Monthly'}</option>
-              <option value="yearly">${zhLang?'每年':'Yearly'}</option>
-              <option value="custom">${zhLang?'自定义':'Custom'}</option>
-            </select>
+            <div class="td-repeat-selector" id="calEvRepeatType"></div>
           </div>
           <div class="cal-ev-form-group cal-ev-half">
             <label class="cal-ev-label">${zhLang?'提醒':'Reminder'}</label>
-            <select class="cal-sub-input" id="calEvRemind">
-              <option value="">${zhLang?'不提醒':'None'}</option>
-              <option value="5">${zhLang?'提前5分钟':'5 min before'}</option>
-              <option value="15">${zhLang?'提前15分钟':'15 min before'}</option>
-              <option value="30">${zhLang?'提前30分钟':'30 min before'}</option>
-              <option value="60">${zhLang?'提前1小时':'1 hour before'}</option>
-              <option value="1440">${zhLang?'提前1天':'1 day before'}</option>
-            </select>
+            <div class="td-repeat-selector" id="calEvRemind"></div>
           </div>
         </div>
         <div class="cal-ev-repeat-custom" id="calEvRepeatCustom" style="display:none">
@@ -1073,17 +1059,54 @@ window.TabFlowCalendar = (function() {
     });
 
     // Repeat type + custom fields
-    const repeatSelect = overlay.querySelector('#calEvRepeatType');
+    const REPEAT_TYPE_OPTIONS = [
+      { value:'none', label_zh:'不重复', label_en:'None' },
+      { value:'daily', label_zh:'每天', label_en:'Daily' },
+      { value:'weekly', label_zh:'每周', label_en:'Weekly' },
+      { value:'monthly', label_zh:'每月', label_en:'Monthly' },
+      { value:'yearly', label_zh:'每年', label_en:'Yearly' },
+      { value:'custom', label_zh:'自定义', label_en:'Custom' },
+    ];
+    const repeatSelector = overlay.querySelector('#calEvRepeatType');
     const customRow = overlay.querySelector('#calEvRepeatCustom');
-    repeatSelect.value = repeat.type || 'none';
-    if (repeat.type === 'custom') customRow.style.display = 'flex';
-    repeatSelect.addEventListener('change', () => {
-      customRow.style.display = repeatSelect.value === 'custom' ? 'flex' : 'none';
+    let selectedRepeatType = repeat.type || 'none';
+    if (selectedRepeatType === 'custom') customRow.style.display = 'flex';
+    REPEAT_TYPE_OPTIONS.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'td-repeat-opt' + (selectedRepeatType === opt.value ? ' active' : '');
+      btn.textContent = zhLang ? opt.label_zh : opt.label_en;
+      btn.addEventListener('click', () => {
+        repeatSelector.querySelectorAll('.td-repeat-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedRepeatType = opt.value;
+        customRow.style.display = opt.value === 'custom' ? 'flex' : 'none';
+      });
+      repeatSelector.appendChild(btn);
     });
     if (repeat.type === 'custom') overlay.querySelector('#calEvUnit').value = repeat.unit || 'day';
 
     // Reminder
-    overlay.querySelector('#calEvRemind').value = data.remindBefore != null ? String(data.remindBefore) : '';
+    const REMIND_OPTIONS = [
+      { value:'', label_zh:'不提醒', label_en:'None' },
+      { value:'5', label_zh:'提前5分钟', label_en:'5 min before' },
+      { value:'15', label_zh:'提前15分钟', label_en:'15 min before' },
+      { value:'30', label_zh:'提前30分钟', label_en:'30 min before' },
+      { value:'60', label_zh:'提前1小时', label_en:'1 hour before' },
+      { value:'1440', label_zh:'提前1天', label_en:'1 day before' },
+    ];
+    const remindSelector = overlay.querySelector('#calEvRemind');
+    let selectedRemind = data.remindBefore != null ? String(data.remindBefore) : '';
+    REMIND_OPTIONS.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'td-repeat-opt' + (selectedRemind === opt.value ? ' active' : '');
+      btn.textContent = zhLang ? opt.label_zh : opt.label_en;
+      btn.addEventListener('click', () => {
+        remindSelector.querySelectorAll('.td-repeat-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedRemind = opt.value;
+      });
+      remindSelector.appendChild(btn);
+    });
 
     // All-day toggle
     const allDayCb = overlay.querySelector('#calEvAllDay');
@@ -1243,7 +1266,7 @@ window.TabFlowCalendar = (function() {
       }
       if (endTs < startTs) endTs = startTs + 3600000;
 
-      const repeatType = repeatSelect.value;
+      const repeatType = selectedRepeatType;
       const newRepeat = repeatType === 'custom'
         ? {
             type: 'custom',
@@ -1253,7 +1276,7 @@ window.TabFlowCalendar = (function() {
           }
         : { type: repeatType, interval: 1, unit: 'day', until: null };
 
-      const remindVal = overlay.querySelector('#calEvRemind').value;
+      const remindVal = selectedRemind;
       const remindBefore = remindVal === '' ? null : +remindVal;
       const description = overlay.querySelector('#calEvDesc').value.trim();
       const nowTs = Date.now();

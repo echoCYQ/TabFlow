@@ -1,3 +1,27 @@
+// Mirrors the Morandi palette defined in css/newtab.css theme blocks.
+// Duplicated in js/switcher.js and js/newtab.js since these are independent
+// injected/standalone scripts with no shared module system.
+const SWITCHER_THEME_COLORS = {
+  violet:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(28,26,38,.97)',panelBg2:'rgba(22,20,30,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#9582a8',accentLight:'#b3a4c2',pink:'#c4a0aa',accentGlow:'rgba(149,130,168,.15)',accentBg:'rgba(149,130,168,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(149,130,168,.2)'},
+  ocean:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(20,31,36,.97)',panelBg2:'rgba(16,24,28,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#7ea8a8',accentLight:'#9bbcbc',pink:'#8fb0bd',accentGlow:'rgba(126,168,168,.15)',accentBg:'rgba(126,168,168,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(126,168,168,.2)'},
+  rose:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(32,22,25,.97)',panelBg2:'rgba(26,18,20,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#b08a8e',accentLight:'#c6a4a7',pink:'#caa0ab',accentGlow:'rgba(176,138,142,.15)',accentBg:'rgba(176,138,142,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(176,138,142,.2)'},
+  emerald:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(19,30,23,.97)',panelBg2:'rgba(15,23,18,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#7ea896',accentLight:'#9bbcae',pink:'#9bc0ad',accentGlow:'rgba(126,168,150,.15)',accentBg:'rgba(126,168,150,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(126,168,150,.2)'},
+  galaxy:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(26,21,36,.97)',panelBg2:'rgba(20,16,28,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#a89abc',accentLight:'#c0b4d0',pink:'#c9a3b4',accentGlow:'rgba(168,154,188,.18)',accentBg:'rgba(168,154,188,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(168,154,188,.25)'},
+  lightViolet:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(242,239,245,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#9582a8',accentLight:'#b3a4c2',pink:'#c4a0aa',accentGlow:'rgba(149,130,168,.12)',accentBg:'rgba(149,130,168,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(149,130,168,.25)'},
+  lightBlue:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(238,243,243,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#7ea8a8',accentLight:'#9bbcbc',pink:'#8fb0bd',accentGlow:'rgba(126,168,168,.12)',accentBg:'rgba(126,168,168,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(126,168,168,.25)'},
+  lightRose:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(245,238,239,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#b08a8e',accentLight:'#c6a4a7',pink:'#caa0ab',accentGlow:'rgba(176,138,142,.12)',accentBg:'rgba(176,138,142,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(176,138,142,.25)'},
+  lightEmerald:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(238,243,239,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#7ea896',accentLight:'#9bbcae',pink:'#9bc0ad',accentGlow:'rgba(126,168,150,.12)',accentBg:'rgba(126,168,150,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(126,168,150,.25)'},
+  lightAmber:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(245,241,234,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#b09a7e',accentLight:'#c6b49a',pink:'#c9b58f',accentGlow:'rgba(176,154,126,.12)',accentBg:'rgba(176,154,126,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(176,154,126,.25)'},
+  lightSlate:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(241,239,237,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8c8278',accentLight:'#a89e94',pink:'#a89e94',accentGlow:'rgba(140,130,120,.1)',accentBg:'rgba(140,130,120,.07)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(140,130,120,.25)'},
+  lightGalaxy:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(244,241,247,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#a89abc',accentLight:'#c0b4d0',pink:'#c9a3b4',accentGlow:'rgba(168,154,188,.12)',accentBg:'rgba(168,154,188,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(168,154,188,.25)'},
+};
+function applySwitcherTheme(root, themeName) {
+  const colors = SWITCHER_THEME_COLORS[themeName] || SWITCHER_THEME_COLORS.violet;
+  Object.entries(colors).forEach(([key, val]) => {
+    root.style.setProperty('--sw-' + key.replace(/([A-Z])/g, '-$1').toLowerCase(), val);
+  });
+}
+
 window.__tabflowBuild = function(data) {
   if (document.getElementById('tabflow-switcher-root')) return;
 
@@ -16,6 +40,7 @@ window.__tabflowBuild = function(data) {
 
   const root = document.createElement('div');
   root.id = 'tabflow-switcher-root';
+  applySwitcherTheme(root, settings.theme);
   root.innerHTML = `
     <div class="tf-panel tf-panel-3col">
       <div class="tf-header">
