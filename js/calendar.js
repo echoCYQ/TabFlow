@@ -906,8 +906,9 @@ window.TabFlowCalendar = (function() {
     const dayNames = getDayNames(true);
 
     let html = '<div class="cal-home-card">';
+    const subCount = calState.subscriptions.filter(s => s.enabled).length;
     html += `<div class="cal-home-header">
-      <span class="cal-home-title">${zh() ? `${year}年${getMonthName(month)}` : `${getMonthName(month)} ${year}`}</span>
+      <span class="cal-home-title">${zh() ? `${year}年${getMonthName(month)}` : `${getMonthName(month)} ${year}`}${subCount ? `<span class="cal-home-sub-badge">${subCount} ${zh()?'个订阅':'subs'}</span>` : ''}</span>
       <button class="cal-home-more">${zh()?'查看全部':'View all'} →</button>
     </div>`;
 
@@ -934,7 +935,7 @@ window.TabFlowCalendar = (function() {
 
     html += '<div class="cal-home-right">';
     const upcoming = [];
-    for (let d = 0; d < 7; d++) {
+    for (let d = 0; d < 14; d++) {
       const day = new Date(now);
       day.setDate(day.getDate() + d);
       const dk = dateKey(day);
@@ -954,7 +955,7 @@ window.TabFlowCalendar = (function() {
           g.date.toLocaleDateString(zh()?'zh-CN':'en-US', {weekday:'short', month:'numeric', day:'numeric'});
         html += `<div class="cal-home-day-group">`;
         html += `<div class="cal-home-day-label">${label}</div>`;
-        g.items.slice(0, 5).forEach(a => {
+        g.items.slice(0, 8).forEach(a => {
           const timeStr = a.allDay ? (zh()?'全天':'All day') :
             new Date(a.time).toLocaleTimeString(zh()?'zh-CN':'en-US', {hour:'2-digit',minute:'2-digit'});
           html += `<div class="cal-home-agenda-item"><span class="cal-home-agenda-dot" style="background:${a.color}"></span><span class="cal-home-agenda-time">${timeStr}</span><span class="cal-home-agenda-text">${_esc(a.title)}</span></div>`;
@@ -962,7 +963,11 @@ window.TabFlowCalendar = (function() {
         html += `</div>`;
       });
     } else {
-      html += `<div class="cal-home-empty">${zh()?'未来 7 天没有日程':'No events in next 7 days'}</div>`;
+      html += `<div class="cal-home-empty">
+        <div style="font-size:28px;margin-bottom:8px">📅</div>
+        <div>${zh()?'未来 14 天没有日程':'No events in next 14 days'}</div>
+        <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">${zh()?'在日历页面订阅 .ics 日历':'Subscribe .ics calendars in calendar page'}</div>
+      </div>`;
     }
     html += '</div>';
 
