@@ -518,6 +518,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="home-greet-card">
         <div class="home-greet-hello">${getGreeting()}</div>
         <div class="home-greet-date">${dateStr}</div>
+        ${showWeather?`<div class="home-greet-weather" id="homeWeatherCard"><div class="home-weather-loading"><div class="weather-spinner"></div></div></div>`:''}
         <div class="home-greet-counts">
           <span class="home-hc">${tabs.length} ${t().tabs}</span>
           <span class="home-hc">${state.windows.length} ${t().windowsUnit}</span>
@@ -527,13 +528,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ${showStats?`<div class="home-greet-stats" id="homeTodayCard"><div class="home-today-loading">${t().loadingStats}</div></div>`:''}
       </div>`;
     topRow.appendChild(greetCol);
-
-    if(showWeather){
-      const weatherCol=document.createElement('div');weatherCol.className='home-weather-col';
-      weatherCol.id='homeWeatherCard';
-      weatherCol.innerHTML='<div class="home-weather-loading"><div class="weather-spinner"></div></div>';
-      topRow.appendChild(weatherCol);
-    }
 
     const showCal=s.showCalendar!==false&&window.TabFlowCalendar;
     if(showCal){
