@@ -467,6 +467,51 @@
   --w-9: rgba(255,255,255,.9);
 }
 
+/* --- Pure White Theme --- */
+[data-theme="pureWhite"] {
+  color-scheme: light;
+  --bg-primary: #ffffff; --bg-secondary: #ffffff;
+  --bg-card: rgba(0,0,0,0.02); --bg-card-hover: rgba(0,0,0,0.05);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(0,0,0,0.2);
+  --text-primary: #1a1a1a; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.42);
+  --accent: #333333; --accent-light: #555555; --accent-dark: #111111;
+  --accent-glow: rgba(0,0,0,0.06); --accent-bg: rgba(0,0,0,0.03);
+  --pink: #666666; --sidebar-bg: rgba(255,255,255,0.95);
+  --g1: rgba(0,0,0,0.015); --g2: rgba(0,0,0,0.01); --g3: rgba(0,0,0,0.008);
+
+  /* black overlay vars for light theme */
+  --w-001: rgba(0,0,0,.01);
+  --w-012: rgba(0,0,0,.012);
+  --w-015: rgba(0,0,0,.015);
+  --w-018: rgba(0,0,0,.018);
+  --w-02: rgba(0,0,0,.02);
+  --w-025: rgba(0,0,0,.025);
+  --w-03: rgba(0,0,0,.03);
+  --w-035: rgba(0,0,0,.035);
+  --w-04: rgba(0,0,0,.04);
+  --w-05: rgba(0,0,0,.05);
+  --w-06: rgba(0,0,0,.06);
+  --w-07: rgba(0,0,0,.07);
+  --w-08: rgba(0,0,0,.08);
+  --w-1: rgba(0,0,0,.1);
+  --w-12: rgba(0,0,0,.12);
+  --w-15: rgba(0,0,0,.15);
+  --w-2: rgba(0,0,0,.2);
+  --w-25: rgba(0,0,0,.25);
+  --w-3: rgba(0,0,0,.3);
+  --w-35: rgba(0,0,0,.35);
+  --w-4: rgba(0,0,0,.4);
+  --w-45: rgba(0,0,0,.45);
+  --w-5: rgba(0,0,0,.5);
+  --w-55: rgba(0,0,0,.55);
+  --w-6: rgba(0,0,0,.6);
+  --w-65: rgba(0,0,0,.65);
+  --w-7: rgba(0,0,0,.7);
+  --w-8: rgba(0,0,0,.8);
+  --w-85: rgba(0,0,0,.85);
+  --w-9: rgba(0,0,0,.9);
+}
+
 /* Corner style variants */
 [data-corners="pill"]   { --radius: 24px; --radius-sm: 16px; --radius-xs: 12px; }
 [data-corners="square"] { --radius: 4px;  --radius-sm: 3px;  --radius-xs: 2px; }
@@ -776,6 +821,7 @@ body::before {
 .theme-card[data-theme="galaxy"] .theme-card-name{color:#8b5cf6}
 .theme-card[data-theme="lightGalaxy"] .theme-card-name{color:#581c87}
 .theme-card[data-theme="aurora"] .theme-card-name{color:#3ba0e0}
+.theme-card[data-theme="pureWhite"] .theme-card-name{color:#333333}
 
 /* Media */
 @media(max-width:900px){
