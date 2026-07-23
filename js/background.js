@@ -495,11 +495,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
         console.log('[TabFlow] Switch profile:', profile.name, 'nonDirect:', nonDirectRules.length, 'unique:', uniqueProfileNames.size, 'names:', [...uniqueProfileNames]);
 
-        if (uniqueProfileNames.size === 1 && nonDirectRules.length > 0) {
+        // Check if any non-DIRECT rule points to a PAC-type profile
+        const pacProfileUsed = nonDirectRules.find(r => {
+          const p = profiles.find(x => x.name === r.profileName);
+          return p && p.type === 'pac';
+        });
+
+        if (pacProfileUsed) {
+          // Cannot nest PAC inside PAC — use the PAC profile directly
+          // This is equivalent to directly selecting that PAC profile
+          const tp = profiles.find(x => x.name === pacProfileUsed.profileName);
+          if (tp.pacUrl) {
+            config = { mode: 'pac_script', pacScript: { url: tp.pacUrl } };
+            console.log('[TabFlow] Using PAC profile directly (URL):', tp.name, tp.pacUrl);
+          } else {
+            config = { mode: 'pac_script', pacScript: { data: tp.pacScript || '' } };
+            console.log('[TabFlow] Using PAC profile directly (script):', tp.name, 'length:', (tp.pacScript||'').length);
+          }
+        } else if (uniqueProfileNames.size === 1 && nonDirectRules.length > 0) {
+          // All proxy rules point to same fixed profile → use fixed_servers
           const targetName = [...uniqueProfileNames][0];
           const tp = profiles.find(x => x.name === targetName);
-          console.log('[TabFlow] Target profile:', targetName, 'found:', !!tp, 'type:', tp?.type, 'pacUrl:', tp?.pacUrl, 'hasScript:', !!(tp?.pacScript));
-
           if (tp && tp.type === 'fixed') {
             config = {
               mode: 'fixed_servers',
@@ -508,24 +524,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 bypassList: directPatterns.length ? directPatterns : ['localhost', '127.0.0.1']
               }
             };
-            console.log('[TabFlow] Using fixed_servers:', JSON.stringify(config));
-          } else if (tp && tp.type === 'pac') {
-            if (tp.pacUrl) {
-              config = { mode: 'pac_script', pacScript: { url: tp.pacUrl } };
-              console.log('[TabFlow] Using PAC URL:', tp.pacUrl);
-            } else {
-              config = { mode: 'pac_script', pacScript: { data: tp.pacScript || '' } };
-              console.log('[TabFlow] Using PAC script, length:', (tp.pacScript||'').length);
-            }
+            console.log('[TabFlow] Using fixed_servers:', tp.name, tp.host + ':' + tp.port);
           } else {
             const pacScript = generateSwitchPac(profile, profiles);
             config = { mode: 'pac_script', pacScript: { data: pacScript } };
-            console.log('[TabFlow] Using generated PAC (fallback)');
           }
         } else {
+          // Multiple fixed proxies → generate PAC
           const pacScript = generateSwitchPac(profile, profiles);
           config = { mode: 'pac_script', pacScript: { data: pacScript } };
-          console.log('[TabFlow] Using generated PAC (multiple/no proxy rules)');
+          console.log('[TabFlow] Using generated PAC (multiple fixed proxies)');
         }
       } else {
         config = { mode: 'direct' };
