@@ -65,7 +65,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icons/*", "switcher.html", "css/*", "js/*"],
+      "resources": ["icons/*", "switcher.html", "music.html", "css/*", "js/*"],
       "matches": ["<all_urls>"]
     }
   ]

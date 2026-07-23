@@ -110,16 +110,14 @@ async function closeSwitcherInTab(tabId) {
 
 // ---- Music Overlay (Alt+3) ----
 async function openMusicOverlay() {
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!activeTab) return;
-  try {
-    await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/music-overlay.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/music-overlay.js'] });
-    await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: () => { if (window.__tabflowMusic) window.__tabflowMusic(); }
-    });
-  } catch(e) { console.error('[TabFlow] Music overlay failed:', e); }
+  // Open as a standalone popup window so audio persists across tab navigation
+  chrome.windows.create({
+    url: 'music.html',
+    type: 'popup',
+    width: 960,
+    height: 680,
+    focused: true
+  });
 }
 
 // ---- Bookmarks Overlay (Alt+2) ----
@@ -128,13 +126,34 @@ async function openBookmarksOverlay() {
   if (!activeTab) return;
   try {
     await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/switcher-inject.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/bookmarks-overlay.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/switcher-overlay.js'] });
     const tree = await chrome.bookmarks.getTree();
     const settings = await chrome.storage.local.get('tabflow_settings').then(d => d.tabflow_settings || {});
     await chrome.scripting.executeScript({
       target: { tabId: activeTab.id },
-      func: (data) => { if (window.__tabflowBookmarks) window.__tabflowBookmarks(data); },
+      func: (data) => {
+        // Apply theme colors first
+        const themeColors = window.SWITCHER_THEME_COLORS;
+        if (themeColors && data.settings?.theme) {
+          const colors = themeColors[data.settings.theme] || themeColors.violet;
+          // Create a temporary root to apply theme
+        }
+        if (window.__tabflowBookmarks) window.__tabflowBookmarks(data);
+      },
       args: [{ tree, settings }]
+    });
+    // Also apply theme colors via inline style
+    const themeName = settings.theme || 'violet';
+    const swColors = { overlayBg:'rgba(0,0,0,.55)', panelBg1:'rgba(28,26,48,.97)', panelBg2:'rgba(22,20,30,.97)', border:'rgba(255,255,255,.08)', borderSoft:'rgba(255,255,255,.05)', accent:'#8b6bb3', accentLight:'#ab8ed1', pink:'#d68aa0', accentGlow:'rgba(139,107,179,.18)', accentBg:'rgba(139,107,179,.1)', hoverBg:'rgba(255,255,255,.05)', text:'rgba(255,255,255,.9)', textSoft:'rgba(255,255,255,.75)', textDim:'rgba(255,255,255,.25)', textFaint:'rgba(255,255,255,.15)', scrollbar:'rgba(139,107,179,.25)' };
+    const swMap = { violet:swColors, ocean:{...swColors,accent:'#3fa9c4',accentLight:'#6cc3da',pink:'#5fb8cf',accentGlow:'rgba(63,169,196,.18)',accentBg:'rgba(63,169,196,.1)',scrollbar:'rgba(63,169,196,.25)'}, rose:{...swColors,accent:'#c65d74',accentLight:'#dd8598',pink:'#dd8598',accentGlow:'rgba(198,93,116,.18)',accentBg:'rgba(198,93,116,.1)',scrollbar:'rgba(198,93,116,.25)'}, emerald:{...swColors,accent:'#4a9c7a',accentLight:'#72bd9d',pink:'#6bc2a0',accentGlow:'rgba(74,156,122,.18)',accentBg:'rgba(74,156,122,.1)',scrollbar:'rgba(74,156,122,.25)'}, galaxy:{...swColors,accent:'#8b6bd6',accentLight:'#ab93e6',pink:'#d68aa0',accentGlow:'rgba(139,107,214,.2)',accentBg:'rgba(139,107,214,.1)',scrollbar:'rgba(139,107,214,.3)'}, aurora:{...swColors,accent:'#007acc',accentLight:'#3ba0e0',pink:'#569cd6',accentGlow:'rgba(0,122,204,.18)',accentBg:'rgba(0,122,204,.1)',scrollbar:'rgba(0,122,204,.3)'}, pureBlack:{...swColors,panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',accent:'#fff',accentLight:'#e0e0e0',pink:'#ccc',accentGlow:'rgba(255,255,255,.08)',accentBg:'rgba(255,255,255,.04)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.7)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(255,255,255,.15)'}, blackRainbow:{...swColors,panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',accent:'#a78bfa',accentLight:'#c4b5fd',pink:'#f472b6',accentGlow:'rgba(167,139,250,.18)',accentBg:'rgba(167,139,250,.1)',scrollbar:'rgba(167,139,250,.3)'}, whiteRainbow:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b5cf6',accentLight:'#a78bfa',pink:'#ec4899',accentGlow:'rgba(139,92,246,.12)',accentBg:'rgba(139,92,246,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,92,246,.25)'}, whiteBlack:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.12)',borderSoft:'rgba(0,0,0,.08)',accent:'#111',accentLight:'#333',pink:'#444',accentGlow:'rgba(0,0,0,.06)',accentBg:'rgba(0,0,0,.03)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.88)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(0,0,0,.2)'}, pureWhite:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#333',accentLight:'#555',pink:'#666',accentGlow:'rgba(0,0,0,.06)',accentBg:'rgba(0,0,0,.03)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(0,0,0,.15)'}, lightViolet:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(239,233,247,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b6bb3',accentLight:'#ab8ed1',pink:'#d68aa0',accentGlow:'rgba(139,107,179,.12)',accentBg:'rgba(139,107,179,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,107,179,.3)'}, lightBlue:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(230,242,245,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#3fa9c4',accentLight:'#6cc3da',pink:'#5fb8cf',accentGlow:'rgba(63,169,196,.12)',accentBg:'rgba(63,169,196,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(63,169,196,.3)'}, lightRose:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(248,235,238,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#c65d74',accentLight:'#dd8598',pink:'#dd8598',accentGlow:'rgba(198,93,116,.12)',accentBg:'rgba(198,93,116,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(198,93,116,.3)'}, lightEmerald:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(231,245,238,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#4a9c7a',accentLight:'#72bd9d',pink:'#6bc2a0',accentGlow:'rgba(74,156,122,.12)',accentBg:'rgba(74,156,122,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(74,156,122,.3)'}, lightAmber:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(250,241,224,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#c99a4a',accentLight:'#dcb877',pink:'#dcb877',accentGlow:'rgba(201,154,74,.12)',accentBg:'rgba(201,154,74,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(201,154,74,.3)'}, lightSlate:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(239,233,224,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8a7862',accentLight:'#ab9a85',pink:'#ab9a85',accentGlow:'rgba(138,120,98,.1)',accentBg:'rgba(138,120,98,.07)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(138,120,98,.3)'}, lightGalaxy:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(241,234,249,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b6bd6',accentLight:'#ab93e6',pink:'#c589b0',accentGlow:'rgba(139,107,214,.12)',accentBg:'rgba(139,107,214,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,107,214,.3)'} };
+    const tc = swMap[themeName] || swColors;
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: (colors) => {
+        const root = document.getElementById('tabflow-bm-root');
+        if (root) { Object.entries(colors).forEach(([k,v]) => { root.style.setProperty('--sw-' + k.replace(/([A-Z])/g, '-$1').toLowerCase(), v); }); }
+      },
+      args: [tc]
     });
   } catch(e) {
     console.error('[TabFlow] Bookmarks overlay failed:', e);
