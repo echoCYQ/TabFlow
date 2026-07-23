@@ -449,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---- Render ---- */
   function render(){
-    const tabs=getFilteredTabs(); updateStats(tabs); updateAudioIndicator(); renderDomainList(); renderWindowList(); renderGroupList(); renderBookmarkList();
+    const tabs=getFilteredTabs(); updateStats(tabs); updateAudioIndicator(); renderDomainList(); renderWindowList(); renderGroupList();
     if(state.view!=='home')stopAudioPoll();
     content.innerHTML='';
 

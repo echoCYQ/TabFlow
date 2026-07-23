@@ -486,8 +486,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         config = { mode: 'direct' };
       }
       chrome.proxy.settings.set({ value: config, scope: 'regular' }, () => {
-        chrome.storage.local.set({ tf_proxy_active: profileId || 'direct' });
-        sendResponse({ success: true });
+        const err = chrome.runtime.lastError;
+        if (err) {
+          console.error('[TabFlow] Proxy set error:', err);
+          sendResponse({ success: false, error: err.message });
+        } else {
+          // Verify settings were applied
+          chrome.proxy.settings.get({}, (details) => {
+            console.log('[TabFlow] Proxy mode applied:', details.value?.mode, 'for profile:', profileId);
+            if (config.mode === 'pac_script' && config.pacScript?.data) {
+              console.log('[TabFlow] Generated PAC script:\n', config.pacScript.data);
+            }
+          });
+          chrome.storage.local.set({ tf_proxy_active: profileId || 'direct' });
+          sendResponse({ success: true });
+        }
       });
     });
     return true;
@@ -531,6 +544,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'openProxyView') {
     chrome.tabs.create({ url: 'newtab.html#proxy' });
     sendResponse({ success: true });
+  }
+  if (message.action === 'getProxyDebug') {
+    chrome.proxy.settings.get({}, (details) => {
+      sendResponse({ settings: details.value, lastError: _lastProxyError });
+    });
+    return true;
   }
   if (message.action === 'getDrafts') {
     chrome.storage.local.get('tf_todo_drafts').then(data => {
@@ -617,6 +636,22 @@ chrome.alarms.onAlarm.addListener(alarm => {
     }
   });
 });
+
+// Catch PAC script errors — this fires when the PAC script has a syntax error
+// or throws an exception during evaluation
+let _lastProxyError = null;
+if (chrome.proxy.onProxyError) {
+  chrome.proxy.onProxyError.addListener((error) => {
+    console.error('[TabFlow] Proxy error:', error);
+    _lastProxyError = { error: error.error || 'unknown', details: error.details || '', fatal: error.fatal, time: Date.now() };
+  });
+}
+if (chrome.proxy.onError) {
+  chrome.proxy.onError.addListener((error) => {
+    console.error('[TabFlow] Proxy onError:', error);
+    _lastProxyError = { error: error.error || 'unknown', details: error.details || '', fatal: error.fatal, time: Date.now() };
+  });
+}
 
 chrome.notifications.onClicked.addListener(notifId => {
   if (notifId.startsWith('cal_notify_')) {
