@@ -487,19 +487,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           config = { mode: 'pac_script', pacScript: { data: profile.pacScript || '' } };
         }
       } else if (profile.type === 'switch') {
-        // Smart mode: if all non-DIRECT rules point to the same proxy profile,
-        // use that profile directly (fixed_servers or pac_script) with DIRECT
-        // rules as bypass/exceptions. This avoids nesting PAC inside PAC.
         const rules = profile.rules || [];
         const nonDirectRules = rules.filter(r => r.profileName && r.profileName !== 'direct');
         const directPatterns = rules.filter(r => !r.profileName || r.profileName === 'direct')
           .map(r => r.condition).filter(Boolean);
         const uniqueProfileNames = new Set(nonDirectRules.map(r => r.profileName));
 
+        console.log('[TabFlow] Switch profile:', profile.name, 'nonDirect:', nonDirectRules.length, 'unique:', uniqueProfileNames.size, 'names:', [...uniqueProfileNames]);
+
         if (uniqueProfileNames.size === 1 && nonDirectRules.length > 0) {
-          // All proxy rules point to the same profile → use it directly
           const targetName = [...uniqueProfileNames][0];
           const tp = profiles.find(x => x.name === targetName);
+          console.log('[TabFlow] Target profile:', targetName, 'found:', !!tp, 'type:', tp?.type, 'pacUrl:', tp?.pacUrl, 'hasScript:', !!(tp?.pacScript));
+
           if (tp && tp.type === 'fixed') {
             config = {
               mode: 'fixed_servers',
@@ -508,20 +508,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 bypassList: directPatterns.length ? directPatterns : ['localhost', '127.0.0.1']
               }
             };
+            console.log('[TabFlow] Using fixed_servers:', JSON.stringify(config));
           } else if (tp && tp.type === 'pac') {
             if (tp.pacUrl) {
               config = { mode: 'pac_script', pacScript: { url: tp.pacUrl } };
+              console.log('[TabFlow] Using PAC URL:', tp.pacUrl);
             } else {
               config = { mode: 'pac_script', pacScript: { data: tp.pacScript || '' } };
+              console.log('[TabFlow] Using PAC script, length:', (tp.pacScript||'').length);
             }
           } else {
             const pacScript = generateSwitchPac(profile, profiles);
             config = { mode: 'pac_script', pacScript: { data: pacScript } };
+            console.log('[TabFlow] Using generated PAC (fallback)');
           }
         } else {
-          // Multiple proxies or no proxy rules → use PAC
           const pacScript = generateSwitchPac(profile, profiles);
           config = { mode: 'pac_script', pacScript: { data: pacScript } };
+          console.log('[TabFlow] Using generated PAC (multiple/no proxy rules)');
         }
       } else {
         config = { mode: 'direct' };

@@ -1616,7 +1616,10 @@ document.addEventListener('DOMContentLoaded', () => {
               <button class="proxy-type-btn${p.scheme==='socks5'?' active':''}" data-type="socks5">SOCKS5</button>
             </div>
           </div>
-          <div class="proxy-field-row">
+        `;
+        right.innerHTML=`
+          <div class="proxy-editor-right-title">服务器配置</div>
+          <div class="proxy-field-row" style="margin-bottom:14px">
             <div class="proxy-field" style="flex:3">
               <label>服务器地址</label>
               <input type="text" class="proxy-input" id="peditHost" value="${esc(p.host)}" placeholder="127.0.0.1" />
@@ -1628,10 +1631,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="proxy-field">
             <label>绕过列表 (每行一个)</label>
-            <textarea class="proxy-textarea" id="peditBypass" placeholder="localhost&#10;127.0.0.1&#10;*.local">${(p.bypassList||[]).join('\n')}</textarea>
+            <textarea class="proxy-textarea" id="peditBypass" placeholder="localhost&#10;127.0.0.1&#10;*.local" style="min-height:120px">${(p.bypassList||[]).join('\n')}</textarea>
           </div>
         `;
-        right.innerHTML='';
         const schemeGroup=fields.querySelector('#peditScheme');
         schemeGroup.querySelectorAll('.proxy-type-btn').forEach(btn=>{
           btn.onclick=()=>{
