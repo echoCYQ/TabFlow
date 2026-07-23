@@ -16,53 +16,52 @@
         </svg>
         <span class="popup-brand-text">TabFlow</span>
       </div>
-      <button class="popup-action-btn popup-action-primary" id="autoAddRule">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 4v12M4 10h12"/></svg>
-        自动匹配
-      </button>
     </div>
 
-    <div class="popup-info-row">
-      <div class="popup-active" id="popupActive">
-        <div class="popup-active-dot" id="activeDot"></div>
-        <div class="popup-active-info">
-          <div class="popup-active-label">当前代理</div>
-          <div class="popup-active-name" id="activeName">加载中...</div>
+    <div class="popup-main">
+      <!-- Left column: proxy list for switching -->
+      <div class="popup-left">
+        <div class="popup-col-title">代理切换</div>
+        <div class="popup-active-mini" id="popupActive">
+          <div class="popup-active-dot" id="activeDot"></div>
+          <span class="popup-active-name" id="activeName">加载中...</span>
+        </div>
+        <div class="popup-list" id="popupList"></div>
+      </div>
+
+      <!-- Right column: current site info + auto-match -->
+      <div class="popup-right">
+        <div class="popup-col-title">当前页面</div>
+        <div class="popup-current-site" id="currentSite" style="display:none">
+          <div class="popup-site-url" id="currentUrl"></div>
+          <div class="popup-site-domain" id="currentDomain"></div>
+        </div>
+        <div class="popup-site-match-info" id="siteMatchInfo" style="display:none"></div>
+        <div class="popup-add-section" id="addSection" style="display:none">
+          <div class="popup-add-title">添加到 auto 规则</div>
+          <div class="popup-add-row">
+            <label>匹配</label>
+            <input type="text" class="popup-input" id="addWildcard" placeholder="*.example.com" />
+          </div>
+          <div class="popup-add-row">
+            <label>使用代理</label>
+            <select class="popup-input" id="addProxySelect"></select>
+          </div>
+          <div class="popup-add-row">
+            <label>auto 配置</label>
+            <select class="popup-input" id="addSwitchSelect"></select>
+          </div>
+          <button class="popup-add-btn" id="confirmAddBtn">确认添加</button>
+        </div>
+        <div class="popup-no-site" id="noSite" style="display:none">
+          请在普通网页中打开弹窗
         </div>
       </div>
-
-      <div class="popup-current-site" id="currentSite" style="display:none">
-        <div class="popup-site-label">当前浏览页面</div>
-        <div class="popup-site-domain" id="currentDomain"></div>
-        <div class="popup-site-match" id="siteMatch"></div>
-      </div>
     </div>
-
-    <div class="popup-divider"><span>切换代理</span></div>
-
-    <div class="popup-list" id="popupList"></div>
 
     <div class="popup-actions">
-      <button class="popup-action-btn" id="openTabFlow">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l7-6 7 6v8a1 1 0 01-1 1h-4v-5H8v5H4a1 1 0 01-1-1V9z"/></svg>
-        打开 TabFlow
-      </button>
-      <button class="popup-action-btn" id="openProxySettings">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="3"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M3.4 3.4l1.4 1.4M15.2 15.2l1.4 1.4M3.4 16.6l1.4-1.4M15.2 4.8l1.4-1.4"/></svg>
-        代理设置
-      </button>
-    </div>
-  </div>
-
-  <!-- Confirmation dialog for adding rule -->
-  <div class="popup-confirm-overlay" id="confirmOverlay" style="display:none">
-    <div class="popup-confirm">
-      <div class="popup-confirm-title">确认添加代理规则</div>
-      <div class="popup-confirm-body" id="confirmBody"></div>
-      <div class="popup-confirm-actions">
-        <button class="popup-confirm-cancel" id="confirmCancel">取消</button>
-        <button class="popup-confirm-ok" id="confirmOk">确认添加</button>
-      </div>
+      <button class="popup-action-btn" id="openTabFlow">打开 TabFlow</button>
+      <button class="popup-action-btn" id="openProxySettings">代理设置</button>
     </div>
   </div>
 

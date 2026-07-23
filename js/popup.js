@@ -2,111 +2,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   const list = document.getElementById('popupList');
   const activeDot = document.getElementById('activeDot');
   const activeName = document.getElementById('activeName');
-  const currentSite = document.getElementById('currentSite');
-  const currentDomain = document.getElementById('currentDomain');
-  const siteMatch = document.getElementById('siteMatch');
-  const confirmOverlay = document.getElementById('confirmOverlay');
-  const confirmBody = document.getElementById('confirmBody');
 
   function msg(d) { return new Promise(r => chrome.runtime.sendMessage(d, r)); }
 
   const typeIcons = { fixed: '🔒', pac: '📜', switch: '🔀', direct: '🌐', system: '⚙️' };
   const typeLabels = { fixed: 'HTTP/SOCKS', pac: 'PAC', switch: '自动切换', direct: '直连', system: '系统' };
 
-  // Auto-detect current tab and show domain info
-  async function detectCurrentSite() {
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tabs[0] || !tabs[0].url) { currentSite.style.display = 'none'; return; }
-    let host = '';
-    try { host = new URL(tabs[0].url).hostname; } catch(e) { currentSite.style.display = 'none'; return; }
-    if (!host) { currentSite.style.display = 'none'; return; }
-
-    const res = await msg({ action: 'getProxyProfiles' });
-    const profiles = res?.profiles || [];
-    const activeId = res?.active || 'direct';
-    const activeProfile = profiles.find(p => p.id === activeId);
-
-    currentDomain.textContent = host;
-    currentSite.style.display = 'block';
-
-    // Check match
-    let matched = false;
-    let matchedRule = null;
-    if (activeProfile && activeProfile.type === 'switch') {
-      const rules = activeProfile.rules || [];
-      for (const r of rules) {
-        const cond = r.condition || '';
-        const domain = cond.replace(/^\*\./, '.');
-        if (host.endsWith(domain) || host.indexOf(cond.replace(/^\*/, '').replace(/\*$/, '')) >= 0) {
-          matched = true;
-          matchedRule = r;
-          break;
-        }
-      }
-    }
-
-    if (matched) {
-      siteMatch.className = 'popup-site-match matched';
-      siteMatch.innerHTML = `✓ 已匹配规则 <span style="font-family:monospace;color:#a78bfa">${matchedRule.condition}</span> → ${matchedRule.profileName}`;
-    } else if (activeProfile && activeProfile.type === 'switch') {
-      const wildcard = generateWildcard(host);
-      const fixedProfile = profiles.find(p => p.type === 'fixed');
-      const targetName = fixedProfile ? fixedProfile.name : '直连';
-      siteMatch.className = 'popup-site-match not-matched';
-      siteMatch.innerHTML = `⚠ 未匹配 — 点击「自动匹配」添加 <span style="font-family:monospace;color:#10b981">${wildcard}</span> → ${targetName}`;
-    } else {
-      siteMatch.className = 'popup-site-match not-matched';
-      siteMatch.innerHTML = `⚠ 当前非 auto 模式，点击「自动匹配」可切换并添加规则`;
-    }
-
-    // Store for confirm dialog
-    currentSite._host = host;
-    currentSite._profiles = profiles;
-    currentSite._activeId = activeId;
-    currentSite._activeProfile = activeProfile;
-  }
-
-  function generateWildcard(host) {
-    const parts = host.split('.');
-    let wildcard = '*.' + parts.slice(-2).join('.');
-    if (parts.length >= 3 && (parts[parts.length-2] === 'com' || parts[parts.length-2] === 'cn' || parts[parts.length-2] === 'org' || parts[parts.length-2] === 'net')) {
-      wildcard = '*.' + parts.slice(-3).join('.');
-    }
-    return wildcard;
-  }
+  // State shared between left and right panels
+  let _profiles = [];
+  let _activeId = 'direct';
+  let _activeProfile = null;
+  let _host = '';
+  let _url = '';
 
   async function loadProfiles() {
     const res = await msg({ action: 'getProxyProfiles' });
-    const profiles = res?.profiles || [];
-    const activeId = res?.active || 'direct';
-    const activeProfile = profiles.find(p => p.id === activeId);
+    _profiles = res?.profiles || [];
+    _activeId = res?.active || 'direct';
+    _activeProfile = _profiles.find(p => p.id === _activeId);
 
-    const activeColor = activeProfile ? activeProfile.color : '#64748b';
+    const activeColor = _activeProfile ? _activeProfile.color : '#64748b';
     activeDot.style.background = activeColor;
-    activeDot.style.boxShadow = `0 0 10px ${activeColor}80`;
-    activeName.textContent = activeProfile ? activeProfile.name : (activeId === 'system' ? '系统代理' : '直连 (无代理)');
+    activeDot.style.color = activeColor;
+    activeName.textContent = _activeProfile ? _activeProfile.name : (_activeId === 'system' ? '系统代理' : '直连 (无代理)');
 
     list.innerHTML = '';
+    addItem({ id: 'direct', name: '直连', sub: '不使用代理', icon: '🌐', color: '#64748b' }, _activeId);
+    addItem({ id: 'system', name: '系统代理', sub: '跟随系统设置', icon: '⚙️', color: '#94a3b8' }, _activeId);
 
-    addItem({ id: 'direct', name: '直连', sub: '不使用代理', icon: '🌐', color: '#64748b' }, activeId);
-    addItem({ id: 'system', name: '系统代理', sub: '跟随系统设置', icon: '⚙️', color: '#94a3b8' }, activeId);
-
-    if (profiles.length) {
+    if (_profiles.length) {
       const sep = document.createElement('div');
       sep.className = 'popup-separator';
       list.appendChild(sep);
-
-      profiles.forEach(p => {
+      _profiles.forEach(p => {
         let sub = '';
         if (p.type === 'fixed') sub = `${(p.scheme || 'http').toUpperCase()} ${p.host}:${p.port}`;
         else if (p.type === 'pac') sub = p.pacUrl || 'PAC Script';
         else if (p.type === 'switch') sub = `${(p.rules || []).length} 条规则`;
-        addItem({
-          id: p.id, name: p.name, sub,
-          icon: typeIcons[p.type] || '🌐',
-          color: p.color,
-          badge: typeLabels[p.type]
-        }, activeId);
+        addItem({ id: p.id, name: p.name, sub, icon: typeIcons[p.type] || '🌐', color: p.color, badge: typeLabels[p.type] }, _activeId);
       });
     }
 
@@ -127,106 +60,128 @@ document.addEventListener('DOMContentLoaded', async () => {
       ${isActive ? '<span class="popup-item-check">✓</span>' : ''}
     `;
     item.onclick = async () => {
-      if (data.id === 'direct') {
-        await msg({ action: 'clearProxy' });
-      } else {
-        await msg({ action: 'setActiveProxy', profileId: data.id });
-      }
+      if (data.id === 'direct') await msg({ action: 'clearProxy' });
+      else await msg({ action: 'setActiveProxy', profileId: data.id });
       loadProfiles();
     };
     list.appendChild(item);
   }
 
-  function escHtml(s) {
-    const d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
+  function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  // Right column: detect current site
+  async function detectCurrentSite() {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const currentSite = document.getElementById('currentSite');
+    const siteMatchInfo = document.getElementById('siteMatchInfo');
+    const addSection = document.getElementById('addSection');
+    const noSite = document.getElementById('noSite');
+
+    if (!tabs[0] || !tabs[0].url) {
+      currentSite.style.display = 'none';
+      siteMatchInfo.style.display = 'none';
+      addSection.style.display = 'none';
+      noSite.style.display = 'flex';
+      return;
+    }
+
+    try { const u = new URL(tabs[0].url); _host = u.hostname; _url = tabs[0].url; } catch(e) {
+      currentSite.style.display = 'none'; siteMatchInfo.style.display = 'none'; addSection.style.display = 'none'; noSite.style.display = 'flex'; return;
+    }
+    if (!_host) { currentSite.style.display = 'none'; siteMatchInfo.style.display = 'none'; addSection.style.display = 'none'; noSite.style.display = 'flex'; return; }
+
+    noSite.style.display = 'none';
+    currentSite.style.display = 'block';
+    document.getElementById('currentUrl').textContent = _url.length > 60 ? _url.slice(0, 60) + '...' : _url;
+    document.getElementById('currentDomain').textContent = _host;
+
+    // Check match in active switch profile
+    const switchProfiles = _profiles.filter(p => p.type === 'switch');
+    if (switchProfiles.length === 0) {
+      siteMatchInfo.style.display = 'flex';
+      siteMatchInfo.className = 'popup-site-match-info no-auto';
+      siteMatchInfo.innerHTML = '没有 auto 配置，请先在代理设置中创建';
+      addSection.style.display = 'none';
+      return;
+    }
+
+    // Find which switch profile has a matching rule
+    let matchedSwitch = null;
+    let matchedRule = null;
+    for (const sw of switchProfiles) {
+      const rules = sw.rules || [];
+      for (const r of rules) {
+        const cond = r.condition || '';
+        const domain = cond.replace(/^\*\./, '.');
+        if (_host.endsWith(domain) || _host.indexOf(cond.replace(/^\*/, '').replace(/\*$/, '')) >= 0) {
+          matchedSwitch = sw; matchedRule = r; break;
+        }
+      }
+      if (matchedSwitch) break;
+    }
+
+    if (matchedRule) {
+      siteMatchInfo.style.display = 'flex';
+      siteMatchInfo.className = 'popup-site-match-info matched';
+      siteMatchInfo.innerHTML = `✓ 已匹配 — <span style="font-family:monospace;color:#a78bfa;margin:0 4px">${matchedRule.condition}</span> → <span style="color:#a78bfa;margin-left:4px">${matchedRule.profileName}</span>`;
+      addSection.style.display = 'none';
+    } else {
+      siteMatchInfo.style.display = 'flex';
+      siteMatchInfo.className = 'popup-site-match-info not-matched';
+      siteMatchInfo.innerHTML = '⚠ 未匹配任何规则，可在下方添加';
+
+      // Show add section
+      addSection.style.display = 'block';
+      const wildcard = generateWildcard(_host);
+      document.getElementById('addWildcard').value = wildcard;
+
+      // Populate proxy select (fixed profiles + direct)
+      const proxySelect = document.getElementById('addProxySelect');
+      proxySelect.innerHTML = '<option value="direct">直连</option>' +
+        _profiles.filter(p => p.type === 'fixed').map(p => `<option value="${escHtml(p.name)}">${escHtml(p.name)} (${p.host}:${p.port})</option>`).join('');
+      // Default to first fixed profile
+      const firstFixed = _profiles.find(p => p.type === 'fixed');
+      if (firstFixed) proxySelect.value = firstFixed.name;
+
+      // Populate switch profile select
+      const switchSelect = document.getElementById('addSwitchSelect');
+      switchSelect.innerHTML = switchProfiles.map(sw => `<option value="${sw.id}" ${sw.id === _activeId ? 'selected' : ''}>${escHtml(sw.name)}</option>`).join('');
+    }
   }
 
-  document.getElementById('openTabFlow').onclick = () => {
-    chrome.tabs.create({ url: 'newtab.html' });
-    window.close();
-  };
-  document.getElementById('openProxySettings').onclick = () => {
-    chrome.tabs.create({ url: 'newtab.html#proxy' });
-    window.close();
-  };
-
-  // Auto-match: detect domain → show confirmation dialog → user confirms → add rule
-  document.getElementById('autoAddRule').onclick = async () => {
-    const host = currentSite._host;
-    if (!host) {
-      showToast('无法获取当前页面域名');
-      return;
+  function generateWildcard(host) {
+    const parts = host.split('.');
+    let wildcard = '*.' + parts.slice(-2).join('.');
+    if (parts.length >= 3 && ['com','cn','org','net'].includes(parts[parts.length-2])) {
+      wildcard = '*.' + parts.slice(-3).join('.');
     }
+    return wildcard;
+  }
 
-    const profiles = currentSite._profiles || [];
-    const activeId = currentSite._activeId;
-    const activeProfile = currentSite._activeProfile;
-    const wildcard = generateWildcard(host);
+  // Confirm add button
+  document.getElementById('confirmAddBtn').onclick = async () => {
+    const wildcard = document.getElementById('addWildcard').value.trim();
+    const proxyName = document.getElementById('addProxySelect').value;
+    const switchId = document.getElementById('addSwitchSelect').value;
+    if (!wildcard) { showToast('请输入匹配规则'); return; }
 
-    // Determine target switch profile
-    let switchProfile = (activeProfile && activeProfile.type === 'switch') ? activeProfile : profiles.find(p => p.type === 'switch');
-    if (!switchProfile) {
-      showToast('请先创建一个 auto(自动切换) 代理配置');
-      return;
-    }
+    // Re-fetch latest profiles
+    const res = await msg({ action: 'getProxyProfiles' });
+    const profiles = res?.profiles || [];
+    const swProfile = profiles.find(p => p.id === switchId);
+    if (!swProfile || swProfile.type !== 'switch') { showToast('找不到 auto 配置'); return; }
 
-    // Check if already matched
-    const rules = switchProfile.rules || [];
-    const matched = rules.some(r => {
-      const cond = r.condition || '';
-      const domain = cond.replace(/^\*\./, '.');
-      return host.endsWith(domain) || host.indexOf(cond.replace(/^\*/, '').replace(/\*$/, '')) >= 0;
-    });
-    if (matched) {
-      showToast(`✓ ${host} 已匹配现有规则，无需添加`);
-      return;
-    }
+    // Check duplicate
+    const rules = swProfile.rules || [];
+    if (rules.some(r => r.condition === wildcard)) { showToast('规则已存在'); return; }
 
-    // Determine target proxy
-    const fixedProfile = profiles.find(p => p.type === 'fixed');
-    const targetName = fixedProfile ? fixedProfile.name : '直连';
-    const needSwitch = activeProfile !== switchProfile;
-
-    // Show confirmation dialog
-    confirmBody.innerHTML = `
-      <div>检测到当前页面域名：</div>
-      <div class="cf-domain" style="margin:6px 0 12px">${escHtml(host)}</div>
-      <div>将添加规则：</div>
-      <div style="margin:6px 0"><span class="cf-wildcard">${wildcard}</span> → <span class="cf-proxy">${escHtml(targetName)}</span></div>
-      ${needSwitch ? `<div style="margin-top:8px;color:#f59e0b">⚠ 将自动切换到「${escHtml(switchProfile.name)}」auto 模式</div>` : ''}
-    `;
-    confirmOverlay.style.display = 'flex';
-    requestAnimationFrame(() => confirmOverlay.classList.add('show'));
-  };
-
-  document.getElementById('confirmCancel').onclick = () => {
-    confirmOverlay.classList.remove('show');
-    setTimeout(() => confirmOverlay.style.display = 'none', 250);
-  };
-
-  document.getElementById('confirmOk').onclick = async () => {
-    const host = currentSite._host;
-    const profiles = currentSite._profiles || [];
-    const activeProfile = currentSite._activeProfile;
-    const wildcard = generateWildcard(host);
-
-    let switchProfile = (activeProfile && activeProfile.type === 'switch') ? activeProfile : profiles.find(p => p.type === 'switch');
-    if (!switchProfile) return;
-
-    const fixedProfile = profiles.find(p => p.type === 'fixed');
-    const targetName = fixedProfile ? fixedProfile.name : 'direct';
-
-    switchProfile.rules = switchProfile.rules || [];
-    switchProfile.rules.unshift({ condition: wildcard, profileName: targetName });
+    // Add rule
+    swProfile.rules = rules;
+    swProfile.rules.unshift({ condition: wildcard, profileName: proxyName });
 
     await msg({ action: 'saveProxyProfiles', profiles });
-    await msg({ action: 'setActiveProxy', profileId: switchProfile.id });
-
-    confirmOverlay.classList.remove('show');
-    setTimeout(() => confirmOverlay.style.display = 'none', 250);
-    showToast(`✓ 已添加 ${wildcard} → ${targetName}`);
+    await msg({ action: 'setActiveProxy', profileId: switchId });
+    showToast(`✓ 已添加 ${wildcard} → ${proxyName}`);
     loadProfiles();
   };
 
@@ -240,6 +195,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     requestAnimationFrame(() => toast.classList.add('show'));
     setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 250); }, 2500);
   }
+
+  document.getElementById('openTabFlow').onclick = () => { chrome.tabs.create({ url: 'newtab.html' }); window.close(); };
+  document.getElementById('openProxySettings').onclick = () => { chrome.tabs.create({ url: 'newtab.html#proxy' }); window.close(); };
 
   loadProfiles();
 });
