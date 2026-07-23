@@ -223,5 +223,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('openTabFlow').onclick = () => { chrome.tabs.create({ url: 'newtab.html' }); window.close(); };
   document.getElementById('openProxySettings').onclick = () => { chrome.tabs.create({ url: 'newtab.html#proxy' }); window.close(); };
 
+  document.getElementById('addFavoriteBtn').onclick = async () => {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tabs[0] || !tabs[0].url) { showToast('无法获取当前页面'); return; }
+    await msg({ action: 'addFavorite', url: tabs[0].url, title: tabs[0].title || tabs[0].url, favicon: tabs[0].favIconUrl || '' });
+    showToast('✓ 已收藏');
+  };
+
   loadProfiles();
 });

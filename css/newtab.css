@@ -3480,3 +3480,25 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 }
 .cal-detail-local-delete:hover{background:rgba(239,68,68,.15);color:#ef4444}
 .cal-time-event-local{border-style:solid}
+
+/* ============ Favorites Page ============ */
+.fav-container{padding:24px;max-width:1200px;margin:0 auto}
+.fav-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.fav-title{font-size:1.3rem;font-weight:700;color:var(--text-primary)}
+.fav-search-box{position:relative}
+.fav-search{width:280px;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--w-04);color:var(--text-primary);font-size:.85rem;outline:none;transition:border-color .2s}
+.fav-search:focus{border-color:var(--accent)}
+.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.fav-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:all .25s cubic-bezier(.22,1,.36,1);animation:homeFade .3s cubic-bezier(.22,1,.36,1) backwards}
+.fav-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 20px var(--w-08)}
+.fav-card-top{display:flex;align-items:flex-start;gap:10px}
+.fav-favicon{width:24px;height:24px;border-radius:6px;flex-shrink:0;margin-top:2px}
+.fav-card-info{flex:1;min-width:0}
+.fav-card-title{font-size:.9rem;font-weight:600;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav-card-url{font-size:.72rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.fav-delete{border:none;background:transparent;color:var(--text-muted);font-size:1.2rem;cursor:pointer;width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.fav-delete:hover{background:rgba(239,68,68,.12);color:#ef4444}
+.fav-note{font-size:.8rem;color:var(--text-secondary);margin-top:8px;line-height:1.4}
+.fav-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.fav-tag{font-size:.68rem;padding:2px 8px;border-radius:8px;background:var(--accent-bg);color:var(--accent-light)}
+.fav-empty{text-align:center;color:var(--text-muted);font-size:.9rem;padding:60px 20px;grid-column:1/-1}

@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.view = state.settings.defaultView || 'all';
     if(location.hash){
       const hv=location.hash.slice(1);
-      if(['home','all','domain','time','windows','groups','bookmarks','todo','proxy','calendar'].includes(hv)) state.view=hv;
+      if(['home','all','domain','time','windows','groups','bookmarks','todo','proxy','calendar','favorites'].includes(hv)) state.view=hv;
     }
   }
   function saveSettings() { msg({action:'setSettings',settings:state.settings}); }
@@ -472,6 +472,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if(state.view==='calendar'&&window.TabFlowCalendar){
       const container=document.createElement('div');content.appendChild(container);
       window.TabFlowCalendar.renderCalendarPage(container);return;
+    }
+    if(state.view==='favorites'){
+      const container=document.createElement('div');container.className='fav-container';content.appendChild(container);
+      renderFavorites(container);return;
     }
 
     if(!tabs.length){content.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">${t().noTabs}</div><div class="empty-sub">${state.search?t().tryDifferent:t().tabsHere}</div></div>`;return}
@@ -1875,6 +1879,62 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.appendChild(toast);
     requestAnimationFrame(()=>toast.classList.add('show'));
     setTimeout(()=>{toast.classList.remove('show');setTimeout(()=>toast.remove(),300)},2500);
+  }
+
+  /* ---- Favorites View (Alt+2) ---- */
+  async function renderFavorites(c){
+    const res=await msg({action:'getFavorites'});
+    const favs=res?.data||[];
+    const zh=state.settings.lang==='zh';
+    c.innerHTML=`
+      <div class="fav-header">
+        <h2 class="fav-title">${zh?'收藏夹':'Favorites'}</h2>
+        <div class="fav-search-box">
+          <input class="fav-search" id="favSearch" placeholder="${zh?'搜索收藏…':'Search favorites…'}" />
+        </div>
+      </div>
+      <div class="fav-grid" id="favGrid"></div>`;
+    const grid=c.querySelector('#favGrid');
+    const search=c.querySelector('#favSearch');
+    function renderGrid(items){
+      if(!items.length){
+        grid.innerHTML=`<div class="fav-empty">${zh?'还没有收藏，在扩展弹窗里点「收藏当前页」添加':'No favorites yet. Click "收藏当前页" in popup to add.'}</div>`;
+        return;
+      }
+      grid.innerHTML=items.map(f=>`
+        <div class="fav-card" data-id="${f.id}">
+          <div class="fav-card-top">
+            <img class="fav-favicon" src="${esc(f.favicon||'')}" onerror="this.style.display='none'" />
+            <div class="fav-card-info">
+              <div class="fav-card-title">${esc(f.title||f.url)}</div>
+              <div class="fav-card-url">${esc(f.url||'')}</div>
+            </div>
+            <button class="fav-delete" data-id="${f.id}">&times;</button>
+          </div>
+          ${f.note?`<div class="fav-note">${esc(f.note)}</div>`:''}
+          ${f.tags&&f.tags.length?`<div class="fav-tags">${f.tags.map(tg=>`<span class="fav-tag">${esc(tg)}</span>`).join('')}</div>`:''}
+        </div>`).join('');
+      grid.querySelectorAll('.fav-card').forEach(card=>{
+        card.addEventListener('click',e=>{
+          if(e.target.classList.contains('fav-delete'))return;
+          const fav=items.find(f=>f.id===card.dataset.id);
+          if(fav&&fav.url)chrome.tabs.create({url:fav.url});
+        });
+      });
+      grid.querySelectorAll('.fav-delete').forEach(btn=>{
+        btn.addEventListener('click',async e=>{
+          e.stopPropagation();
+          await msg({action:'removeFavorite',id:btn.dataset.id});
+          renderFavorites(c);
+        });
+      });
+    }
+    renderGrid(favs);
+    search.addEventListener('input',()=>{
+      const q=search.value.toLowerCase().trim();
+      if(!q){renderGrid(favs);return}
+      renderGrid(favs.filter(f=>(f.title||'').toLowerCase().includes(q)||(f.url||'').toLowerCase().includes(q)||(f.note||'').toLowerCase().includes(q)||(f.tags||[]).some(t=>t.toLowerCase().includes(q))));
+    });
   }
 
   /* ---- Time popup with weather ---- */
