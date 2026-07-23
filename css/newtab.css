@@ -2972,16 +2972,16 @@ body::before {
 .proxy-add-btn{background:var(--accent);color:#fff;border-color:var(--accent)}
 .proxy-add-btn:hover{filter:brightness(1.15)}
 .proxy-add-btn-big{
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  width:100%;padding:14px;margin-bottom:16px;
-  border-radius:var(--radius);border:2px dashed var(--accent);
+  display:inline-flex;align-items:center;gap:6px;
+  width:auto;padding:7px 16px;margin-bottom:12px;
+  border-radius:var(--radius-sm);border:1px dashed var(--accent);
   background:var(--accent-bg);color:var(--accent-light);
-  cursor:pointer;font-size:.95rem;font-weight:600;
+  cursor:pointer;font-size:.82rem;font-weight:500;
   transition:all .25s cubic-bezier(.22,1,.36,1);
 }
 .proxy-add-btn-big:hover{
   background:var(--accent-bg);border-style:solid;
-  transform:translateY(-1px);box-shadow:0 4px 16px var(--accent-glow);
+  transform:translateY(-1px);box-shadow:0 2px 8px var(--accent-glow);
 }
 .proxy-add-btn-big:active{transform:translateY(0)}
 
