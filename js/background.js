@@ -114,12 +114,13 @@ function generateSwitchPac(switchProfile, allProfiles) {
     if (!p) return 'DIRECT';
     if (p.type === 'fixed') {
       const s = (p.scheme || 'http').toUpperCase();
-      const prefix = s.startsWith('SOCKS') ? s : 'PROXY';
-      return `${prefix} ${p.host}:${p.port}`;
+      if (s.startsWith('SOCKS')) return `${s} ${p.host}:${p.port}`;
+      if (s === 'HTTPS') return `HTTPS ${p.host}:${p.port}`;
+      return `PROXY ${p.host}:${p.port}`;
     }
     if (p.type === 'pac') {
       if (p.pacScript && !p.pacUrl) {
-        const m = p.pacScript.match(/return\s+["']?(PROXY|SOCKS4|SOCKS5)\s+([^"'\s;]+)/i);
+        const m = p.pacScript.match(/return\s+["']?(PROXY|HTTPS|SOCKS4|SOCKS5)\s+([^"'\s;]+)/i);
         if (m) return `${m[1].toUpperCase()} ${m[2]}`;
       }
       return 'DIRECT';
@@ -128,25 +129,23 @@ function generateSwitchPac(switchProfile, allProfiles) {
   }
   const rules = switchProfile.rules || [];
   const defaultProxy = resolveProxy(switchProfile.defaultProfile);
-  // Sort rules: PROXY rules first (so they take precedence over DIRECT),
-  // then by pattern specificity (longer = more specific = higher priority)
+  // Sort rules: PROXY/HTTPS/SOCKS rules first, then DIRECT
+  // Within each group, longer (more specific) patterns first
   const sortedRules = [...rules].sort((a, b) => {
     const aProxy = resolveProxy(a.profileName);
     const bProxy = resolveProxy(b.profileName);
     const aDirect = aProxy === 'DIRECT';
     const bDirect = bProxy === 'DIRECT';
-    if (aDirect !== bDirect) return aDirect ? 1 : -1; // PROXY first
-    // Longer condition = more specific = first
+    if (aDirect !== bDirect) return aDirect ? 1 : -1;
     return (b.condition || '').length - (a.condition || '').length;
   });
   let conditions = sortedRules.map(r => {
     const pattern = r.condition || '';
     const proxy = resolveProxy(r.profileName);
-    // Build a domain suffix for dnsDomainIs: *.example.com -> .example.com
+    // Use shExpMatch (standard PAC function) as primary matcher
+    // Also use dnsDomainIs for domain suffix patterns (*.domain.com)
     const domain = pattern.replace(/^\*\./, '.');
-    // Build a substring for indexOf: strip leading * and trailing *
-    const substr = pattern.replace(/^\*/, '').replace(/\*$/, '');
-    return `    if (dnsDomainIs(host, "${domain}") || (host.indexOf("${substr}") >= 0) || (url.indexOf("${substr}") >= 0)) return "${proxy}";`;
+    return `    if (shExpMatch(host, "${pattern}") || dnsDomainIs(host, "${domain}")) return "${proxy}";`;
   }).join('\n');
   return `function FindProxyForURL(url, host) {\n${conditions}\n    return "${defaultProxy}";\n}`;
 }
