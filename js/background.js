@@ -487,8 +487,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           config = { mode: 'pac_script', pacScript: { data: profile.pacScript || '' } };
         }
       } else if (profile.type === 'switch') {
-        const pacScript = generateSwitchPac(profile, profiles);
-        config = { mode: 'pac_script', pacScript: { data: pacScript } };
+        // Smart mode: if all PROXY rules point to the same fixed server,
+        // use fixed_servers mode (more reliable than PAC) with DIRECT
+        // rules as bypassList. Only use PAC when multiple different
+        // proxy servers are involved.
+        const rules = profile.rules || [];
+        const proxyRules = rules.filter(r => {
+          const pn = r.profileName;
+          if (!pn || pn === 'direct') return false;
+          const p = profiles.find(x => x.name === pn);
+          return p && p.type === 'fixed';
+        });
+        const directPatterns = rules.filter(r => !r.profileName || r.profileName === 'direct')
+          .map(r => r.condition).filter(Boolean);
+        const uniqueProxies = new Set(proxyRules.map(r => r.profileName));
+
+        if (uniqueProxies.size <= 1 && proxyRules.length > 0) {
+          // All proxy rules point to same server → use fixed_servers with bypass
+          const proxyName = [...uniqueProxies][0];
+          const fp = profiles.find(x => x.name === proxyName);
+          config = {
+            mode: 'fixed_servers',
+            rules: {
+              singleProxy: { scheme: fp.scheme || 'http', host: fp.host, port: parseInt(fp.port) },
+              bypassList: directPatterns.length ? directPatterns : ['localhost', '127.0.0.1']
+            }
+          };
+        } else {
+          // Multiple proxies or no proxy rules → use PAC
+          const pacScript = generateSwitchPac(profile, profiles);
+          config = { mode: 'pac_script', pacScript: { data: pacScript } };
+        }
       } else {
         config = { mode: 'direct' };
       }
