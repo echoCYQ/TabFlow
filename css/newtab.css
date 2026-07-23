@@ -1993,7 +1993,7 @@ body::before {
 
 /* Todo Modal */
 .td-modal-overlay{
-  position:fixed;inset:0;z-index:1000;
+  position:fixed;inset:0;z-index:10000;
   background:rgba(0,0,0,0);backdrop-filter:blur(0px);
   display:flex;align-items:center;justify-content:center;
   transition:background .35s ease,backdrop-filter .35s ease;
