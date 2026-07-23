@@ -1567,29 +1567,33 @@ document.addEventListener('DOMContentLoaded', () => {
           <button class="proxy-editor-close">&times;</button>
         </div>
         <div class="proxy-editor-body">
-          <div class="proxy-field">
-            <label>配置名称</label>
-            <input type="text" class="proxy-input" id="peditName" value="${esc(p.name)}" placeholder="我的代理" />
-          </div>
-          <div class="proxy-field">
-            <label>颜色</label>
-            <div class="proxy-color-picker" id="peditColors">
-              ${colors.map(c=>`<span class="proxy-color-dot${c===p.color?' active':''}" data-color="${c}" style="background:${c}"></span>`).join('')}
+          <div class="proxy-editor-left">
+            <div class="proxy-field">
+              <label>配置名称</label>
+              <input type="text" class="proxy-input" id="peditName" value="${esc(p.name)}" placeholder="我的代理" />
             </div>
-          </div>
-          <div class="proxy-field">
-            <label>代理类型</label>
-            <div class="proxy-type-group" id="peditTypeGroup">
-              <button class="proxy-type-btn${p.type==='fixed'?' active':''}" data-type="fixed">HTTP/SOCKS</button>
-              <button class="proxy-type-btn${p.type==='pac'?' active':''}" data-type="pac">PAC</button>
-              <button class="proxy-type-btn${p.type==='switch'?' active':''}" data-type="switch">自动切换</button>
+            <div class="proxy-field">
+              <label>颜色</label>
+              <div class="proxy-color-picker" id="peditColors">
+                ${colors.map(c=>`<span class="proxy-color-dot${c===p.color?' active':''}" data-color="${c}" style="background:${c}"></span>`).join('')}
+              </div>
             </div>
+            <div class="proxy-field">
+              <label>代理类型</label>
+              <div class="proxy-type-group" id="peditTypeGroup">
+                <button class="proxy-type-btn${p.type==='fixed'?' active':''}" data-type="fixed">HTTP/SOCKS</button>
+                <button class="proxy-type-btn${p.type==='pac'?' active':''}" data-type="pac">PAC</button>
+                <button class="proxy-type-btn${p.type==='switch'?' active':''}" data-type="switch">自动切换</button>
+              </div>
+            </div>
+            <div class="proxy-dynamic-fields" id="peditFields"></div>
           </div>
-          <div class="proxy-dynamic-fields" id="peditFields"></div>
-          <div class="proxy-editor-footer">
-            <button class="proxy-btn proxy-cancel-btn" id="peditCancel">取消</button>
-            <button class="proxy-btn proxy-save-btn" id="peditSave">保存</button>
+          <div class="proxy-editor-right" id="peditRight">
           </div>
+        </div>
+        <div class="proxy-editor-footer">
+          <button class="proxy-btn proxy-cancel-btn" id="peditCancel">取消</button>
+          <button class="proxy-btn proxy-save-btn" id="peditSave">保存</button>
         </div>
       </div>
     `;
@@ -1600,6 +1604,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderFields(){
       const fields=overlay.querySelector('#peditFields');
+      const right=overlay.querySelector('#peditRight');
       if(selectedType==='fixed'){
         fields.innerHTML=`
           <div class="proxy-field">
@@ -1626,6 +1631,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <textarea class="proxy-textarea" id="peditBypass" placeholder="localhost&#10;127.0.0.1&#10;*.local">${(p.bypassList||[]).join('\n')}</textarea>
           </div>
         `;
+        right.innerHTML='';
         const schemeGroup=fields.querySelector('#peditScheme');
         schemeGroup.querySelectorAll('.proxy-type-btn').forEach(btn=>{
           btn.onclick=()=>{
@@ -1641,10 +1647,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <input type="text" class="proxy-input" id="peditPacUrl" value="${esc(p.pacUrl||'')}" placeholder="https://example.com/proxy.pac" />
           </div>
           <div class="proxy-field">
-            <label>或者 PAC 脚本内容</label>
+            <label>PAC 脚本内容</label>
             <textarea class="proxy-textarea proxy-pac-script" id="peditPacScript" placeholder="function FindProxyForURL(url, host) {&#10;  return 'PROXY 127.0.0.1:1080';&#10;}">${esc(p.pacScript||'')}</textarea>
           </div>
         `;
+        right.innerHTML='';
       } else {
         const profileOptions=allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
         const existingRules=p.rules||[];
@@ -1656,37 +1663,100 @@ document.addEventListener('DOMContentLoaded', () => {
               ${allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}"${x.name===p.defaultProfile?' selected':''}>${esc(x.name)}</option>`).join('')}
             </select>
           </div>
-          <div class="proxy-field">
-            <label>切换规则</label>
-            <button class="proxy-btn proxy-rule-add-btn proxy-rule-add-top" id="peditAddRule">+ 添加规则</button>
-            <div class="proxy-rules-list" id="peditRules">
-              ${existingRules.map((r,i)=>`
-                <div class="proxy-rule-row" data-idx="${i}">
-                  <input type="text" class="proxy-input proxy-rule-condition" value="${esc(r.condition||'')}" placeholder="*.example.com" />
-                  <select class="proxy-input proxy-rule-profile">
-                    <option value="direct"${r.profileName==='direct'?' selected':''}>直连</option>
-                    ${allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}"${x.name===r.profileName?' selected':''}>${esc(x.name)}</option>`).join('')}
-                  </select>
-                  <button class="proxy-rule-del" data-idx="${i}">&times;</button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
         `;
-        fields.querySelector('#peditAddRule').onclick=()=>{
+        // Right column: rules + PAC preview
+        right.innerHTML=`
+          <div class="proxy-editor-right-title">切换规则 & PAC 预览</div>
+          <button class="proxy-btn proxy-rule-add-btn proxy-rule-add-top" id="peditAddRule">+ 添加规则</button>
+          <div class="proxy-rules-list" id="peditRules">
+            ${existingRules.map((r,i)=>`
+              <div class="proxy-rule-row" data-idx="${i}">
+                <input type="text" class="proxy-input proxy-rule-condition" value="${esc(r.condition||'')}" placeholder="*.example.com" />
+                <select class="proxy-input proxy-rule-profile">
+                  <option value="direct"${r.profileName==='direct'?' selected':''}>直连</option>
+                  ${allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}"${x.name===r.profileName?' selected':''}>${esc(x.name)}</option>`).join('')}
+                </select>
+                <button class="proxy-rule-del" data-idx="${i}">&times;</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="proxy-editor-right-title" style="margin-top:14px">生成的 PAC 脚本</div>
+          <div class="proxy-pac-preview" id="peditPacPreview"></div>
+        `;
+        right.querySelector('#peditAddRule').onclick=()=>{
           p.rules=p.rules||[];
           p.rules.unshift({condition:'',profileName:'direct'});
           renderFields();
         };
-        fields.querySelectorAll('.proxy-rule-del').forEach(btn=>{
+        right.querySelectorAll('.proxy-rule-del').forEach(btn=>{
           btn.onclick=()=>{
             p.rules.splice(parseInt(btn.dataset.idx),1);
             renderFields();
           };
         });
+        // Live PAC preview
+        right.querySelectorAll('.proxy-rule-condition, .proxy-rule-profile').forEach(el=>{
+          el.addEventListener('input',updatePacPreview);
+          el.addEventListener('change',updatePacPreview);
+        });
+        updatePacPreview();
+      }
+      function updatePacPreview(){
+        const rules=[];
+        right.querySelectorAll('.proxy-rule-row').forEach(row=>{
+          const condition=row.querySelector('.proxy-rule-condition').value.trim();
+          const profileName=row.querySelector('.proxy-rule-profile').value;
+          if(condition) rules.push({condition,profileName});
+        });
+        const defaultProfile=fields.querySelector('#peditDefaultProfile')?.value||'direct';
+        const tempProfile={type:'switch',rules,defaultProfile};
+        const pacScript=generatePacPreview(tempProfile,allProfiles);
+        const highlighted=highlightPac(pacScript);
+        const previewEl=right.querySelector('#peditPacPreview');
+        if(previewEl) previewEl.innerHTML=highlighted;
       }
     }
     renderFields();
+
+    function generatePacPreview(switchProfile, allProfiles) {
+      function resolveProxy(profileName) {
+        if (!profileName || profileName === 'direct' || profileName === '[direct]') return 'DIRECT';
+        if (profileName === '[system]') return 'DIRECT';
+        const p = allProfiles.find(x => x.name === profileName);
+        if (!p) return 'DIRECT';
+        if (p.type === 'fixed') {
+          const s = (p.scheme || 'http').toUpperCase();
+          if (s.startsWith('SOCKS')) return `${s} ${p.host}:${p.port}`;
+          if (s === 'HTTPS') return `HTTPS ${p.host}:${p.port}`;
+          return `PROXY ${p.host}:${p.port}`;
+        }
+        return 'DIRECT';
+      }
+      const rules = switchProfile.rules || [];
+      const defaultProxy = resolveProxy(switchProfile.defaultProfile);
+      const sortedRules = [...rules].sort((a, b) => {
+        const aDirect = resolveProxy(a.profileName) === 'DIRECT';
+        const bDirect = resolveProxy(b.profileName) === 'DIRECT';
+        if (aDirect !== bDirect) return aDirect ? 1 : -1;
+        return (b.condition||'').length - (a.condition||'').length;
+      });
+      let conditions = sortedRules.map(r => {
+        const pattern = r.condition || '';
+        const proxy = resolveProxy(r.profileName);
+        const domain = pattern.replace(/^\*\./, '.');
+        return `    if (shExpMatch(host, "${pattern}") || dnsDomainIs(host, "${domain}")) return "${proxy}";`;
+      }).join('\n');
+      return `function FindProxyForURL(url, host) {\n${conditions}\n    return "${defaultProxy}";\n}`;
+    }
+
+    function highlightPac(code) {
+      return esc(code)
+        .replace(/\b(function|return|if|var|let|const)\b/g, '<span class="pac-kw">$1</span>')
+        .replace(/\b(shExpMatch|dnsDomainIs|isInNet|isResolvable|dnsResolve|localHostOrDomainIs|isPlainHostName)\b/g, '<span class="pac-fn">$1</span>')
+        .replace(/&quot;([^&]*?)&quot;/g, '<span class="pac-str">&quot;$1&quot;</span>')
+        .replace(/&#39;([^&]*?)&#39;/g, '<span class="pac-str">&#39;$1&#39;</span>')
+        .replace(/\b(\d+)\b/g, '<span class="pac-num">$1</span>');
+    }
 
     overlay.querySelector('#peditColors').onclick=e=>{
       const dot=e.target.closest('.proxy-color-dot');
