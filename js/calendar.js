@@ -112,7 +112,8 @@ window.TabFlowCalendar = (function() {
         if (ev.start < dayEnd && evEnd > dayStart) {
           const override = getIcalOverride(subId, ev.uid, ev.start);
           if (override && override.hidden) return;
-          const merged = override ? { ...ev, ...override, color: sub.color, subName: sub.name, subId } : { ...ev, color: sub.color, subName: sub.name, subId };
+          const subOpacity = sub.opacity != null ? sub.opacity : 70;
+          const merged = override ? { ...ev, ...override, color: sub.color, opacity: subOpacity, subName: sub.name, subId } : { ...ev, color: sub.color, opacity: subOpacity, subName: sub.name, subId };
           events.push(merged);
         }
       });
@@ -128,7 +129,7 @@ window.TabFlowCalendar = (function() {
       if (!sub || !sub.enabled) continue;
       (calState.icalEvents[subId] || []).forEach(ev => {
         const evEnd = ev.end || (ev.start + 1);
-        if (ev.start < e && evEnd > s) events.push({ ...ev, color: sub.color, subName: sub.name });
+        if (ev.start < e && evEnd > s) events.push({ ...ev, color: sub.color, opacity: sub.opacity != null ? sub.opacity : 70, subName: sub.name, subId });
       });
     }
     return events;
@@ -548,7 +549,7 @@ window.TabFlowCalendar = (function() {
       if (!isMultiDayAllDay(ev) || seenIcal.has(ev.uid)) return;
       seenIcal.add(ev.uid);
       excludedIcalUids.add(ev.uid);
-      multiDayBars.push({ title: ev.title, color: ev.color, start: ev.start, end: ev.end });
+      multiDayBars.push({ title: ev.title, color: ev.color, opacity: ev.opacity, start: ev.start, end: ev.end });
     });
     const seenLocal = new Set();
     getLocalEventsForRange(new Date(gridStartTs), new Date(gridEndTs)).forEach(ev => {
@@ -556,7 +557,7 @@ window.TabFlowCalendar = (function() {
       if (!isMultiDayAllDay(ev) || seenLocal.has(key)) return;
       seenLocal.add(key);
       excludedLocalIds.add(key);
-      multiDayBars.push({ title: ev.title, color: ev.color, start: ev.start, end: ev.end, localId: key });
+      multiDayBars.push({ title: ev.title, color: ev.color, opacity: ev.opacity, start: ev.start, end: ev.end, localId: key });
     });
 
     // ---- Place bars into week rows + lanes (greedy interval packing) ----
@@ -624,7 +625,7 @@ window.TabFlowCalendar = (function() {
         html += `<div class="cal-day-events" style="margin-top:${eventsTopMargin}px">`;
         let used = 0;
         icals.slice(0, 3).forEach(ev => {
-          html += `<div class="cal-event-chip cal-ical-chip" data-uid="${ev.uid||''}" data-sub-id="${ev.subId||''}" style="background:${ev.color}b3">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-event-chip cal-ical-chip" data-uid="${ev.uid||''}" data-sub-id="${ev.subId||''}" style="background:${evColorWithOpacity(ev)}">${_esc(ev.title)}</div>`;
           used++;
         });
         locals.slice(0, Math.max(0, 3 - used)).forEach(ev => {
@@ -653,7 +654,7 @@ window.TabFlowCalendar = (function() {
     barPlacements.forEach(({ bar, rowIdx, colStart, colEnd, lane }) => {
       const localAttr = bar.localId ? ` data-local-id="${bar.localId}"` : '';
       html += `<div class="cal-month-event-bar${bar.localId ? ' cal-month-bar-local' : ''}"${localAttr}
-        style="grid-row:${rowIdx+1};grid-column:${colStart+1}/${colEnd+2};margin-top:${34+lane*18}px;background:${bar.color}${bar.localId ? '' : 'b3'}"
+        style="grid-row:${rowIdx+1};grid-column:${colStart+1}/${colEnd+2};margin-top:${34+lane*18}px;background:${evColorWithOpacity(bar)}"
         >${_esc(bar.title)}</div>`;
     });
 
@@ -753,7 +754,7 @@ window.TabFlowCalendar = (function() {
     icals.forEach(ev => {
       const timeStr = ev.allDay ? (zh()?'全天':'All day') : new Date(ev.start).toLocaleTimeString(zh()?'zh-CN':'en-US', {hour:'2-digit',minute:'2-digit'});
       html += `<div class="cal-detail-item cal-detail-ical" data-uid="${ev.uid||''}" data-sub-id="${ev.subId||''}" data-start="${ev.start}">
-        <span class="cal-detail-dot" style="background:${ev.color}b3"></span>
+        <span class="cal-detail-dot" style="background:${evColorWithOpacity(ev)}"></span>
         <span class="cal-detail-time">${timeStr}</span>
         <span class="cal-detail-text cal-detail-ical-text">${_esc(ev.title)}</span>
         ${ev.location ? `<span class="cal-detail-loc">📍 ${_esc(ev.location)}</span>` : ''}
@@ -1689,6 +1690,11 @@ window.TabFlowCalendar = (function() {
     html += '<div class="cal-sub-colors" id="calSubColors">';
     COLORS.forEach((c, i) => { html += `<span class="cal-sub-color-dot ${i===0?'active':''}" data-color="${c}" style="background:${c}"></span>`; });
     html += '</div>';
+    html += `<div class="cal-ev-opacity-row">
+      <label class="cal-ev-label" style="margin-bottom:0">${zh()?'透明度':'Opacity'}</label>
+      <input type="range" class="cal-ev-opacity" id="calSubOpacity" min="20" max="100" value="70" />
+      <span class="cal-ev-opacity-val" id="calSubOpacityVal">70%</span>
+    </div>`;
     html += `<div class="cal-sub-actions"><button class="cal-sub-save" id="calSubSave">${zh()?'订阅':'Subscribe'}</button><button class="cal-sub-cancel" id="calSubCancel">${zh()?'取消':'Cancel'}</button></div>`;
     html += '</div>';
 
@@ -1716,12 +1722,16 @@ window.TabFlowCalendar = (function() {
     const urlInput = panel.querySelector('#calSubUrl');
     const nameInput = panel.querySelector('#calSubName');
     const saveBtn = panel.querySelector('#calSubSave');
+    const subOpacitySlider = panel.querySelector('#calSubOpacity');
+    const subOpacityVal = panel.querySelector('#calSubOpacityVal');
+    subOpacitySlider.addEventListener('input', () => { subOpacityVal.textContent = subOpacitySlider.value + '%'; });
 
     function resetForm() {
       editingSubId = null;
       urlInput.value = '';
       nameInput.value = '';
       panel.querySelectorAll('.cal-sub-color-dot').forEach((d, i) => d.classList.toggle('active', i === 0));
+      subOpacitySlider.value = 70; subOpacityVal.textContent = '70%';
       saveBtn.textContent = zh()?'订阅':'Subscribe';
     }
 
@@ -1747,6 +1757,8 @@ window.TabFlowCalendar = (function() {
         urlInput.value = sub.url;
         nameInput.value = sub.name;
         panel.querySelectorAll('.cal-sub-color-dot').forEach(d => d.classList.toggle('active', d.dataset.color === sub.color));
+        subOpacitySlider.value = sub.opacity != null ? sub.opacity : 70;
+        subOpacityVal.textContent = subOpacitySlider.value + '%';
         saveBtn.textContent = zh()?'保存':'Save';
         form.style.display = 'block';
         form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1765,6 +1777,7 @@ window.TabFlowCalendar = (function() {
         const urlChanged = sub.url !== url;
         sub.name = name;
         sub.color = color;
+        sub.opacity = +subOpacitySlider.value;
         sub.url = url;
         if (urlChanged) {
           const origText = saveBtn.textContent;
@@ -1803,7 +1816,7 @@ window.TabFlowCalendar = (function() {
       const slowHintTimer = setTimeout(() => {
         saveBtn.textContent = zh()?'仍在加载，可能较慢…':'Still loading, may be slow…';
       }, 6000);
-      const sub = { id: Date.now().toString(36), name, url, color, enabled: true, lastFetched: null };
+      const sub = { id: Date.now().toString(36), name, url, color, opacity: +subOpacitySlider.value, enabled: true, lastFetched: null };
       calState.subscriptions.push(sub);
       const ok = await fetchAndParseSubscription(sub);
       clearTimeout(slowHintTimer);
@@ -1918,7 +1931,7 @@ window.TabFlowCalendar = (function() {
         html += '<div class="cal-home-day-chips">';
         let used = 0;
         icals.slice(0, 2).forEach(ev => {
-          html += `<div class="cal-home-chip" style="background:${ev.color}b3">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-home-chip" style="background:${evColorWithOpacity(ev)}">${_esc(ev.title)}</div>`;
           used++;
         });
         locals.slice(0, Math.max(0, 2 - used)).forEach(ev => {
