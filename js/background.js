@@ -29,8 +29,6 @@ chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
 chrome.commands.onCommand.addListener(command => {
   if (command === 'quick-switch') openSwitcher();
-  if (command === 'favorites') openBookmarksOverlay();
-  if (command === 'music') openMusicOverlay();
 });
 
 async function openSwitcher() {
@@ -106,83 +104,6 @@ async function closeSwitcherInTab(tabId) {
     });
   } catch(e) {}
   switcherTabId = null;
-}
-
-// ---- Music Overlay (Alt+3) ----
-async function openMusicOverlay() {
-  // Open as a standalone popup window so audio persists across tab navigation
-  chrome.windows.create({
-    url: 'music.html',
-    type: 'popup',
-    width: 960,
-    height: 680,
-    focused: true
-  });
-}
-
-// ---- Bookmarks Overlay (Alt+2) ----
-async function openBookmarksOverlay() {
-  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!activeTab) return;
-  try {
-    await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/switcher-inject.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/switcher-overlay.js'] });
-    const tree = await chrome.bookmarks.getTree();
-    const settings = await chrome.storage.local.get('tabflow_settings').then(d => d.tabflow_settings || {});
-    await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: (data) => {
-        // Apply theme colors first
-        const themeColors = window.SWITCHER_THEME_COLORS;
-        if (themeColors && data.settings?.theme) {
-          const colors = themeColors[data.settings.theme] || themeColors.violet;
-          // Create a temporary root to apply theme
-        }
-        if (window.__tabflowBookmarks) window.__tabflowBookmarks(data);
-      },
-      args: [{ tree, settings }]
-    });
-    // Also apply theme colors via inline style
-    const themeName = settings.theme || 'violet';
-    const swColors = { overlayBg:'rgba(0,0,0,.55)', panelBg1:'rgba(28,26,48,.97)', panelBg2:'rgba(22,20,30,.97)', border:'rgba(255,255,255,.08)', borderSoft:'rgba(255,255,255,.05)', accent:'#8b6bb3', accentLight:'#ab8ed1', pink:'#d68aa0', accentGlow:'rgba(139,107,179,.18)', accentBg:'rgba(139,107,179,.1)', hoverBg:'rgba(255,255,255,.05)', text:'rgba(255,255,255,.9)', textSoft:'rgba(255,255,255,.75)', textDim:'rgba(255,255,255,.25)', textFaint:'rgba(255,255,255,.15)', scrollbar:'rgba(139,107,179,.25)' };
-    const swMap = { violet:swColors, ocean:{...swColors,accent:'#3fa9c4',accentLight:'#6cc3da',pink:'#5fb8cf',accentGlow:'rgba(63,169,196,.18)',accentBg:'rgba(63,169,196,.1)',scrollbar:'rgba(63,169,196,.25)'}, rose:{...swColors,accent:'#c65d74',accentLight:'#dd8598',pink:'#dd8598',accentGlow:'rgba(198,93,116,.18)',accentBg:'rgba(198,93,116,.1)',scrollbar:'rgba(198,93,116,.25)'}, emerald:{...swColors,accent:'#4a9c7a',accentLight:'#72bd9d',pink:'#6bc2a0',accentGlow:'rgba(74,156,122,.18)',accentBg:'rgba(74,156,122,.1)',scrollbar:'rgba(74,156,122,.25)'}, galaxy:{...swColors,accent:'#8b6bd6',accentLight:'#ab93e6',pink:'#d68aa0',accentGlow:'rgba(139,107,214,.2)',accentBg:'rgba(139,107,214,.1)',scrollbar:'rgba(139,107,214,.3)'}, aurora:{...swColors,accent:'#007acc',accentLight:'#3ba0e0',pink:'#569cd6',accentGlow:'rgba(0,122,204,.18)',accentBg:'rgba(0,122,204,.1)',scrollbar:'rgba(0,122,204,.3)'}, pureBlack:{...swColors,panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',accent:'#fff',accentLight:'#e0e0e0',pink:'#ccc',accentGlow:'rgba(255,255,255,.08)',accentBg:'rgba(255,255,255,.04)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.7)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(255,255,255,.15)'}, blackRainbow:{...swColors,panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',accent:'#a78bfa',accentLight:'#c4b5fd',pink:'#f472b6',accentGlow:'rgba(167,139,250,.18)',accentBg:'rgba(167,139,250,.1)',scrollbar:'rgba(167,139,250,.3)'}, whiteRainbow:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b5cf6',accentLight:'#a78bfa',pink:'#ec4899',accentGlow:'rgba(139,92,246,.12)',accentBg:'rgba(139,92,246,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,92,246,.25)'}, whiteBlack:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.12)',borderSoft:'rgba(0,0,0,.08)',accent:'#111',accentLight:'#333',pink:'#444',accentGlow:'rgba(0,0,0,.06)',accentBg:'rgba(0,0,0,.03)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.88)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(0,0,0,.2)'}, pureWhite:{...swColors,overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#333',accentLight:'#555',pink:'#666',accentGlow:'rgba(0,0,0,.06)',accentBg:'rgba(0,0,0,.03)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(0,0,0,.15)'}, lightViolet:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(239,233,247,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b6bb3',accentLight:'#ab8ed1',pink:'#d68aa0',accentGlow:'rgba(139,107,179,.12)',accentBg:'rgba(139,107,179,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,107,179,.3)'}, lightBlue:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(230,242,245,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#3fa9c4',accentLight:'#6cc3da',pink:'#5fb8cf',accentGlow:'rgba(63,169,196,.12)',accentBg:'rgba(63,169,196,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(63,169,196,.3)'}, lightRose:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(248,235,238,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#c65d74',accentLight:'#dd8598',pink:'#dd8598',accentGlow:'rgba(198,93,116,.12)',accentBg:'rgba(198,93,116,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(198,93,116,.3)'}, lightEmerald:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(231,245,238,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#4a9c7a',accentLight:'#72bd9d',pink:'#6bc2a0',accentGlow:'rgba(74,156,122,.12)',accentBg:'rgba(74,156,122,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(74,156,122,.3)'}, lightAmber:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(250,241,224,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#c99a4a',accentLight:'#dcb877',pink:'#dcb877',accentGlow:'rgba(201,154,74,.12)',accentBg:'rgba(201,154,74,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(201,154,74,.3)'}, lightSlate:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(239,233,224,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8a7862',accentLight:'#ab9a85',pink:'#ab9a85',accentGlow:'rgba(138,120,98,.1)',accentBg:'rgba(138,120,98,.07)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(138,120,98,.3)'}, lightGalaxy:{...swColors,overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(254,254,254,.98)',panelBg2:'rgba(241,234,249,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b6bd6',accentLight:'#ab93e6',pink:'#c589b0',accentGlow:'rgba(139,107,214,.12)',accentBg:'rgba(139,107,214,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,107,214,.3)'} };
-    const tc = swMap[themeName] || swColors;
-    await chrome.scripting.executeScript({
-      target: { tabId: activeTab.id },
-      func: (colors) => {
-        const root = document.getElementById('tabflow-bm-root');
-        if (root) { Object.entries(colors).forEach(([k,v]) => { root.style.setProperty('--sw-' + k.replace(/([A-Z])/g, '-$1').toLowerCase(), v); }); }
-      },
-      args: [tc]
-    });
-  } catch(e) {
-    console.error('[TabFlow] Bookmarks overlay failed:', e);
-    chrome.tabs.create({ url: 'newtab.html#bookmarks' });
-  }
-}
-
-// ---- Netease Music API helpers ----
-async function getNeteaseCookie() {
-  const cookies = await chrome.cookies.getAll({ domain: 'music.163.com' });
-  const cookieStr = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-  const musicU = cookies.find(c => c.name === 'MUSIC_U');
-  return { cookieStr, hasLogin: !!musicU, musicU: musicU?.value };
-}
-
-async function neteaseApi(url, cookieStr, method='GET', body=null) {
-  const opts = {
-    method,
-    headers: {
-      'Cookie': cookieStr,
-      'Referer': 'https://music.163.com',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      'Content-Type': 'application/x-www-form-urlencoded'
-    }
-  };
-  if (body) opts.body = body;
-  const res = await fetch(url, opts);
-  const text = await res.text();
-  try { return JSON.parse(text); } catch(e) { console.error('[TabFlow] Netease API parse error:', text.slice(0,200)); return null; }
 }
 
 function generateSwitchPac(switchProfile, allProfiles) {
@@ -680,114 +601,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'getProxyDebug') {
     chrome.proxy.settings.get({}, (details) => {
       sendResponse({ settings: details.value, lastError: _lastProxyError });
-    });
-    return true;
-  }
-  // ---- Favorites handlers ----
-  if (message.action === 'addFavorite') {
-    chrome.storage.local.get('tf_favorites').then(data => {
-      const favs = data.tf_favorites || [];
-      favs.unshift({ id: Date.now().toString(36)+Math.random().toString(36).slice(2,5), url: message.url, title: message.title, favicon: message.favicon||'', note: '', tags: [], createdAt: Date.now() });
-      chrome.storage.local.set({ tf_favorites: favs });
-      sendResponse({ success: true });
-    });
-    return true;
-  }
-  if (message.action === 'getFavorites') {
-    chrome.storage.local.get('tf_favorites').then(data => {
-      sendResponse({ data: data.tf_favorites || [] });
-    });
-    return true;
-  }
-  if (message.action === 'removeFavorite') {
-    chrome.storage.local.get('tf_favorites').then(data => {
-      const favs = (data.tf_favorites || []).filter(f => f.id !== message.id);
-      chrome.storage.local.set({ tf_favorites: favs });
-      sendResponse({ success: true });
-    });
-    return true;
-  }
-  if (message.action === 'updateFavorite') {
-    chrome.storage.local.get('tf_favorites').then(data => {
-      const favs = data.tf_favorites || [];
-      const idx = favs.findIndex(f => f.id === message.id);
-      if (idx >= 0) { Object.assign(favs[idx], message.updates); chrome.storage.local.set({ tf_favorites: favs }); }
-      sendResponse({ success: true });
-    });
-    return true;
-  }
-  // ---- Netease Music handlers ----
-  if (message.action === 'neteaseLoginStatus') {
-    getNeteaseCookie().then(({ cookieStr, hasLogin, musicU }) => {
-      console.log('[TabFlow] Netease cookie check:', hasLogin, 'MUSIC_U:', musicU ? 'present' : 'missing');
-      if (!hasLogin) { sendResponse({ loggedIn: false }); return; }
-      neteaseApi('https://music.163.com/api/w/nuser/account/get', cookieStr).then(data => {
-        console.log('[TabFlow] Netease account:', data?.account?.userName || data?.profile?.nickname || 'unknown');
-        const account = data?.account;
-        const profile = data?.profile;
-        if (account || profile) {
-          sendResponse({ loggedIn: true, profile: { ...account, ...profile } });
-        } else {
-          sendResponse({ loggedIn: true, profile: { userId: 0, nickname: '网易云用户' } });
-        }
-      }).catch(e => {
-        console.error('[TabFlow] Netease login check failed:', e);
-        sendResponse({ loggedIn: false, error: e.message });
-      });
-    });
-    return true;
-  }
-  if (message.action === 'neteaseUserPlaylists') {
-    getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/user/playlist/?uid=' + message.uid + '&limit=100&offset=0', cookieStr).then(data => {
-        console.log('[TabFlow] Netease playlists:', data?.playlist?.length || 0);
-        sendResponse({ data: data?.playlist || [] });
-      }).catch(e => { console.error('[TabFlow] Netease playlists failed:', e); sendResponse({ data: [], error: e.message }); });
-    });
-    return true;
-  }
-  if (message.action === 'neteasePlaylistDetail') {
-    getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/v6/playlist/detail?id=' + message.id + '&n=1000', cookieStr).then(data => {
-        const songs = data?.playlist?.tracks || data?.result?.tracks || [];
-        console.log('[TabFlow] Netease playlist songs:', songs.length);
-        sendResponse({ data: { tracks: songs, playlist: data?.playlist } });
-      }).catch(e => { console.error('[TabFlow] Netease playlist detail failed:', e); sendResponse({ data: null, error: e.message }); });
-    });
-    return true;
-  }
-  if (message.action === 'neteaseSongUrl') {
-    getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/song/enhance/player/url/v1?ids=[' + message.id + ']&level=standard&encodeType=mp3', cookieStr).then(data => {
-        const url = data?.data?.[0]?.url;
-        console.log('[TabFlow] Netease song url:', message.id, url ? 'found' : 'missing');
-        sendResponse({ url });
-      }).catch(e => { console.error('[TabFlow] Netease song url failed:', e); sendResponse({ url: null, error: e.message }); });
-    });
-    return true;
-  }
-  if (message.action === 'neteaseSongLyric') {
-    getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/song/lyric?id=' + message.id + '&lv=1&kv=1&tv=-1', cookieStr).then(data => {
-        sendResponse({ lyric: data?.lrc?.lyric || '' });
-      }).catch(e => { sendResponse({ lyric: '', error: e.message }); });
-    });
-    return true;
-  }
-  if (message.action === 'neteaseSearch') {
-    getNeteaseCookie().then(({ cookieStr }) => {
-      const body = 's=' + encodeURIComponent(message.keyword) + '&type=1&limit=30&offset=0';
-      neteaseApi('https://music.163.com/api/search/get', cookieStr, 'POST', body).then(data => {
-        console.log('[TabFlow] Netease search results:', data?.result?.songs?.length || 0);
-        sendResponse({ data: data?.result?.songs || [] });
-      }).catch(e => { sendResponse({ data: [], error: e.message }); });
-    });
-    return true;
-  }
-  if (message.action === 'neteaseLogout') {
-    chrome.cookies.getAll({ domain: 'music.163.com' }).then(cookies => {
-      cookies.forEach(c => chrome.cookies.remove({ url: 'https://music.163.com' + c.path, name: c.name }));
-      sendResponse({ success: true });
     });
     return true;
   }

@@ -14,8 +14,7 @@
     "alarms",
     "notifications",
     "proxy",
-    "downloads",
-    "cookies"
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -27,20 +26,6 @@
         "mac": "Alt+1"
       },
       "description": "快速切换标签页"
-    },
-    "favorites": {
-      "suggested_key": {
-        "default": "Alt+2",
-        "mac": "Alt+2"
-      },
-      "description": "收藏夹"
-    },
-    "music": {
-      "suggested_key": {
-        "default": "Alt+3",
-        "mac": "Alt+3"
-      },
-      "description": "网易云音乐"
     }
   },
   "chrome_url_overrides": {
@@ -65,7 +50,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icons/*", "switcher.html", "music.html", "css/*", "js/*"],
+      "resources": ["icons/*", "switcher.html", "css/*", "js/*"],
       "matches": ["<all_urls>"]
     }
   ]
