@@ -1518,17 +1518,17 @@ window.TabFlowTodo = (function() {
   /* ---- Render: Home Widget ---- */
   function renderHomeWidget(container) {
     const zh = _state.settings.lang === 'zh';
-    const pending = todoState.todos.filter(t => {
-      if (t.done) return false;
-      if (!t.parentId) return true;
-      const parent = todoState.todos.find(p => p.id === t.parentId);
-      return parent && parent.done;
-    })
+    // Get top-level pending todos (no parentId), plus completed parents that have pending subtasks
+    const topLevelPending = todoState.todos.filter(t => !t.parentId && !t.done);
+    const completedWithPendingSubs = todoState.todos.filter(t => !t.parentId && t.done && todoState.todos.some(s => s.parentId === t.id && !s.done));
+    const displayList = [...topLevelPending, ...completedWithPendingSubs]
       .sort((a,b) => {
+        // Pending first, then completed-with-subs
+        if (a.done !== b.done) return a.done ? 1 : -1;
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return (PRIORITY_MAP[b.priority]||0) - (PRIORITY_MAP[a.priority]||0);
       })
-      .slice(0, 8);
+      .slice(0, 6); // Limit parents to 6 so subtasks fit
     const pendingCount = todoState.todos.filter(t => !t.done).length;
     const doneCount = todoState.todos.filter(t => t.done).length;
 
@@ -1555,13 +1555,16 @@ window.TabFlowTodo = (function() {
       </div>`;
 
     const listEl = container.querySelector('#homeWidgetTodoList');
-    if (!pending.length) {
+    if (!displayList.length) {
       listEl.innerHTML = `<div class="todo-empty">${_t().todoEmpty}</div>`;
     } else {
-      pending.forEach((todo, i) => {
+      let animIdx = 0;
+      displayList.forEach((todo) => {
+        // Render parent item
         const item = document.createElement('div');
         item.className = 'todo-col-item' + (todo.done ? ' done' : '');
-        item.style.animationDelay = `${i * 0.04}s`;
+        item.style.animationDelay = `${animIdx * 0.04}s`;
+        animIdx++;
         const pCls = todo.priority === 'high' ? 'p-high' : todo.priority === 'mid' ? 'p-mid' : 'p-low';
         const due = todo.dueDate ? formatDue(todo.dueDate) : null;
         const colorStyle = todo.color ? ` style="border-left:3px solid ${extractColor(todo.color)}"` : '';
@@ -1610,6 +1613,46 @@ window.TabFlowTodo = (function() {
           showTodoModal(todo, null);
         });
         listEl.appendChild(item);
+
+        // Render subtasks indented under parent
+        const subtasks = todoState.todos.filter(s => s.parentId === todo.id && !s.done);
+        subtasks.forEach((sub) => {
+          const subItem = document.createElement('div');
+          subItem.className = 'todo-col-item todo-col-subtask' + (sub.done ? ' done' : '');
+          subItem.style.animationDelay = `${animIdx * 0.04}s`;
+          animIdx++;
+          const subPCls = sub.priority === 'high' ? 'p-high' : sub.priority === 'mid' ? 'p-mid' : 'p-low';
+          const subDue = sub.dueDate ? formatDue(sub.dueDate) : null;
+          subItem.innerHTML = `
+            <span class="todo-col-sub-arrow">↳</span>
+            <label class="todo-check"><input type="checkbox" ${sub.done?'checked':''}/><span class="todo-check-mark"></span></label>
+            <div class="todo-col-body">
+              <span class="todo-col-text" style="font-size:12px">${_esc(sub.title)}</span>
+              ${subDue ? `<span class="td-due ${subDue.cls}" style="font-size:9px;margin-left:4px">${subDue.text}</span>` : ''}
+            </div>`;
+          const subCb = subItem.querySelector('input[type="checkbox"]');
+          subCb.addEventListener('change', async (e) => {
+            e.stopPropagation();
+            sub.done = subCb.checked;
+            sub.status = sub.done ? 'completed' : 'pending';
+            sub.completedAt = sub.done ? Date.now() : null;
+            sub.updatedAt = Date.now();
+            await saveTodos();
+            renderHomeWidget(container);
+          });
+          subItem.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'INPUT') showTodoModal(sub, null, todo.id);
+          });
+          listEl.appendChild(subItem);
+        });
+
+        // If parent is done but has pending subtasks, show a warning indicator
+        if (todo.done && subtasks.length > 0) {
+          const warn = document.createElement('div');
+          warn.className = 'todo-col-subtask-warn';
+          warn.innerHTML = `⚠ ${zh ? `已完成但有 ${subtasks.length} 个子项未完成` : `${subtasks.length} subtasks incomplete`}`;
+          listEl.appendChild(warn);
+        }
       });
     }
 

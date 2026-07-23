@@ -1610,6 +1610,9 @@ body::before {
 .todo-col-item:hover{background:var(--w-04)}
 .todo-col-item.done{opacity:.4}
 .todo-col-item.done .todo-col-text{text-decoration:line-through;color:var(--text-muted)}
+.todo-col-subtask{padding-left:24px!important;opacity:.85}
+.todo-col-sub-arrow{font-size:10px;color:var(--text-muted);flex-shrink:0;width:12px;text-align:center}
+.todo-col-subtask-warn{padding:4px 8px 4px 32px;font-size:10px;color:#f59e0b;font-weight:500;animation:todoIn .3s ease backwards}
 .todo-col-body{flex:1;min-width:0;cursor:pointer}
 .todo-col-text{font-size:12px;color:var(--text-primary);font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .todo-col-meta{display:flex;align-items:center;gap:5px;margin-top:2px}
