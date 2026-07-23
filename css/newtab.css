@@ -3054,16 +3054,19 @@ body::before {
 .proxy-save-btn:hover{filter:brightness(1.15)}
 
 /* Proxy Switch Rules */
-.proxy-rules-list{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;max-height:400px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;padding-right:4px}
-.proxy-rules-list::-webkit-scrollbar{width:4px}
+.proxy-rules-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px;max-height:500px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;padding-right:4px}
+.proxy-rules-list::-webkit-scrollbar{width:5px}
 .proxy-rules-list::-webkit-scrollbar-track{background:transparent}
 .proxy-rules-list::-webkit-scrollbar-thumb{background:var(--accent);border-radius:10px}
 .proxy-rules-list::-webkit-scrollbar-thumb:hover{background:var(--accent-light)}
-.proxy-rule-row{display:flex;gap:10px;align-items:center}
+.proxy-rule-add-top{width:100%;margin-bottom:14px;padding:12px;border-style:dashed;border-color:var(--accent);background:var(--accent-bg);color:var(--accent-light);font-size:.9rem;font-weight:600;transition:all .25s cubic-bezier(.22,1,.36,1)}
+.proxy-rule-add-top:hover{border-style:solid;transform:translateY(-1px);box-shadow:0 4px 12px var(--accent-glow)}
+.proxy-rule-row{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:var(--w-018);transition:background .2s}
+.proxy-rule-row:hover{background:var(--w-025)}
 .proxy-rule-row .proxy-input{flex:1}
-.proxy-rule-row select.proxy-input{flex:0 0 160px}
-.proxy-rule-condition{font-family:monospace;font-size:.85rem}
-.proxy-rule-del{width:32px;height:32px;border-radius:50%;border:1px solid var(--w-08);background:transparent;color:var(--text-secondary);cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.proxy-rule-row select.proxy-input{flex:0 0 180px}
+.proxy-rule-condition{font-family:monospace;font-size:.88rem}
+.proxy-rule-del{width:36px;height:36px;border-radius:8px;border:1px solid var(--w-08);background:transparent;color:var(--text-secondary);cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
 .proxy-rule-del:hover{background:#f43f5e;color:#fff;border-color:#f43f5e}
 .proxy-rule-add-btn{width:100%;padding:10px;border-style:dashed;color:var(--text-secondary);justify-content:center;font-size:.9rem}
 .proxy-rule-add-btn:hover{color:var(--accent);border-color:var(--accent)}

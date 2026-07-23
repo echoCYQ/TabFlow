@@ -68,14 +68,15 @@ body{
 }
 .popup-divider span{font-size:.72rem;color:rgba(255,255,255,.35);white-space:nowrap;letter-spacing:.5px}
 
-/* Profile list */
+/* Profile list — 2-column grid */
 .popup-list{
-  max-height:340px;overflow-y:auto;
-  padding:4px 10px;
+  max-height:380px;overflow-y:auto;
+  padding:6px 10px;
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;
 }
 .popup-item{
-  display:flex;align-items:center;gap:12px;
-  padding:12px 14px;margin:3px 0;
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;margin:0;
   border-radius:12px;
   cursor:pointer;
   transition:all .2s cubic-bezier(.22,1,.36,1);

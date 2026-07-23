@@ -1658,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="proxy-field">
             <label>切换规则</label>
+            <button class="proxy-btn proxy-rule-add-btn proxy-rule-add-top" id="peditAddRule">+ 添加规则</button>
             <div class="proxy-rules-list" id="peditRules">
               ${existingRules.map((r,i)=>`
                 <div class="proxy-rule-row" data-idx="${i}">
@@ -1670,12 +1671,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               `).join('')}
             </div>
-            <button class="proxy-btn proxy-rule-add-btn" id="peditAddRule">+ 添加规则</button>
           </div>
         `;
         fields.querySelector('#peditAddRule').onclick=()=>{
           p.rules=p.rules||[];
-          p.rules.push({condition:'',profileName:'direct'});
+          p.rules.unshift({condition:'',profileName:'direct'});
           renderFields();
         };
         fields.querySelectorAll('.proxy-rule-del').forEach(btn=>{
