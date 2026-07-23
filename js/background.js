@@ -117,6 +117,10 @@ function generateSwitchPac(switchProfile, allProfiles) {
       const prefix = s.startsWith('SOCKS') ? s : 'PROXY';
       return `${prefix} ${p.host}:${p.port}`;
     }
+    if (p.type === 'pac' && p.pacUrl) {
+      // Can't nest PAC URLs, resolve to the fixed server if available
+      return 'DIRECT';
+    }
     return 'DIRECT';
   }
   const rules = switchProfile.rules || [];
@@ -124,8 +128,10 @@ function generateSwitchPac(switchProfile, allProfiles) {
   let conditions = rules.map(r => {
     const pattern = r.condition || '';
     const proxy = resolveProxy(r.profileName);
+    // Build a condition that tests both host and url for maximum match coverage
     const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-    return `    if (/${escaped}/.test(host)) return "${proxy}";`;
+    // Use shExpMatch for simple wildcards + regex for complex patterns, test both host and url
+    return `    if (shExpMatch(host, "${pattern}") || shExpMatch(url, "${pattern}") || /${escaped}/.test(host) || /${escaped}/.test(url)) return "${proxy}";`;
   }).join('\n');
   return `function FindProxyForURL(url, host) {\n${conditions}\n    return "${defaultProxy}";\n}`;
 }

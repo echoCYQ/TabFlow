@@ -3418,6 +3418,7 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .cal-ev-opacity{flex:1;height:4px;-webkit-appearance:none;appearance:none;background:var(--w-1);border-radius:2px;outline:none;cursor:pointer}
 .cal-ev-opacity::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 1px 4px var(--accent-glow)}
 .cal-ev-opacity-val{font-size:11px;color:var(--text-muted);min-width:32px;text-align:right}
+.cal-ev-opacity-preview{display:inline-block;width:40px;height:16px;border-radius:4px;flex-shrink:0;transition:background .15s;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 
 /* Local event chip/detail affordances */
 .cal-local-chip{cursor:pointer}

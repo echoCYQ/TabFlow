@@ -1200,6 +1200,7 @@ window.TabFlowCalendar = (function() {
             <label class="cal-ev-label" style="margin-bottom:0">${zhLang?'透明度':'Opacity'}</label>
             <input type="range" class="cal-ev-opacity" id="calEvOpacity" min="20" max="100" value="${isEdit && event.opacity ? event.opacity : 100}" />
             <span class="cal-ev-opacity-val" id="calEvOpacityVal">${isEdit && event.opacity ? event.opacity : 100}%</span>
+            <span class="cal-ev-opacity-preview" id="calEvOpacityPreview" style="background:${data.color}"></span>
           </div>
         </div>
         <div class="cal-ev-form-group">
@@ -1237,17 +1238,22 @@ window.TabFlowCalendar = (function() {
         colorsEl.querySelectorAll('.cal-sub-color-dot').forEach(d => d.classList.remove('active'));
         dot.classList.add('active');
         data.color = c;
+        if (opacityPreview) opacityPreview.style.background = evColorWithOpacity(data);
       });
       colorsEl.appendChild(dot);
     });
 
     const opacitySlider = overlay.querySelector('#calEvOpacity');
     const opacityVal = overlay.querySelector('#calEvOpacityVal');
+    const opacityPreview = overlay.querySelector('#calEvOpacityPreview');
     data.opacity = isEdit && event.opacity ? event.opacity : 100;
-    opacitySlider.addEventListener('input', () => {
+    function updateOpacityPreview() {
       data.opacity = +opacitySlider.value;
       opacityVal.textContent = data.opacity + '%';
-    });
+      opacityPreview.style.background = evColorWithOpacity(data);
+    }
+    opacitySlider.addEventListener('input', updateOpacityPreview);
+    updateOpacityPreview();
 
     // Repeat type + custom fields
     const REPEAT_TYPE_OPTIONS = [
@@ -1694,6 +1700,7 @@ window.TabFlowCalendar = (function() {
       <label class="cal-ev-label" style="margin-bottom:0">${zh()?'透明度':'Opacity'}</label>
       <input type="range" class="cal-ev-opacity" id="calSubOpacity" min="20" max="100" value="70" />
       <span class="cal-ev-opacity-val" id="calSubOpacityVal">70%</span>
+      <span class="cal-ev-opacity-preview" id="calSubOpacityPreview" style="background:${COLORS[0]}b3"></span>
     </div>`;
     html += `<div class="cal-sub-actions"><button class="cal-sub-save" id="calSubSave">${zh()?'订阅':'Subscribe'}</button><button class="cal-sub-cancel" id="calSubCancel">${zh()?'取消':'Cancel'}</button></div>`;
     html += '</div>';
@@ -1724,7 +1731,15 @@ window.TabFlowCalendar = (function() {
     const saveBtn = panel.querySelector('#calSubSave');
     const subOpacitySlider = panel.querySelector('#calSubOpacity');
     const subOpacityVal = panel.querySelector('#calSubOpacityVal');
-    subOpacitySlider.addEventListener('input', () => { subOpacityVal.textContent = subOpacitySlider.value + '%'; });
+    const subOpacityPreview = panel.querySelector('#calSubOpacityPreview');
+    let subCurColor = COLORS[0];
+    function updateSubOpacityPreview() {
+      subOpacityVal.textContent = subOpacitySlider.value + '%';
+      const op = +subOpacitySlider.value;
+      const hex = op >= 100 ? '' : Math.round(op * 2.55).toString(16).padStart(2, '0');
+      subOpacityPreview.style.background = subCurColor + hex;
+    }
+    subOpacitySlider.addEventListener('input', updateSubOpacityPreview);
 
     function resetForm() {
       editingSubId = null;
@@ -1732,6 +1747,7 @@ window.TabFlowCalendar = (function() {
       nameInput.value = '';
       panel.querySelectorAll('.cal-sub-color-dot').forEach((d, i) => d.classList.toggle('active', i === 0));
       subOpacitySlider.value = 70; subOpacityVal.textContent = '70%';
+      subCurColor = COLORS[0]; updateSubOpacityPreview();
       saveBtn.textContent = zh()?'订阅':'Subscribe';
     }
 
@@ -1745,6 +1761,7 @@ window.TabFlowCalendar = (function() {
       dot.addEventListener('click', () => {
         panel.querySelectorAll('.cal-sub-color-dot').forEach(d => d.classList.remove('active'));
         dot.classList.add('active');
+        subCurColor = dot.dataset.color; updateSubOpacityPreview();
       });
     });
 
@@ -1758,7 +1775,7 @@ window.TabFlowCalendar = (function() {
         nameInput.value = sub.name;
         panel.querySelectorAll('.cal-sub-color-dot').forEach(d => d.classList.toggle('active', d.dataset.color === sub.color));
         subOpacitySlider.value = sub.opacity != null ? sub.opacity : 70;
-        subOpacityVal.textContent = subOpacitySlider.value + '%';
+        subCurColor = sub.color; updateSubOpacityPreview();
         saveBtn.textContent = zh()?'保存':'Save';
         form.style.display = 'block';
         form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
