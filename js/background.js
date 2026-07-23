@@ -118,7 +118,6 @@ function generateSwitchPac(switchProfile, allProfiles) {
       return `${prefix} ${p.host}:${p.port}`;
     }
     if (p.type === 'pac') {
-      // Can't nest PAC; try to extract a fixed proxy from inline PAC script
       if (p.pacScript && !p.pacUrl) {
         const m = p.pacScript.match(/return\s+["']?(PROXY|SOCKS4|SOCKS5)\s+([^"'\s;]+)/i);
         if (m) return `${m[1].toUpperCase()} ${m[2]}`;
@@ -132,15 +131,11 @@ function generateSwitchPac(switchProfile, allProfiles) {
   let conditions = rules.map(r => {
     const pattern = r.condition || '';
     const proxy = resolveProxy(r.profileName);
-    // Escape pattern for safe use in JS string + regex inside PAC
-    const strSafe = pattern.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const escaped = strSafe.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-    // Use multiple matching strategies:
-    // 1. dnsDomainIs for domain suffix matching (most reliable for subdomains)
-    // 2. shExpMatch for shell wildcard matching (host + url)
-    // 3. regex for complex patterns (host + url)
-    const domain = pattern.replace(/^\*\./, '.'); // *.example.com -> .example.com for dnsDomainIs
-    return `    if (dnsDomainIs(host, "${strSafe.replace(/^\*\./, '.')}") || shExpMatch(host, "${strSafe}") || shExpMatch(url, "${strSafe}") || /${escaped}/.test(host) || /${escaped}/.test(url)) return "${proxy}";`;
+    // Build a domain suffix for dnsDomainIs: *.example.com -> .example.com
+    const domain = pattern.replace(/^\*\./, '.');
+    // Build a substring for indexOf: strip leading * and trailing *
+    const substr = pattern.replace(/^\*/, '').replace(/\*$/, '');
+    return `    if (dnsDomainIs(host, "${domain}") || (host.indexOf("${substr}") >= 0) || (url.indexOf("${substr}") >= 0)) return "${proxy}";`;
   }).join('\n');
   return `function FindProxyForURL(url, host) {\n${conditions}\n    return "${defaultProxy}";\n}`;
 }

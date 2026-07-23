@@ -2150,7 +2150,7 @@ body::before {
 .td-modal-overlay.closing{background:rgba(0,0,0,0);backdrop-filter:blur(0px)}
 .td-modal-panel{
   position:relative;
-  width:860px;max-width:94vw;max-height:88vh;overflow-y:auto;
+  width:960px;max-width:96vw;max-height:90vh;overflow-y:auto;
   background:var(--bg-secondary);
   border:1px solid var(--border);border-radius:28px;
   padding:36px 40px;transform:scale(.85) translateY(40px);opacity:0;
@@ -2933,6 +2933,9 @@ body::before {
   border-radius:8px;flex-shrink:0;font-variant-numeric:tabular-nums;
 }
 .td-tree-spacer{width:20px;flex-shrink:0}
+.td-tree-sub-arrow{font-size:13px;color:var(--text-muted);flex-shrink:0;width:16px;text-align:center;font-weight:500}
+.td-tree-subtask .td-card{opacity:.92}
+.td-tree-subtask{border-left:2px solid var(--border);margin-left:4px}
 
 /* Responsive */
 @media(max-width:1200px){
@@ -2959,7 +2962,7 @@ body::before {
 }
 
 /* ===== Proxy Management ===== */
-.proxy-container{padding:24px;max-width:1200px;margin:0 auto}
+.proxy-container{padding:24px;max-width:1400px;margin:0 auto}
 .proxy-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
 .proxy-title{font-size:1.4rem;font-weight:700;color:var(--text-primary)}
 .proxy-header-actions{display:flex;gap:10px}
@@ -2976,7 +2979,7 @@ body::before {
 .proxy-disconnect-btn{margin-left:auto;padding:6px 14px;border-radius:var(--radius);border:1px solid #f43f5e;color:#f43f5e;background:transparent;cursor:pointer;font-size:.8rem;transition:all .2s}
 .proxy-disconnect-btn:hover{background:#f43f5e;color:#fff}
 
-.proxy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.proxy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px}
 .proxy-card{background:var(--bg-card);border-radius:var(--radius);padding:18px;border:2px solid var(--w-06);transition:all .25s;position:relative}
 .proxy-card:hover{border-color:var(--w-10);transform:translateY(-2px);box-shadow:0 8px 24px var(--w-06)}
 .proxy-card.active{box-shadow:0 0 20px var(--w-08)}

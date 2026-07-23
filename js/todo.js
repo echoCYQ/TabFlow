@@ -1260,8 +1260,14 @@ window.TabFlowTodo = (function() {
       const isCollapsed = collapsedParents.has(todo.id);
 
       const wrapper = document.createElement('div');
-      wrapper.className = 'td-tree-row';
-      if (depth > 0) wrapper.style.paddingLeft = (depth * 24) + 'px';
+      wrapper.className = 'td-tree-row' + (depth > 0 ? ' td-tree-subtask' : '');
+      if (depth > 0) {
+        wrapper.style.paddingLeft = (depth * 28) + 'px';
+        const arrow = document.createElement('span');
+        arrow.className = 'td-tree-sub-arrow';
+        arrow.textContent = '↳';
+        wrapper.appendChild(arrow);
+      }
 
       if (hasChildren) {
         const toggle = document.createElement('button');
