@@ -302,8 +302,13 @@ window.TabFlowTodo = (function() {
   function getFilteredTodos() {
     let list = [...todoState.todos];
     const f = todoState.filter;
-    if (f.status === 'pending') list = list.filter(t => !t.done);
-    else if (f.status === 'completed') list = list.filter(t => t.done);
+    if (f.status === 'pending') {
+      list = list.filter(t => !t.done);
+      // Also include completed parents that have pending subtasks (so their subtasks show in context)
+      const pendingSubParentIds = new Set(list.filter(t => t.parentId).map(t => t.parentId));
+      const completedParents = todoState.todos.filter(t => t.done && pendingSubParentIds.has(t.id));
+      list = [...list, ...completedParents];
+    } else if (f.status === 'completed') list = list.filter(t => t.done);
     else if (f.status === 'overdue') list = list.filter(t => !t.done && t.dueDate && new Date(t.dueDate).getTime() < Date.now());
 
     if (f.type !== 'all') list = list.filter(t => t.type === f.type);
@@ -1282,6 +1287,20 @@ window.TabFlowTodo = (function() {
 
       const card = renderTodoItem(todo, i, container, false);
       wrapper.appendChild(card);
+
+      // If parent is done but has pending subtasks, show warning
+      if (todo.done && depth === 0) {
+        const pendingSubs = todoState.todos.filter(s => s.parentId === todo.id && !s.done);
+        if (pendingSubs.length > 0) {
+          const warn = document.createElement('div');
+          warn.className = 'td-subtask-warn-inline';
+          const zh = _state.settings.lang === 'zh';
+          warn.innerHTML = `⚠ ${zh ? `已完成但有 ${pendingSubs.length} 个子项未完成` : `${pendingSubs.length} subtasks incomplete`}`;
+          warn.style.paddingLeft = (depth * 24 + 28) + 'px';
+          wrapper.appendChild(warn);
+        }
+      }
+
       list.appendChild(wrapper);
     });
 

@@ -2104,6 +2104,7 @@ body::before {
 .td-subtask-progress svg{flex-shrink:0}
 .td-subtask-bar{width:48px;height:3px;border-radius:2px;background:var(--w-06);overflow:hidden}
 .td-subtask-bar-fill{height:100%;border-radius:2px;background:var(--accent);transition:width .4s ease}
+.td-subtask-warn-inline{padding:4px 8px;font-size:11px;color:#f59e0b;font-weight:500;border-radius:6px;margin:2px 0 4px;background:rgba(245,158,11,.06)}
 
 .td-actions{display:flex;gap:2px;opacity:0;transition:opacity .25s;flex-shrink:0}
 .td-card:hover .td-actions{opacity:1}
