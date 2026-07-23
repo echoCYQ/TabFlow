@@ -487,32 +487,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           config = { mode: 'pac_script', pacScript: { data: profile.pacScript || '' } };
         }
       } else if (profile.type === 'switch') {
-        // Smart mode: if all PROXY rules point to the same fixed server,
-        // use fixed_servers mode (more reliable than PAC) with DIRECT
-        // rules as bypassList. Only use PAC when multiple different
-        // proxy servers are involved.
+        // Smart mode: if all non-DIRECT rules point to the same proxy profile,
+        // use that profile directly (fixed_servers or pac_script) with DIRECT
+        // rules as bypass/exceptions. This avoids nesting PAC inside PAC.
         const rules = profile.rules || [];
-        const proxyRules = rules.filter(r => {
-          const pn = r.profileName;
-          if (!pn || pn === 'direct') return false;
-          const p = profiles.find(x => x.name === pn);
-          return p && p.type === 'fixed';
-        });
+        const nonDirectRules = rules.filter(r => r.profileName && r.profileName !== 'direct');
         const directPatterns = rules.filter(r => !r.profileName || r.profileName === 'direct')
           .map(r => r.condition).filter(Boolean);
-        const uniqueProxies = new Set(proxyRules.map(r => r.profileName));
+        const uniqueProfileNames = new Set(nonDirectRules.map(r => r.profileName));
 
-        if (uniqueProxies.size <= 1 && proxyRules.length > 0) {
-          // All proxy rules point to same server → use fixed_servers with bypass
-          const proxyName = [...uniqueProxies][0];
-          const fp = profiles.find(x => x.name === proxyName);
-          config = {
-            mode: 'fixed_servers',
-            rules: {
-              singleProxy: { scheme: fp.scheme || 'http', host: fp.host, port: parseInt(fp.port) },
-              bypassList: directPatterns.length ? directPatterns : ['localhost', '127.0.0.1']
+        if (uniqueProfileNames.size === 1 && nonDirectRules.length > 0) {
+          // All proxy rules point to the same profile → use it directly
+          const targetName = [...uniqueProfileNames][0];
+          const tp = profiles.find(x => x.name === targetName);
+          if (tp && tp.type === 'fixed') {
+            config = {
+              mode: 'fixed_servers',
+              rules: {
+                singleProxy: { scheme: tp.scheme || 'http', host: tp.host, port: parseInt(tp.port) },
+                bypassList: directPatterns.length ? directPatterns : ['localhost', '127.0.0.1']
+              }
+            };
+          } else if (tp && tp.type === 'pac') {
+            if (tp.pacUrl) {
+              config = { mode: 'pac_script', pacScript: { url: tp.pacUrl } };
+            } else {
+              config = { mode: 'pac_script', pacScript: { data: tp.pacScript || '' } };
             }
-          };
+          } else {
+            const pacScript = generateSwitchPac(profile, profiles);
+            config = { mode: 'pac_script', pacScript: { data: pacScript } };
+          }
         } else {
           // Multiple proxies or no proxy rules → use PAC
           const pacScript = generateSwitchPac(profile, profiles);
