@@ -220,3 +220,17 @@
 .tf-tab-item:nth-child(8){animation-delay:.16s!important}
 .tf-tab-item:nth-child(9){animation-delay:.18s!important}
 .tf-tab-item:nth-child(10){animation-delay:.2s!important}
+
+/* Bookmarks overlay (Alt+2) — reuses switcher styles */
+.tf-bm-panel{width:600px!important;max-width:90vw!important;height:70vh!important;max-height:600px!important}
+.tf-bm-count{padding:6px 20px!important;font-size:11px!important;color:var(--sw-text-dim,var(--rgba(255,255,255,.25)))!important;flex-shrink:0!important}
+.tf-bm-list{flex:1!important;overflow-y:auto!important;padding:4px 8px 12px!important}
+.tf-bm-list::-webkit-scrollbar{width:3px!important}
+.tf-bm-list::-webkit-scrollbar-thumb{background:var(--sw-scrollbar,rgba(139,92,246,.2))!important;border-radius:2px!important}
+.tf-bm-item{display:flex!important;align-items:center!important;gap:10px!important;padding:8px 12px!important;border-radius:8px!important;cursor:pointer!important;transition:all .2s ease!important;animation:tfTabIn .3s ease backwards!important}
+.tf-bm-item:hover{background:var(--sw-hover-bg,rgba(255,255,255,.05))!important;transform:translateX(3px)!important}
+.tf-bm-item.active{background:linear-gradient(90deg,var(--sw-accent-bg,rgba(139,92,246,.1)),transparent)!important;box-shadow:inset 3px 0 0 var(--sw-accent,#8b5cf6)!important}
+.tf-bm-fav{width:18px!important;height:18px!important;border-radius:4px!important;object-fit:contain!important;flex-shrink:0!important;background:var(--sw-hover-bg,rgba(255,255,255,.04))!important;padding:1px!important}
+.tf-bm-info{flex:1!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:1px!important}
+.tf-bm-title{font-size:12px!important;font-weight:500!important;color:var(--sw-text-soft,rgba(255,255,255,.85))!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.tf-bm-url{font-size:10px!important;color:var(--sw-text-dim,rgba(255,255,255,.25))!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}

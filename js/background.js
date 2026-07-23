@@ -29,7 +29,7 @@ chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
 chrome.commands.onCommand.addListener(command => {
   if (command === 'quick-switch') openSwitcher();
-  if (command === 'favorites') chrome.tabs.create({ url: 'newtab.html#bookmarks' });
+  if (command === 'favorites') openBookmarksOverlay();
   if (command === 'music') openMusicOverlay();
 });
 
@@ -120,6 +120,26 @@ async function openMusicOverlay() {
       func: () => { if (window.__tabflowMusic) window.__tabflowMusic(); }
     });
   } catch(e) { console.error('[TabFlow] Music overlay failed:', e); }
+}
+
+// ---- Bookmarks Overlay (Alt+2) ----
+async function openBookmarksOverlay() {
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!activeTab) return;
+  try {
+    await chrome.scripting.insertCSS({ target: { tabId: activeTab.id }, files: ['css/switcher-inject.css'] });
+    await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, files: ['js/bookmarks-overlay.js'] });
+    const tree = await chrome.bookmarks.getTree();
+    const settings = await chrome.storage.local.get('tabflow_settings').then(d => d.tabflow_settings || {});
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: (data) => { if (window.__tabflowBookmarks) window.__tabflowBookmarks(data); },
+      args: [{ tree, settings }]
+    });
+  } catch(e) {
+    console.error('[TabFlow] Bookmarks overlay failed:', e);
+    chrome.tabs.create({ url: 'newtab.html#bookmarks' });
+  }
 }
 
 // ---- Netease Music API helpers ----
