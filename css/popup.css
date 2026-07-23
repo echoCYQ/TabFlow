@@ -21,10 +21,12 @@ body{
 .popup-brand{display:flex;align-items:center;gap:10px}
 .popup-brand-text{font-size:1.2rem;font-weight:700;background:linear-gradient(135deg,#c4b5fd,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 
-/* Active proxy card */
+/* Info row: active proxy + current site side by side */
+.popup-info-row{
+  display:flex;gap:12px;margin:0 20px 12px;
+}
 .popup-active{
-  margin:0 20px 12px;
-  padding:16px 20px;
+  flex:1;padding:16px 20px;
   background:linear-gradient(135deg,rgba(139,92,246,.15),rgba(124,58,237,.08));
   border:1px solid rgba(139,92,246,.2);
   border-radius:14px;
@@ -59,8 +61,7 @@ body{
 
 /* Current site info card */
 .popup-current-site{
-  margin:0 20px 12px;
-  padding:14px 20px;
+  flex:1;padding:14px 20px;
   background:rgba(255,255,255,.04);
   border:1px solid rgba(255,255,255,.06);
   border-radius:12px;

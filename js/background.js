@@ -438,8 +438,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'saveProxyProfiles') {
-    chrome.storage.local.set({ tf_proxy_profiles: message.profiles });
-    sendResponse({ success: true });
+    chrome.storage.local.set({ tf_proxy_profiles: message.profiles }).then(() => {
+      sendResponse({ success: true });
+    });
+    return true;
   }
   if (message.action === 'setActiveProxy') {
     const profileId = message.profileId;
