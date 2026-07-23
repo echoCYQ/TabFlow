@@ -3054,7 +3054,7 @@ body::before {
 .proxy-save-btn:hover{filter:brightness(1.15)}
 
 /* Proxy Switch Rules */
-.proxy-rules-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px;max-height:500px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;padding-right:4px}
+.proxy-rules-list{display:flex;flex-direction:column;gap:12px;margin-bottom:12px;max-height:600px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;padding-right:4px}
 .proxy-rules-list::-webkit-scrollbar{width:5px}
 .proxy-rules-list::-webkit-scrollbar-track{background:transparent}
 .proxy-rules-list::-webkit-scrollbar-thumb{background:var(--accent);border-radius:10px}

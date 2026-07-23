@@ -128,7 +128,18 @@ function generateSwitchPac(switchProfile, allProfiles) {
   }
   const rules = switchProfile.rules || [];
   const defaultProxy = resolveProxy(switchProfile.defaultProfile);
-  let conditions = rules.map(r => {
+  // Sort rules: PROXY rules first (so they take precedence over DIRECT),
+  // then by pattern specificity (longer = more specific = higher priority)
+  const sortedRules = [...rules].sort((a, b) => {
+    const aProxy = resolveProxy(a.profileName);
+    const bProxy = resolveProxy(b.profileName);
+    const aDirect = aProxy === 'DIRECT';
+    const bDirect = bProxy === 'DIRECT';
+    if (aDirect !== bDirect) return aDirect ? 1 : -1; // PROXY first
+    // Longer condition = more specific = first
+    return (b.condition || '').length - (a.condition || '').length;
+  });
+  let conditions = sortedRules.map(r => {
     const pattern = r.condition || '';
     const proxy = resolveProxy(r.profileName);
     // Build a domain suffix for dnsDomainIs: *.example.com -> .example.com

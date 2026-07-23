@@ -105,55 +105,50 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // Search all switch profiles for matching rules
-    let matchedSwitch = null;
-    let matchedRule = null;
-    let foundInOtherProfile = false;
+    // Search all switch profiles for matching rules — collect ALL matches
+    const allMatches = [];
     for (const sw of switchProfiles) {
       const rules = sw.rules || [];
       for (const r of rules) {
         const cond = r.condition || '';
         const domain = cond.replace(/^\*\./, '.');
         if (_host.endsWith(domain) || _host.indexOf(cond.replace(/^\*/, '').replace(/\*$/, '')) >= 0) {
-          matchedSwitch = sw; matchedRule = r;
-          foundInOtherProfile = (sw.id !== _activeId);
-          break;
+          const targetProxy = _profiles.find(p => p.name === r.profileName);
+          const proxyDetail = targetProxy && targetProxy.type === 'fixed'
+            ? ` (${targetProxy.scheme || 'http'}://${targetProxy.host}:${targetProxy.port})`
+            : '';
+          allMatches.push({ sw, rule: r, targetProxy, proxyDetail, isActive: sw.id === _activeId });
         }
       }
-      if (matchedSwitch) break;
     }
 
-    if (matchedRule) {
-      siteMatchInfo.style.display = 'flex';
-      siteMatchInfo.className = 'popup-site-match-info matched';
-
-      // Find the actual proxy profile that the rule points to
-      const targetProxy = _profiles.find(p => p.name === matchedRule.profileName);
-      const proxyDetail = targetProxy && targetProxy.type === 'fixed'
-        ? ` (${targetProxy.scheme || 'http'}://${targetProxy.host}:${targetProxy.port})`
-        : '';
-
-      if (foundInOtherProfile) {
-        // Found in another switch profile — show info + switch button
-        siteMatchInfo.className = 'popup-site-match-info not-matched';
-        siteMatchInfo.innerHTML = `
-          <div style="flex:1">
-            <div>已在其他配置中找到规则：</div>
-            <div style="margin:4px 0"><span style="font-family:monospace;color:#a78bfa">${matchedRule.condition}</span> → <span style="color:#a78bfa">${matchedRule.profileName}${proxyDetail}</span></div>
-            <div style="font-size:.78rem;color:rgba(255,255,255,.5)">配置：${escHtml(matchedSwitch.name)}</div>
+    if (allMatches.length > 0) {
+      siteMatchInfo.style.display = 'block';
+      let html = '';
+      allMatches.forEach((m, idx) => {
+        const cls = m.isActive ? 'matched' : 'not-matched';
+        const status = m.isActive ? '✓ 当前生效' : `<button class="popup-switch-to-btn" data-swid="${m.sw.id}" style="padding:3px 10px;border-radius:6px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.1);color:#a78bfa;cursor:pointer;font-size:.72rem;font-weight:600;transition:all .2s;margin-left:6px">切换</button>`;
+        html += `<div class="popup-match-item ${cls}" style="padding:6px 0;${idx < allMatches.length-1 ? 'border-bottom:1px solid rgba(255,255,255,.04)' : ''}">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <span style="font-family:monospace;color:#a78bfa">${m.rule.condition}</span>
+              → <span style="color:#a78bfa">${m.rule.profileName}${m.proxyDetail}</span>
+            </div>
+            ${status}
           </div>
-          <button class="popup-switch-to-btn" id="switchToMatched" style="flex-shrink:0;padding:6px 14px;border-radius:8px;border:1px solid rgba(139,92,246,.3);background:rgba(139,92,246,.1);color:#a78bfa;cursor:pointer;font-size:.78rem;font-weight:600;transition:all .2s">切换</button>
-        `;
-        addSection.style.display = 'none';
-        document.getElementById('switchToMatched').onclick = async () => {
-          await msg({ action: 'setActiveProxy', profileId: matchedSwitch.id });
+          <div style="font-size:.72rem;color:rgba(255,255,255,.4);margin-top:2px">配置：${escHtml(m.sw.name)}</div>
+        </div>`;
+      });
+      siteMatchInfo.className = 'popup-site-match-info matched';
+      siteMatchInfo.innerHTML = html;
+      addSection.style.display = 'none';
+      // Wire switch buttons
+      siteMatchInfo.querySelectorAll('.popup-switch-to-btn').forEach(btn => {
+        btn.onclick = async () => {
+          await msg({ action: 'setActiveProxy', profileId: btn.dataset.swid });
           loadProfiles();
         };
-      } else {
-        // Found in active profile
-        siteMatchInfo.innerHTML = `✓ 已匹配 — <span style="font-family:monospace;color:#a78bfa;margin:0 4px">${matchedRule.condition}</span> → <span style="color:#a78bfa;margin-left:4px">${matchedRule.profileName}${proxyDetail}</span>`;
-        addSection.style.display = 'none';
-      }
+      });
     } else {
       siteMatchInfo.style.display = 'flex';
       siteMatchInfo.className = 'popup-site-match-info not-matched';
