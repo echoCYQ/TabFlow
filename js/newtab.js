@@ -1651,7 +1651,20 @@ document.addEventListener('DOMContentLoaded', () => {
             <textarea class="proxy-textarea proxy-pac-script" id="peditPacScript" placeholder="function FindProxyForURL(url, host) {&#10;  return 'PROXY 127.0.0.1:1080';&#10;}">${esc(p.pacScript||'')}</textarea>
           </div>
         `;
-        right.innerHTML='';
+        // Right column: PAC preview with syntax highlighting
+        const pacCode = p.pacScript || '// 在左侧输入 PAC 脚本';
+        right.innerHTML = `
+          <div class="proxy-editor-right-title">PAC 脚本预览</div>
+          <div class="proxy-pac-preview" id="peditPacPreview">${highlightPac(pacCode)}</div>
+        `;
+        const pacInput = fields.querySelector('#peditPacScript');
+        if (pacInput) {
+          pacInput.addEventListener('input', () => {
+            const code = pacInput.value || '';
+            const previewEl = right.querySelector('#peditPacPreview');
+            if (previewEl) previewEl.innerHTML = highlightPac(code);
+          });
+        }
       } else {
         const profileOptions=allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
         const existingRules=p.rules||[];
