@@ -81,16 +81,32 @@ window.__tabflowMusic = function() {
   function fmtTime(s) { if (!s || isNaN(s)) return '0:00'; const m = Math.floor(s/60); const sec = Math.floor(s%60); return m+':'+String(sec).padStart(2,'0'); }
 
   async function checkLogin() {
-    const res = await msg({ action: 'neteaseLoginStatus' });
-    if (res?.loggedIn) {
-      root.querySelector('#musicLoginBtn').style.display = 'none';
-      const name = res.profile?.userName || res.profile?.nickname || '网易云用户';
-      root.querySelector('#musicUsername').textContent = name;
-      if (res.profile?.userId) loadPlaylists(res.profile.userId);
-      return true;
-    } else {
-      root.querySelector('#musicLoginBtn').style.display = 'block';
-      root.querySelector('#musicUsername').textContent = '未登录';
+    const userEl = root.querySelector('#musicUsername');
+    const loginBtn = root.querySelector('#musicLoginBtn');
+    const listEl = root.querySelector('#musicPlaylistList');
+    userEl.textContent = '检查登录状态...';
+    listEl.innerHTML = '<div class="tf-music-loading">检查登录状态...</div>';
+    try {
+      const res = await msg({ action: 'neteaseLoginStatus' });
+      if (res?.loggedIn) {
+        loginBtn.style.display = 'none';
+        const name = res.profile?.userName || res.profile?.nickname || '网易云用户';
+        userEl.textContent = name;
+        if (res.profile?.userId) loadPlaylists(res.profile.userId);
+        else if (res.profile?.account?.id) loadPlaylists(res.profile.account.id);
+        else { listEl.innerHTML = '<div style="padding:20px;text-align:center;color:rgba(255,255,255,.4);font-size:.78rem">获取用户ID失败，请重新登录</div>'; loginBtn.style.display = 'block'; }
+        return true;
+      } else {
+        userEl.textContent = '未登录';
+        loginBtn.style.display = 'block';
+        loginBtn.textContent = '登录网易云';
+        listEl.innerHTML = '<div style="padding:30px 20px;text-align:center;color:rgba(255,255,255,.4);font-size:.82rem;line-height:1.6">请先登录网易云账号<br/>点击下方「登录网易云」按钮</div>';
+        return false;
+      }
+    } catch(e) {
+      userEl.textContent = '检查失败';
+      loginBtn.style.display = 'block';
+      listEl.innerHTML = '<div style="padding:20px;text-align:center;color:rgba(255,255,255,.3);font-size:.78rem">网络错误: ' + (e.message||'') + '</div>';
       return false;
     }
   }

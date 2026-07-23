@@ -29,7 +29,7 @@ chrome.tabs.onRemoved.addListener(id => { delete tabThumbnails[id]; });
 
 chrome.commands.onCommand.addListener(command => {
   if (command === 'quick-switch') openSwitcher();
-  if (command === 'favorites') chrome.tabs.create({ url: 'newtab.html#favorites' });
+  if (command === 'favorites') chrome.tabs.create({ url: 'newtab.html#bookmarks' });
   if (command === 'music') openMusicOverlay();
 });
 
@@ -124,17 +124,26 @@ async function openMusicOverlay() {
 
 // ---- Netease Music API helpers ----
 async function getNeteaseCookie() {
-  const cookies = await chrome.cookies.getAll({ domain: '.music.163.com' });
+  const cookies = await chrome.cookies.getAll({ domain: 'music.163.com' });
   const cookieStr = cookies.map(c => `${c.name}=${c.value}`).join('; ');
-  const hasLogin = cookies.some(c => c.name === 'MUSIC_U');
-  return { cookieStr, hasLogin };
+  const musicU = cookies.find(c => c.name === 'MUSIC_U');
+  return { cookieStr, hasLogin: !!musicU, musicU: musicU?.value };
 }
 
-async function neteaseApi(url, cookieStr) {
-  const res = await fetch(url, {
-    headers: { 'Cookie': cookieStr, 'Referer': 'https://music.163.com', 'User-Agent': 'Mozilla/5.0' }
-  });
-  return res.json();
+async function neteaseApi(url, cookieStr, method='GET', body=null) {
+  const opts = {
+    method,
+    headers: {
+      'Cookie': cookieStr,
+      'Referer': 'https://music.163.com',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      'Content-Type': 'application/x-www-form-urlencoded'
+    }
+  };
+  if (body) opts.body = body;
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  try { return JSON.parse(text); } catch(e) { console.error('[TabFlow] Netease API parse error:', text.slice(0,200)); return null; }
 }
 
 function generateSwitchPac(switchProfile, allProfiles) {
@@ -670,62 +679,74 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // ---- Netease Music handlers ----
   if (message.action === 'neteaseLoginStatus') {
-    getNeteaseCookie().then(({ cookieStr, hasLogin }) => {
+    getNeteaseCookie().then(({ cookieStr, hasLogin, musicU }) => {
+      console.log('[TabFlow] Netease cookie check:', hasLogin, 'MUSIC_U:', musicU ? 'present' : 'missing');
       if (!hasLogin) { sendResponse({ loggedIn: false }); return; }
-      // Verify cookie by fetching user info
-      neteaseApi('https://music.163.com/api/nuser/account/get', cookieStr).then(data => {
-        sendResponse({ loggedIn: true, profile: data?.account || null, cookieStr });
-      }).catch(() => sendResponse({ loggedIn: false }));
+      neteaseApi('https://music.163.com/api/w/nuser/account/get', cookieStr).then(data => {
+        console.log('[TabFlow] Netease account:', data?.account?.userName || data?.profile?.nickname || 'unknown');
+        const account = data?.account;
+        const profile = data?.profile;
+        if (account || profile) {
+          sendResponse({ loggedIn: true, profile: { ...account, ...profile } });
+        } else {
+          sendResponse({ loggedIn: true, profile: { userId: 0, nickname: '网易云用户' } });
+        }
+      }).catch(e => {
+        console.error('[TabFlow] Netease login check failed:', e);
+        sendResponse({ loggedIn: false, error: e.message });
+      });
     });
     return true;
   }
   if (message.action === 'neteaseUserPlaylists') {
     getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/user/playlist/?uid=' + message.uid + '&limit=100', cookieStr).then(data => {
+      neteaseApi('https://music.163.com/api/user/playlist/?uid=' + message.uid + '&limit=100&offset=0', cookieStr).then(data => {
+        console.log('[TabFlow] Netease playlists:', data?.playlist?.length || 0);
         sendResponse({ data: data?.playlist || [] });
-      }).catch(e => sendResponse({ data: [], error: e.message }));
+      }).catch(e => { console.error('[TabFlow] Netease playlists failed:', e); sendResponse({ data: [], error: e.message }); });
     });
     return true;
   }
   if (message.action === 'neteasePlaylistDetail') {
     getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/playlist/detail?id=' + message.id, cookieStr).then(data => {
-        sendResponse({ data: data?.result || data?.playlist || null });
-      }).catch(e => sendResponse({ data: null, error: e.message }));
+      neteaseApi('https://music.163.com/api/v6/playlist/detail?id=' + message.id + '&n=1000', cookieStr).then(data => {
+        const songs = data?.playlist?.tracks || data?.result?.tracks || [];
+        console.log('[TabFlow] Netease playlist songs:', songs.length);
+        sendResponse({ data: { tracks: songs, playlist: data?.playlist } });
+      }).catch(e => { console.error('[TabFlow] Netease playlist detail failed:', e); sendResponse({ data: null, error: e.message }); });
     });
     return true;
   }
   if (message.action === 'neteaseSongUrl') {
     getNeteaseCookie().then(({ cookieStr }) => {
-      fetch('https://music.163.com/api/song/enhance/player/url?songs=' + message.id + '&br=320000', {
-        headers: { 'Cookie': cookieStr, 'Referer': 'https://music.163.com' }
-      }).then(r => r.json()).then(data => {
+      neteaseApi('https://music.163.com/api/song/enhance/player/url/v1?ids=[' + message.id + ']&level=standard&encodeType=mp3', cookieStr).then(data => {
         const url = data?.data?.[0]?.url;
+        console.log('[TabFlow] Netease song url:', message.id, url ? 'found' : 'missing');
         sendResponse({ url });
-      }).catch(e => sendResponse({ url: null, error: e.message }));
+      }).catch(e => { console.error('[TabFlow] Netease song url failed:', e); sendResponse({ url: null, error: e.message }); });
     });
     return true;
   }
   if (message.action === 'neteaseSongLyric') {
     getNeteaseCookie().then(({ cookieStr }) => {
-      neteaseApi('https://music.163.com/api/song/lyric?id=' + message.id + '&lv=1&kv=1', cookieStr).then(data => {
+      neteaseApi('https://music.163.com/api/song/lyric?id=' + message.id + '&lv=1&kv=1&tv=-1', cookieStr).then(data => {
         sendResponse({ lyric: data?.lrc?.lyric || '' });
-      }).catch(e => sendResponse({ lyric: '', error: e.message }));
+      }).catch(e => { sendResponse({ lyric: '', error: e.message }); });
     });
     return true;
   }
   if (message.action === 'neteaseSearch') {
     getNeteaseCookie().then(({ cookieStr }) => {
-      fetch('https://music.163.com/api/search/get?s=' + encodeURIComponent(message.keyword) + '&type=1&limit=30', {
-        headers: { 'Cookie': cookieStr, 'Referer': 'https://music.163.com' }
-      }).then(r => r.json()).then(data => {
+      const body = 's=' + encodeURIComponent(message.keyword) + '&type=1&limit=30&offset=0';
+      neteaseApi('https://music.163.com/api/search/get', cookieStr, 'POST', body).then(data => {
+        console.log('[TabFlow] Netease search results:', data?.result?.songs?.length || 0);
         sendResponse({ data: data?.result?.songs || [] });
-      }).catch(e => sendResponse({ data: [], error: e.message }));
+      }).catch(e => { sendResponse({ data: [], error: e.message }); });
     });
     return true;
   }
   if (message.action === 'neteaseLogout') {
-    chrome.cookies.getAll({ domain: '.music.163.com' }).then(cookies => {
+    chrome.cookies.getAll({ domain: 'music.163.com' }).then(cookies => {
       cookies.forEach(c => chrome.cookies.remove({ url: 'https://music.163.com' + c.path, name: c.name }));
       sendResponse({ success: true });
     });
