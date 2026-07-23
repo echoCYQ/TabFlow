@@ -1477,12 +1477,12 @@ document.addEventListener('DOMContentLoaded', () => {
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2M10 3v10M7 10l3 3 3-3"/></svg>
             导入SwitchyOmega
           </button>
-          <button class="proxy-btn proxy-add-btn" id="proxyAddBtn">
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4v12M4 10h12"/></svg>
-            添加配置
-          </button>
         </div>
       </div>
+      <button class="proxy-btn proxy-add-btn-big" id="proxyAddBtn">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4v12M4 10h12"/></svg>
+        添加代理配置
+      </button>
       <div class="proxy-status-bar" id="proxyStatusBar">
         <div class="proxy-status-dot" style="background:${activeProfile?activeProfile.color:'#64748b'}"></div>
         <span class="proxy-status-name">${activeProfile?activeProfile.name:'直连 (无代理)'}</span>
@@ -1742,7 +1742,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if(isEdit){
         newProfiles=allProfiles.map(x=>x.id===p.id?newProfile:x);
       } else {
-        newProfiles=[...allProfiles,newProfile];
+        newProfiles=[newProfile,...allProfiles];
       }
       await msg({action:'saveProxyProfiles',profiles:newProfiles});
       closeEditor();
