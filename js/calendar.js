@@ -515,6 +515,13 @@ window.TabFlowCalendar = (function() {
   }
 
   // ---- Month View ----
+  function evColorWithOpacity(ev) {
+    const opacity = ev.opacity != null ? ev.opacity : 100;
+    if (opacity >= 100) return ev.color;
+    const hex = Math.round(opacity * 2.55).toString(16).padStart(2, '0');
+    return ev.color + hex;
+  }
+
   function isMultiDayAllDay(ev) {
     if (!ev.allDay) return false;
     const evEnd = ev.end || (ev.start + 1);
@@ -621,7 +628,7 @@ window.TabFlowCalendar = (function() {
           used++;
         });
         locals.slice(0, Math.max(0, 3 - used)).forEach(ev => {
-          html += `<div class="cal-event-chip cal-local-chip" data-local-id="${ev.localId || ev.id}" style="background:${ev.color}">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-event-chip cal-local-chip" data-local-id="${ev.localId || ev.id}" style="background:${evColorWithOpacity(ev)}">${_esc(ev.title)}</div>`;
           used++;
         });
         todos.slice(0, Math.max(0, 3 - used)).forEach(todo => {
@@ -1188,6 +1195,11 @@ window.TabFlowCalendar = (function() {
         <div class="cal-ev-form-group">
           <label class="cal-ev-label">${zhLang?'颜色':'Color'}</label>
           <div class="cal-sub-colors" id="calEvColors"></div>
+          <div class="cal-ev-opacity-row">
+            <label class="cal-ev-label" style="margin-bottom:0">${zhLang?'透明度':'Opacity'}</label>
+            <input type="range" class="cal-ev-opacity" id="calEvOpacity" min="20" max="100" value="${isEdit && event.opacity ? event.opacity : 100}" />
+            <span class="cal-ev-opacity-val" id="calEvOpacityVal">${isEdit && event.opacity ? event.opacity : 100}%</span>
+          </div>
         </div>
         <div class="cal-ev-form-group">
           <label class="cal-ev-label">${zhLang?'备注':'Notes'}</label>
@@ -1226,6 +1238,14 @@ window.TabFlowCalendar = (function() {
         data.color = c;
       });
       colorsEl.appendChild(dot);
+    });
+
+    const opacitySlider = overlay.querySelector('#calEvOpacity');
+    const opacityVal = overlay.querySelector('#calEvOpacityVal');
+    data.opacity = isEdit && event.opacity ? event.opacity : 100;
+    opacitySlider.addEventListener('input', () => {
+      data.opacity = +opacitySlider.value;
+      opacityVal.textContent = data.opacity + '%';
     });
 
     // Repeat type + custom fields
@@ -1456,10 +1476,10 @@ window.TabFlowCalendar = (function() {
         const idx = calState.localEvents.findIndex(e => e.id === event.id);
         if (idx === -1) { closeModal(); return; }
         saved = calState.localEvents[idx];
-        Object.assign(saved, { title, description, start: startTs, end: endTs, allDay: allDayCb.checked, color: data.color, repeat: newRepeat, remindBefore, updatedAt: nowTs });
+        Object.assign(saved, { title, description, start: startTs, end: endTs, allDay: allDayCb.checked, color: data.color, opacity: data.opacity, repeat: newRepeat, remindBefore, updatedAt: nowTs });
       } else {
         saved = { id: 'ev_' + nowTs.toString(36) + Math.random().toString(36).slice(2,6), title, description,
-          start: startTs, end: endTs, allDay: allDayCb.checked, color: data.color, repeat: newRepeat, remindBefore,
+          start: startTs, end: endTs, allDay: allDayCb.checked, color: data.color, opacity: data.opacity, repeat: newRepeat, remindBefore,
           nextRemindAt: null, createdAt: nowTs, updatedAt: nowTs };
         calState.localEvents.push(saved);
       }
@@ -1902,7 +1922,7 @@ window.TabFlowCalendar = (function() {
           used++;
         });
         locals.slice(0, Math.max(0, 2 - used)).forEach(ev => {
-          html += `<div class="cal-home-chip" style="background:${ev.color}">${_esc(ev.title)}</div>`;
+          html += `<div class="cal-home-chip" style="background:${evColorWithOpacity(ev)}">${_esc(ev.title)}</div>`;
           used++;
         });
         todos.slice(0, Math.max(0, 2 - used)).forEach(todo => {
