@@ -192,3 +192,13 @@ body{
 .popup-item:nth-child(8){animation-delay:.28s}
 .popup-item:nth-child(9){animation-delay:.32s}
 .popup-item:nth-child(10){animation-delay:.36s}
+
+/* Toast */
+.popup-toast{
+  position:fixed;bottom:16px;left:50%;transform:translateX(-50%) translateY(20px);
+  padding:10px 20px;border-radius:12px;font-size:.82rem;font-weight:500;
+  background:rgba(139,92,246,.9);color:#fff;z-index:999;
+  opacity:0;transition:all .25s cubic-bezier(.22,1,.36,1);
+  backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.2);
+}
+.popup-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
