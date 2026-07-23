@@ -1646,24 +1646,13 @@ document.addEventListener('DOMContentLoaded', () => {
             <label>PAC 文件 URL</label>
             <input type="text" class="proxy-input" id="peditPacUrl" value="${esc(p.pacUrl||'')}" placeholder="https://example.com/proxy.pac" />
           </div>
-          <div class="proxy-field">
-            <label>或内联 PAC 脚本</label>
-            <textarea class="proxy-textarea" id="peditPacScript" style="min-height:80px" placeholder="function FindProxyForURL(url, host) {&#10;  return 'PROXY 127.0.0.1:1080';&#10;}">${esc(p.pacScript||'')}</textarea>
-          </div>
+          <input type="hidden" id="peditPacScript" value="${esc(p.pacScript||'')}" />
         `;
-        const displayCode = p.pacScript || (p.pacUrl ? '// PAC URL: ' + p.pacUrl + '\n// Chrome will fetch PAC from this URL' : '// Enter PAC script on the left');
+        const displayCode = p.pacScript || (p.pacUrl ? '// PAC URL: ' + p.pacUrl + '\n// Chrome fetches PAC from this URL' : '// No PAC configured');
         right.innerHTML = `
           <div class="proxy-editor-right-title">PAC Preview</div>
           <div class="proxy-pac-preview" id="peditPacPreview">${highlightPac(displayCode)}</div>
         `;
-        const pacInput = fields.querySelector('#peditPacScript');
-        if (pacInput) {
-          pacInput.addEventListener('input', () => {
-            const code = pacInput.value || '';
-            const previewEl = right.querySelector('#peditPacPreview');
-            if (previewEl) previewEl.innerHTML = code ? highlightPac(code) : highlightPac('// Enter PAC script on the left');
-          });
-        }
       } else {
         const profileOptions=allProfiles.filter(x=>x.type!=='switch').map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
         const existingRules=p.rules||[];

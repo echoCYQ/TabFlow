@@ -519,6 +519,7 @@ window.TabFlowCalendar = (function() {
   function evColorWithOpacity(ev) {
     const opacity = ev.opacity != null ? ev.opacity : 100;
     if (opacity >= 100) return ev.color;
+    if (opacity <= 0) return 'transparent';
     const hex = Math.round(opacity * 2.55).toString(16).padStart(2, '0');
     return ev.color + hex;
   }
@@ -1198,7 +1199,7 @@ window.TabFlowCalendar = (function() {
           <div class="cal-sub-colors" id="calEvColors"></div>
           <div class="cal-ev-opacity-row">
             <label class="cal-ev-label" style="margin-bottom:0">${zhLang?'透明度':'Opacity'}</label>
-            <input type="range" class="cal-ev-opacity" id="calEvOpacity" min="20" max="100" value="${isEdit && event.opacity ? event.opacity : 100}" />
+            <input type="range" class="cal-ev-opacity" id="calEvOpacity" min="0" max="100" value="${isEdit && event.opacity != null ? event.opacity : 100}" />
             <span class="cal-ev-opacity-val" id="calEvOpacityVal">${isEdit && event.opacity ? event.opacity : 100}%</span>
             <span class="cal-ev-opacity-preview" id="calEvOpacityPreview" style="background:${data.color}"></span>
           </div>
@@ -1698,7 +1699,7 @@ window.TabFlowCalendar = (function() {
     html += '</div>';
     html += `<div class="cal-ev-opacity-row">
       <label class="cal-ev-label" style="margin-bottom:0">${zh()?'透明度':'Opacity'}</label>
-      <input type="range" class="cal-ev-opacity" id="calSubOpacity" min="20" max="100" value="70" />
+      <input type="range" class="cal-ev-opacity" id="calSubOpacity" min="0" max="100" value="70" />
       <span class="cal-ev-opacity-val" id="calSubOpacityVal">70%</span>
       <span class="cal-ev-opacity-preview" id="calSubOpacityPreview" style="background:${COLORS[0]}b3"></span>
     </div>`;

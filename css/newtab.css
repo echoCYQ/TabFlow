@@ -3460,10 +3460,14 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .cal-sub-input.td-error{border-color:#ef4444;box-shadow:0 0 16px rgba(239,68,68,.2)}
 .cal-ev-hide-time > *:nth-last-child(-n+3){display:none}
 .cal-ev-opacity-row{display:flex;align-items:center;gap:10px;margin-top:8px}
-.cal-ev-opacity{flex:1;height:4px;-webkit-appearance:none;appearance:none;background:var(--w-1);border-radius:2px;outline:none;cursor:pointer}
-.cal-ev-opacity::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 1px 4px var(--accent-glow)}
-.cal-ev-opacity-val{font-size:11px;color:var(--text-muted);min-width:32px;text-align:right}
-.cal-ev-opacity-preview{display:inline-block;width:40px;height:16px;border-radius:4px;flex-shrink:0;transition:background .15s;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.cal-ev-opacity{flex:1;height:6px;-webkit-appearance:none;appearance:none;background:linear-gradient(90deg,var(--w-04),var(--accent));border-radius:3px;outline:none;cursor:pointer;transition:height .2s}
+.cal-ev-opacity:hover{height:8px}
+.cal-ev-opacity::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 2px 8px var(--accent-glow);transition:transform .15s cubic-bezier(.22,1,.36,1);border:2px solid var(--bg-secondary)}
+.cal-ev-opacity::-webkit-slider-thumb:hover{transform:scale(1.25)}
+.cal-ev-opacity::-webkit-slider-thumb:active{transform:scale(1.4)}
+.cal-ev-opacity::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg-secondary);box-shadow:0 2px 8px var(--accent-glow)}
+.cal-ev-opacity-val{font-size:12px;color:var(--text-secondary);min-width:38px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;transition:color .15s}
+.cal-ev-opacity-preview{display:inline-block;width:48px;height:20px;border-radius:5px;flex-shrink:0;transition:background .2s cubic-bezier(.22,1,.36,1),opacity .2s;box-shadow:0 1px 4px rgba(0,0,0,.12);border:1px solid var(--w-06)}
 
 /* Local event chip/detail affordances */
 .cal-local-chip{cursor:pointer}
