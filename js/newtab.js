@@ -408,20 +408,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape'){
-        const proxyEditor=document.querySelector('.proxy-editor-overlay');
-        if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);return}
-        const todoModal=document.querySelector('.td-modal-overlay');
-        if(todoModal){const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click();return}
+        let closed=false;
+        // 一次关掉所有浮层，而不是一层层退
         const lightbox=document.querySelector('.td-lightbox-overlay');
-        if(lightbox){lightbox.remove();return}
+        if(lightbox){lightbox.remove();closed=true}
         const drill=document.querySelector('.td-drill-overlay');
-        if(drill){drill.remove();return}
+        if(drill){drill.remove();closed=true}
+        const todoModal=document.querySelector('.td-modal-overlay');
+        if(todoModal){
+          if(typeof todoModal._forceClose==='function')todoModal._forceClose();
+          else{const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click()}
+          closed=true;
+        }
+        const proxyEditor=document.querySelector('.proxy-editor-overlay');
+        if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);closed=true}
         const timePopup=document.getElementById('time-popup-overlay');
-        if(timePopup){closeTimePopup(timePopup);return}
+        if(timePopup){closeTimePopup(timePopup);closed=true}
         const wxPopup=document.querySelector('.wx-popup-overlay');
-        if(wxPopup){closeWxPopup(wxPopup);return}
+        if(wxPopup){closeWxPopup(wxPopup);closed=true}
         const settings=$('settingsOverlay');
-        if(settings&&settings.classList.contains('open')){closeSettings();return}
+        if(settings&&settings.classList.contains('open')){closeSettings();closed=true}
+        if(closed){e.preventDefault();e.stopPropagation();return}
       }
       if(e.ctrlKey&&e.key==='n'&&state.view==='todo'){
         e.preventDefault();
@@ -2154,6 +2161,10 @@ document.addEventListener('DOMContentLoaded', () => {
     whiteRainbow:{overlayBg:'rgba(0,0,0,.3)',panelBg1:'rgba(255,255,255,.98)',panelBg2:'rgba(250,250,250,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#8b5cf6',accentLight:'#a78bfa',pink:'#ec4899',accentGlow:'rgba(139,92,246,.08)',accentBg:'rgba(139,92,246,.04)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(139,92,246,.2)'},
     pureBlack:{overlayBg:'rgba(0,0,0,.6)',panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',border:'rgba(255,255,255,.12)',borderSoft:'rgba(255,255,255,.06)',accent:'#ffffff',accentLight:'#e0e0e0',pink:'#cccccc',accentGlow:'rgba(255,255,255,.08)',accentBg:'rgba(255,255,255,.04)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.7)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(255,255,255,.15)'},
     blackRainbow:{overlayBg:'rgba(0,0,0,.6)',panelBg1:'rgba(10,10,10,.97)',panelBg2:'rgba(0,0,0,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#a78bfa',accentLight:'#c4b5fd',pink:'#f472b6',accentGlow:'rgba(167,139,250,.12)',accentBg:'rgba(167,139,250,.06)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.7)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(167,139,250,.2)'},
+    nord:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(59,66,82,.97)',panelBg2:'rgba(46,52,64,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#88c0d0',accentLight:'#8fbcbb',pink:'#b48ead',accentGlow:'rgba(136,192,208,.18)',accentBg:'rgba(136,192,208,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,255,255,.9)',textSoft:'rgba(255,255,255,.75)',textDim:'rgba(255,255,255,.25)',textFaint:'rgba(255,255,255,.15)',scrollbar:'rgba(136,192,208,.25)'},
+    catppuccin:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(24,24,37,.97)',panelBg2:'rgba(30,30,46,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#cba6f7',accentLight:'#b4befe',pink:'#f5c2e7',accentGlow:'rgba(203,166,247,.18)',accentBg:'rgba(203,166,247,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(205,214,244,.9)',textSoft:'rgba(205,214,244,.75)',textDim:'rgba(205,214,244,.25)',textFaint:'rgba(205,214,244,.15)',scrollbar:'rgba(203,166,247,.25)'},
+    sunset:{overlayBg:'rgba(0,0,0,.55)',panelBg1:'rgba(45,29,22,.97)',panelBg2:'rgba(28,19,16,.97)',border:'rgba(255,255,255,.08)',borderSoft:'rgba(255,255,255,.05)',accent:'#fb923c',accentLight:'#fdba74',pink:'#f43f5e',accentGlow:'rgba(251,146,60,.18)',accentBg:'rgba(251,146,60,.1)',hoverBg:'rgba(255,255,255,.05)',text:'rgba(255,232,214,.9)',textSoft:'rgba(255,232,214,.75)',textDim:'rgba(255,232,214,.25)',textFaint:'rgba(255,232,214,.15)',scrollbar:'rgba(251,146,60,.25)'},
+    peach:{overlayBg:'rgba(0,0,0,.35)',panelBg1:'rgba(255,253,251,.98)',panelBg2:'rgba(255,243,236,.98)',border:'rgba(0,0,0,.08)',borderSoft:'rgba(0,0,0,.05)',accent:'#ff8a65',accentLight:'#ffab91',pink:'#fb7185',accentGlow:'rgba(255,138,101,.12)',accentBg:'rgba(255,138,101,.08)',hoverBg:'rgba(0,0,0,.04)',text:'rgba(0,0,0,.85)',textSoft:'rgba(0,0,0,.68)',textDim:'rgba(0,0,0,.4)',textFaint:'rgba(0,0,0,.25)',scrollbar:'rgba(255,138,101,.3)'},
   };
   function applySwitcherTheme(root, themeName) {
     const colors = SWITCHER_THEME_COLORS[themeName] || SWITCHER_THEME_COLORS.violet;

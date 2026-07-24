@@ -677,6 +677,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
         iconUrl: chrome.runtime.getURL('icons/icon128.png'),
         title: 'TabFlow - 待办提醒',
         message: todo.title + (priorityLabel ? ' [' + priorityLabel + ']' : '') + dueInfo,
+        buttons: [{ title: '✓ 标记完成' }, { title: '查看待办' }],
         priority: 2,
         requireInteraction: true
       }, (notifId) => {
@@ -730,6 +731,8 @@ chrome.notifications.onButtonClicked.addListener((notifId, btnIdx) => {
         chrome.storage.local.set({ tf_todos_v2: todos });
       }
     });
+  } else if (btnIdx === 1) {
+    chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html#todo') });
   }
   chrome.notifications.clear(notifId);
 });
