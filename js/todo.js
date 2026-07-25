@@ -61,6 +61,24 @@ window.TabFlowTodo = (function() {
     return todoState.todos.filter(t => t.parentId === parentId);
   }
 
+  // A "reminder parent": a completed top-level task that still has pending subtasks.
+  // Reminder parents always sink below real pending todos in every view (list / kanban / home widget).
+  function isReminderParent(t) {
+    return !t.parentId && t.done && todoState.todos.some(s => s.parentId === t.id && !s.done);
+  }
+
+  // Shared header for the subtask reminder section (used by list & kanban views).
+  function createReminderSectionHeader(count) {
+    const zh = _state.settings.lang === 'zh';
+    const header = document.createElement('div');
+    header.className = 'td-reminder-section-title';
+    const icon = document.createElement('span'); icon.className = 'td-reminder-section-icon'; icon.textContent = '⚠';
+    const label = document.createElement('span'); label.textContent = zh ? '子项待处理提醒' : 'Subtask Reminders';
+    const badge = document.createElement('span'); badge.className = 'td-reminder-section-count'; badge.textContent = count;
+    header.appendChild(icon); header.appendChild(label); header.appendChild(badge);
+    return header;
+  }
+
   function getRepeatLabel(val) {
     const zh = _state.settings.lang === 'zh';
     const opt = REPEAT_OPTIONS.find(o => o.value === val);
@@ -205,6 +223,8 @@ window.TabFlowTodo = (function() {
     if (repaired) needsSave = true;
     if (needsSave) await saveTodos();
     if (_updateBadge) _updateBadge();
+    // Surface any due reminders once data is loaded (loop may have started before load)
+    checkInPageReminders();
   }
 
   function repairMissingRepeats() {
@@ -1241,20 +1261,28 @@ window.TabFlowTodo = (function() {
       await saveTodos(); renderTodoPage(container);
     });
 
-    const { roots, childrenMap } = buildTree(todos);
-    let idx = 0;
-    const allFlat = [];
-
-    function collectFlat(todo, depth) {
-      allFlat.push({ todo, depth });
-      const children = childrenMap[todo.id] || [];
-      if (children.length && !collapsedParents.has(todo.id)) {
-        children.forEach(child => collectFlat(child, depth + 1));
-      }
+    // Reminder parents (completed but with pending subtasks) sink to the bottom,
+    // keeping the same "reminders below todos" rule as the kanban view and home widget.
+    let normalTodos = todos, reminderTodos = [];
+    if (todoState.filter.status === 'pending') {
+      reminderTodos = todos.filter(t => isReminderParent(t));
+      normalTodos = todos.filter(t => !isReminderParent(t));
     }
-    roots.forEach(todo => collectFlat(todo, 0));
 
-    allFlat.forEach(({ todo, depth }, i) => {
+    const renderTreeRows = (sourceTodos, targetList) => {
+      const { roots, childrenMap } = buildTree(sourceTodos);
+      const allFlat = [];
+
+      function collectFlat(todo, depth) {
+        allFlat.push({ todo, depth });
+        const children = childrenMap[todo.id] || [];
+        if (children.length && !collapsedParents.has(todo.id)) {
+          children.forEach(child => collectFlat(child, depth + 1));
+        }
+      }
+      roots.forEach(todo => collectFlat(todo, 0));
+
+      allFlat.forEach(({ todo, depth }, i) => {
       const children = childrenMap[todo.id] || [];
       const hasChildren = children.length > 0;
       const isCollapsed = collapsedParents.has(todo.id);
@@ -1307,8 +1335,17 @@ window.TabFlowTodo = (function() {
         }
       }
 
-      list.appendChild(wrapper);
-    });
+        targetList.appendChild(wrapper);
+      });
+    };
+
+    renderTreeRows(normalTodos, list);
+
+    // Reminder parents render below all real pending todos (same position as kanban's reminder strip)
+    if (reminderTodos.length) {
+      list.appendChild(createReminderSectionHeader(reminderTodos.length));
+      renderTreeRows(reminderTodos, list);
+    }
 
     parent.appendChild(list);
   }
@@ -1316,6 +1353,13 @@ window.TabFlowTodo = (function() {
   /* ---- Render: Kanban View ---- */
   function renderKanbanView(parent, todos, container) {
     const zh = _state.settings.lang === 'zh';
+    // Same rule as list view: reminder parents leave the status columns
+    // and show in a shared reminder strip below the board.
+    let colSource = todos, reminders = [];
+    if (todoState.filter.status === 'pending') {
+      reminders = todos.filter(t => isReminderParent(t));
+      colSource = todos.filter(t => !isReminderParent(t));
+    }
     const kanban = document.createElement('div'); kanban.className = 'td-kanban';
     const columns = [
       { status: 'pending', label: zh?'待办':'To Do', filter: t => !t.done && t.status !== 'in_progress' },
@@ -1327,7 +1371,7 @@ window.TabFlowTodo = (function() {
       column.className = 'td-kanban-column';
       column.dataset.status = col.status;
       const header = document.createElement('div'); header.className = 'td-kanban-header';
-      const colTodos = todos.filter(col.filter);
+      const colTodos = colSource.filter(col.filter);
       header.innerHTML = `<span>${col.label}</span><span class="td-kanban-count">${colTodos.length}</span>`;
       column.appendChild(header);
 
@@ -1354,6 +1398,31 @@ window.TabFlowTodo = (function() {
       kanban.appendChild(column);
     });
     parent.appendChild(kanban);
+
+    // Subtask reminders stay visible below the board (same as list view)
+    if (reminders.length) renderReminderStrip(parent, reminders, container);
+  }
+
+  /* ---- Render: shared subtask reminder strip (below list / kanban) ---- */
+  function renderReminderStrip(parent, reminders, container) {
+    const zh = _state.settings.lang === 'zh';
+    const strip = document.createElement('div'); strip.className = 'td-reminder-strip';
+    strip.appendChild(createReminderSectionHeader(reminders.length));
+    const items = document.createElement('div'); items.className = 'td-reminder-strip-items';
+    reminders.forEach(t => {
+      const pendingCount = todoState.todos.filter(s => s.parentId === t.id && !s.done).length;
+      const chip = document.createElement('button');
+      chip.className = 'td-reminder-chip';
+      chip.type = 'button';
+      const name = document.createElement('span'); name.className = 'td-reminder-chip-name'; name.textContent = t.title;
+      const cnt = document.createElement('span'); cnt.className = 'td-reminder-chip-count';
+      cnt.textContent = zh ? `${pendingCount} 项未完成` : `${pendingCount} left`;
+      chip.appendChild(name); chip.appendChild(cnt);
+      chip.addEventListener('click', () => showTodoModal(t, container));
+      items.appendChild(chip);
+    });
+    strip.appendChild(items);
+    parent.appendChild(strip);
   }
 
   /* ---- Render: Empty State ---- */
@@ -2380,7 +2449,7 @@ window.TabFlowTodo = (function() {
         if (remindAt) _msg({ action:'setTodoReminder', todoId: newTodo.id, remindAt });
       }
 
-      if (isEdit && remindAt) _msg({ action:'setTodoReminder', todoId: todo.id, remindAt });
+      if (isEdit && remindAt) { _sessionRemindedIds.delete(todo.id); _msg({ action:'setTodoReminder', todoId: todo.id, remindAt }); }
       else if (isEdit && !remindAt && todo.remindAt) _msg({ action:'clearTodoReminder', todoId: todo.id });
 
       await saveTodos();
@@ -2441,6 +2510,104 @@ window.TabFlowTodo = (function() {
     input.click();
   }
 
+  /* ---- In-page reminder toast (fallback when system notifications are blocked by OS) ---- */
+  let _inPageReminderTimer = null;
+  let _reminderToastEl = null;
+  const _sessionRemindedIds = new Set();
+
+  function startInPageReminderLoop() {
+    if (_inPageReminderTimer) clearInterval(_inPageReminderTimer);
+    _inPageReminderTimer = setInterval(checkInPageReminders, 30000);
+    setTimeout(checkInPageReminders, 2000);
+  }
+
+  // Surface todos whose remindAt has passed but were not yet shown in this page session.
+  function checkInPageReminders() {
+    if (!todoState.todos.length) return;
+    const now = Date.now();
+    const due = todoState.todos.filter(t => !t.done && t.remindAt && t.remindAt <= now && !_sessionRemindedIds.has(t.id));
+    if (!due.length) return;
+    due.forEach(t => _sessionRemindedIds.add(t.id));
+    showReminderToast(due);
+  }
+
+  function refreshOpenViews() {
+    if (_state.view === 'todo') {
+      const c = document.querySelector('.td-page-container');
+      if (c) renderTodoPage(c);
+    }
+    const homeWrap = document.getElementById('homeTodoWrap');
+    if (homeWrap) renderHomeWidget(homeWrap);
+  }
+
+  function showReminderToast(items) {
+    const zh = _state.settings.lang === 'zh';
+    if (_reminderToastEl) { _reminderToastEl.remove(); _reminderToastEl = null; }
+    const toast = document.createElement('div'); toast.className = 'td-reminder-toast';
+    _reminderToastEl = toast;
+
+    const head = document.createElement('div'); head.className = 'td-reminder-toast-head';
+    const title = document.createElement('span'); title.className = 'td-reminder-toast-title';
+    title.textContent = `⏰ ${zh ? '待办提醒' : 'Todo Reminder'} (${items.length})`;
+    const closeBtn = document.createElement('button'); closeBtn.className = 'td-reminder-toast-close'; closeBtn.innerHTML = '&times;';
+    closeBtn.addEventListener('click', () => { toast.remove(); if (_reminderToastEl === toast) _reminderToastEl = null; });
+    head.appendChild(title); head.appendChild(closeBtn);
+    toast.appendChild(head);
+
+    const listEl = document.createElement('div'); listEl.className = 'td-reminder-toast-list';
+    items.slice(0, 4).forEach(t => {
+      const row = document.createElement('div'); row.className = 'td-reminder-toast-item';
+      const info = document.createElement('div'); info.className = 'td-reminder-toast-info';
+      const name = document.createElement('div'); name.className = 'td-reminder-toast-name'; name.textContent = t.title;
+      name.title = zh ? '点击查看详情' : 'Click to view details';
+      name.addEventListener('click', () => {
+        if (_onNavigate) _onNavigate('todo');
+        setTimeout(() => {
+          const c = document.querySelector('.td-page-container');
+          showTodoModal(t, c || null);
+        }, 150);
+      });
+      info.appendChild(name);
+      if (t.dueDate) {
+        const dueEl = document.createElement('div'); dueEl.className = 'td-reminder-toast-due';
+        dueEl.textContent = (zh ? '截止 ' : 'Due ') + formatTime(t.dueDate);
+        info.appendChild(dueEl);
+      }
+      const actions = document.createElement('div'); actions.className = 'td-reminder-toast-actions';
+      const doneBtn = document.createElement('button'); doneBtn.className = 'td-reminder-toast-btn td-reminder-toast-done';
+      doneBtn.textContent = zh ? '完成' : 'Done';
+      doneBtn.addEventListener('click', async () => {
+        t.done = true; t.status = 'completed'; t.completedAt = Date.now(); t.updatedAt = Date.now();
+        _msg({ action: 'clearTodoReminder', todoId: t.id });
+        createNextRepeat(t);
+        await saveTodos();
+        row.remove();
+        if (!listEl.querySelector('.td-reminder-toast-item')) { toast.remove(); if (_reminderToastEl === toast) _reminderToastEl = null; }
+        refreshOpenViews();
+      });
+      const laterBtn = document.createElement('button'); laterBtn.className = 'td-reminder-toast-btn td-reminder-toast-later';
+      laterBtn.textContent = zh ? '10分钟后' : '10 min';
+      laterBtn.addEventListener('click', async () => {
+        t.remindAt = Date.now() + 10 * 60000; t.updatedAt = Date.now();
+        _msg({ action: 'setTodoReminder', todoId: t.id, remindAt: t.remindAt });
+        _sessionRemindedIds.delete(t.id);
+        await saveTodos();
+        row.remove();
+        if (!listEl.querySelector('.td-reminder-toast-item')) { toast.remove(); if (_reminderToastEl === toast) _reminderToastEl = null; }
+      });
+      actions.appendChild(doneBtn); actions.appendChild(laterBtn);
+      row.appendChild(info); row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+    if (items.length > 4) {
+      const more = document.createElement('div'); more.className = 'td-reminder-toast-more';
+      more.textContent = zh ? `…共 ${items.length} 项待处理` : `…${items.length} items in total`;
+      listEl.appendChild(more);
+    }
+    toast.appendChild(listEl);
+    document.body.appendChild(toast);
+  }
+
   /* ---- Auto Backup ---- */
   let _autoBackupTimer = null;
   function scheduleAutoBackup() {
@@ -2460,6 +2627,7 @@ window.TabFlowTodo = (function() {
       await migrateLegacy();
       await loadCustomTypes();
       scheduleAutoBackup();
+      startInPageReminderLoop();
     },
     setUpdateBadge(fn) { _updateBadge = fn; },
     loadTodos,

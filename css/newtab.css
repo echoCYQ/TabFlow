@@ -574,6 +574,60 @@
   --w-001:rgba(255,255,255,.01);--w-012:rgba(255,255,255,.012);--w-015:rgba(255,255,255,.015);--w-018:rgba(255,255,255,.018);--w-02:rgba(255,255,255,.02);--w-025:rgba(255,255,255,.025);--w-03:rgba(255,255,255,.03);--w-035:rgba(255,255,255,.035);--w-04:rgba(255,255,255,.04);--w-05:rgba(255,255,255,.05);--w-06:rgba(255,255,255,.06);--w-07:rgba(255,255,255,.07);--w-08:rgba(255,255,255,.08);--w-1:rgba(255,255,255,.1);--w-12:rgba(255,255,255,.12);--w-15:rgba(255,255,255,.15);--w-2:rgba(255,255,255,.2);--w-25:rgba(255,255,255,.25);--w-3:rgba(255,255,255,.3);--w-35:rgba(255,255,255,.35);--w-4:rgba(255,255,255,.4);--w-45:rgba(255,255,255,.45);--w-5:rgba(255,255,255,.5);--w-55:rgba(255,255,255,.55);--w-6:rgba(255,255,255,.6);--w-65:rgba(255,255,255,.65);--w-7:rgba(255,255,255,.7);--w-8:rgba(255,255,255,.8);--w-85:rgba(255,255,255,.85);--w-9:rgba(255,255,255,.9);
 }
 
+/* --- Nord (极地蓝) --- */
+[data-theme="nord"] {
+  color-scheme: dark;
+  --bg-primary: #2e3440; --bg-secondary: #3b4252;
+  --bg-card: var(--w-035); --bg-card-hover: rgba(136,192,208,0.12);
+  --border: var(--w-07); --border-hover: rgba(136,192,208,0.45);
+  --text-primary: #eceff4; --text-secondary: var(--w-55); --text-muted: var(--w-3);
+  --accent: #88c0d0; --accent-light: #8fbcbb; --accent-dark: #5e81ac;
+  --accent-glow: rgba(136,192,208,0.18); --accent-bg: rgba(136,192,208,0.1);
+  --pink: #b48ead; --sidebar-bg: rgba(46,52,64,0.85);
+  --g1: rgba(136,192,208,0.09); --g2: rgba(180,142,173,0.07); --g3: rgba(143,188,187,0.05);
+}
+
+/* --- Catppuccin Mocha (猫眼紫) --- */
+[data-theme="catppuccin"] {
+  color-scheme: dark;
+  --bg-primary: #1e1e2e; --bg-secondary: #181825;
+  --bg-card: var(--w-035); --bg-card-hover: rgba(203,166,247,0.12);
+  --border: var(--w-07); --border-hover: rgba(203,166,247,0.45);
+  --text-primary: #cdd6f4; --text-secondary: var(--w-55); --text-muted: var(--w-3);
+  --accent: #cba6f7; --accent-light: #b4befe; --accent-dark: #a387e8;
+  --accent-glow: rgba(203,166,247,0.18); --accent-bg: rgba(203,166,247,0.1);
+  --pink: #f5c2e7; --sidebar-bg: rgba(24,24,37,0.85);
+  --g1: rgba(203,166,247,0.09); --g2: rgba(245,194,231,0.07); --g3: rgba(180,190,254,0.05);
+}
+
+/* --- Sunset (落日橙) --- */
+[data-theme="sunset"] {
+  color-scheme: dark;
+  --bg-primary: #1c1310; --bg-secondary: #2d1d16;
+  --bg-card: var(--w-035); --bg-card-hover: rgba(251,146,60,0.12);
+  --border: var(--w-07); --border-hover: rgba(251,146,60,0.45);
+  --text-primary: #ffe8d6; --text-secondary: var(--w-55); --text-muted: var(--w-3);
+  --accent: #fb923c; --accent-light: #fdba74; --accent-dark: #ea580c;
+  --accent-glow: rgba(251,146,60,0.18); --accent-bg: rgba(251,146,60,0.1);
+  --pink: #f43f5e; --sidebar-bg: rgba(28,19,16,0.85);
+  --g1: rgba(251,146,60,0.09); --g2: rgba(244,63,94,0.07); --g3: rgba(253,186,116,0.05);
+}
+
+/* --- Peach (蜜桃橙 · 浅色) --- */
+[data-theme="peach"] {
+  color-scheme: light;
+  --bg-primary: #fff3ec; --bg-secondary: #fffdfb;
+  --bg-card: rgba(255,138,101,0.06); --bg-card-hover: rgba(255,138,101,0.12);
+  --border: rgba(0,0,0,0.08); --border-hover: rgba(255,138,101,0.35);
+  --text-primary: #7c2d12; --text-secondary: rgba(0,0,0,0.62); --text-muted: rgba(0,0,0,0.46);
+  --accent: #ff8a65; --accent-light: #ffab91; --accent-dark: #e64a19;
+  --accent-glow: rgba(255,138,101,0.12); --accent-bg: rgba(255,138,101,0.08);
+  --pink: #fb7185; --sidebar-bg: rgba(255,243,236,0.92);
+  --g1: rgba(255,138,101,0.05); --g2: rgba(251,113,133,0.04); --g3: rgba(230,74,25,0.03);
+
+  --w-001:rgba(0,0,0,.01);--w-012:rgba(0,0,0,.012);--w-015:rgba(0,0,0,.015);--w-018:rgba(0,0,0,.018);--w-02:rgba(0,0,0,.02);--w-025:rgba(0,0,0,.025);--w-03:rgba(0,0,0,.03);--w-035:rgba(0,0,0,.035);--w-04:rgba(0,0,0,.04);--w-05:rgba(0,0,0,.05);--w-06:rgba(0,0,0,.06);--w-07:rgba(0,0,0,.07);--w-08:rgba(0,0,0,.08);--w-1:rgba(0,0,0,.1);--w-12:rgba(0,0,0,.12);--w-15:rgba(0,0,0,.15);--w-2:rgba(0,0,0,.2);--w-25:rgba(0,0,0,.25);--w-3:rgba(0,0,0,.3);--w-35:rgba(0,0,0,.35);--w-4:rgba(0,0,0,.4);--w-45:rgba(0,0,0,.45);--w-5:rgba(0,0,0,.5);--w-55:rgba(0,0,0,.55);--w-6:rgba(0,0,0,.6);--w-65:rgba(0,0,0,.65);--w-7:rgba(0,0,0,.7);--w-8:rgba(0,0,0,.8);--w-85:rgba(0,0,0,.85);--w-9:rgba(0,0,0,.9);
+}
+
 /* Rainbow border effect — uses background-image gradient behind a solid inset bg */
 @keyframes rainbowShift{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
 @keyframes rainbowGlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
@@ -627,12 +681,32 @@ body::before {
   background: radial-gradient(ellipse at 20% 50%,var(--g1) 0%,transparent 50%),
               radial-gradient(ellipse at 80% 20%,var(--g2) 0%,transparent 50%),
               radial-gradient(ellipse at 50% 80%,var(--g3) 0%,transparent 50%);
-  animation:bgFloat 20s ease-in-out infinite; z-index:0; pointer-events:none;
+  animation:bgFloat var(--bg-glow-duration,20s) ease-in-out infinite; z-index:0; pointer-events:none;
+  transition:opacity .4s ease;
 }
+body.no-bg-glow::before{opacity:0;animation-play-state:paused}
+body.bg-glow-restart::before{animation:none !important}
+body.bg-glow-breathe::before{animation-name:bgBreathe}
+body.bg-glow-rotate::before{animation-name:bgRotate;animation-timing-function:linear}
+body.bg-glow-wave::before{animation-name:bgWave}
 @keyframes bgFloat {
   0%,100%{transform:translate(0,0) rotate(0)}
   33%{transform:translate(2%,-1%) rotate(1deg)}
   66%{transform:translate(-1%,2%) rotate(-1deg)}
+}
+@keyframes bgBreathe {
+  0%,100%{transform:scale(1);opacity:.7}
+  50%{transform:scale(1.12);opacity:1}
+}
+@keyframes bgRotate {
+  0%{transform:rotate(0) scale(1.05)}
+  100%{transform:rotate(360deg) scale(1.05)}
+}
+@keyframes bgWave {
+  0%,100%{transform:translate(0,0) skewX(0)}
+  25%{transform:translate(3%,1%) skewX(2deg)}
+  50%{transform:translate(0,3%) skewX(0)}
+  75%{transform:translate(-3%,1%) skewX(-2deg)}
 }
 .particles { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
 .particle {
@@ -643,6 +717,39 @@ body::before {
   0%{opacity:0;transform:translateY(100vh) scale(0)}
   10%{opacity:.5} 90%{opacity:.15}
   100%{opacity:0;transform:translateY(-10vh) scale(1)}
+}
+/* Star twinkle */
+.particle.p-star{animation-name:pTwinkle;animation-timing-function:ease-in-out;border-radius:50%}
+@keyframes pTwinkle {
+  0%,100%{opacity:.05;transform:scale(.6)}
+  50%{opacity:.9;transform:scale(1.2)}
+}
+/* Snow fall */
+.particle.p-snow{animation-name:pSnow;animation-timing-function:linear;background:#fff !important;box-shadow:0 0 4px rgba(255,255,255,.6)}
+@keyframes pSnow {
+  0%{opacity:0;transform:translateY(-5vh) translateX(0)}
+  10%{opacity:.7}
+  50%{transform:translateY(48vh) translateX(18px)}
+  90%{opacity:.5}
+  100%{opacity:0;transform:translateY(102vh) translateX(-10px)}
+}
+/* Bubble rise */
+.particle.p-bubble{animation-name:pBubble;animation-timing-function:ease-in;background:transparent !important;border:1px solid var(--accent);box-shadow:inset 0 -2px 4px rgba(255,255,255,.15)}
+@keyframes pBubble {
+  0%{opacity:0;transform:translateY(100vh) scale(.4)}
+  15%{opacity:.55}
+  85%{opacity:.3}
+  100%{opacity:0;transform:translateY(-8vh) scale(1.1)}
+}
+/* Firefly wander */
+.particle.p-firefly{animation-name:pFirefly;animation-timing-function:ease-in-out;box-shadow:0 0 6px 2px var(--accent);filter:blur(.3px)}
+@keyframes pFirefly {
+  0%{opacity:0;transform:translate(0,0)}
+  20%{opacity:.85;transform:translate(12px,-18px)}
+  40%{opacity:.3;transform:translate(-10px,-30px)}
+  60%{opacity:.9;transform:translate(16px,-12px)}
+  80%{opacity:.4;transform:translate(-8px,-38px)}
+  100%{opacity:0;transform:translate(6px,-50px)}
 }
 
 .app { display:flex; width:100%; height:100%; position:relative; z-index:1; }
@@ -2106,6 +2213,39 @@ body::before {
 .td-subtask-bar-fill{height:100%;border-radius:2px;background:var(--accent);transition:width .4s ease}
 .td-subtask-warn-inline{padding:4px 8px;font-size:11px;color:#f59e0b;font-weight:500;border-radius:6px;margin:2px 0 4px;background:rgba(245,158,11,.06)}
 
+/* Subtask reminder section — shared by list & kanban views (reminders always sit below todos) */
+.td-reminder-section-title{display:flex;align-items:center;gap:6px;padding:12px 4px 6px;font-size:12px;font-weight:600;color:#f59e0b}
+.td-reminder-section-icon{font-size:13px}
+.td-reminder-section-count{background:rgba(245,158,11,.15);border-radius:10px;padding:1px 8px;font-size:11px}
+.td-reminder-strip{margin-top:16px;border:1px dashed rgba(245,158,11,.35);border-radius:12px;padding:4px 14px 14px;background:rgba(245,158,11,.04)}
+.td-reminder-strip-items{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.td-reminder-chip{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;border:1px solid rgba(245,158,11,.3);background:var(--bg-card);color:var(--text-primary);font-size:12px;cursor:pointer;transition:all .2s;font-family:inherit}
+.td-reminder-chip:hover{border-color:#f59e0b;background:rgba(245,158,11,.1);transform:translateY(-1px)}
+.td-reminder-chip-name{font-weight:500;text-decoration:line-through;opacity:.7}
+.td-reminder-chip-count{color:#f59e0b;font-size:11px;font-weight:600;white-space:nowrap}
+
+/* In-page reminder toast (fallback when OS blocks system notifications) */
+.td-reminder-toast{position:fixed;top:20px;right:20px;z-index:100002;width:min(360px,calc(100vw - 40px));background:var(--bg-secondary);border:1px solid var(--accent);border-radius:14px;box-shadow:0 16px 48px rgba(0,0,0,.4),0 0 0 4px var(--accent-glow);backdrop-filter:blur(14px);animation:tdReminderToastIn .38s cubic-bezier(.2,.9,.3,1.15);overflow:hidden}
+@keyframes tdReminderToastIn{from{opacity:0;transform:translateY(-18px) scale(.95)}to{opacity:1;transform:none}}
+.td-reminder-toast-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--accent-bg);border-bottom:1px solid var(--border)}
+.td-reminder-toast-title{font-size:13px;font-weight:700;color:var(--accent)}
+.td-reminder-toast-close{background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;line-height:1;padding:0 2px;transition:color .2s}
+.td-reminder-toast-close:hover{color:var(--text-primary)}
+.td-reminder-toast-list{padding:8px;max-height:300px;overflow-y:auto}
+.td-reminder-toast-item{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;transition:background .2s}
+.td-reminder-toast-item:hover{background:var(--bg-card-hover)}
+.td-reminder-toast-item + .td-reminder-toast-item{border-top:1px solid var(--border)}
+.td-reminder-toast-info{flex:1;min-width:0}
+.td-reminder-toast-name{font-size:13px;font-weight:600;color:var(--text-primary);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-reminder-toast-name:hover{color:var(--accent)}
+.td-reminder-toast-due{font-size:11px;color:#f59e0b;margin-top:2px}
+.td-reminder-toast-actions{display:flex;gap:6px;flex-shrink:0}
+.td-reminder-toast-btn{padding:4px 10px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);transition:all .2s;font-family:inherit}
+.td-reminder-toast-btn:hover{border-color:var(--accent);color:var(--accent)}
+.td-reminder-toast-done{background:var(--accent);border-color:var(--accent);color:#fff}
+.td-reminder-toast-done:hover{filter:brightness(1.1);color:#fff}
+.td-reminder-toast-more{padding:6px 10px;font-size:11px;color:var(--text-muted);text-align:center}
+
 .td-actions{display:flex;gap:2px;opacity:0;transition:opacity .25s;flex-shrink:0}
 .td-card:hover .td-actions{opacity:1}
 .td-action-btn{
@@ -3502,3 +3642,27 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .fav-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
 .fav-tag{font-size:.68rem;padding:2px 8px;border-radius:8px;background:var(--accent-bg);color:var(--accent-light)}
 .fav-empty{text-align:center;color:var(--text-muted);font-size:.9rem;padding:60px 20px;grid-column:1/-1}
+
+/* ============ Donate Modal ============ */
+.donate-btn{background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;border:none;font-weight:600;padding:6px 16px;border-radius:var(--radius-sm);cursor:pointer;transition:all .2s}
+.donate-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(249,115,22,.35)}
+.author-link{color:var(--accent);font-size:.85rem;text-decoration:none;transition:opacity .2s}
+.author-link:hover{opacity:.75;text-decoration:underline}
+.donate-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);animation:donateFadeIn .25s ease}
+@keyframes donateFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes donateSlideUp{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.donate-modal{position:relative;background:var(--bg-card,#1e293b);border:1px solid var(--border,rgba(255,255,255,.1));border-radius:16px;padding:32px 28px 24px;max-width:520px;width:92%;text-align:center;animation:donateSlideUp .3s cubic-bezier(.22,1,.36,1);box-shadow:0 24px 64px rgba(0,0,0,.4)}
+.donate-close{position:absolute;top:12px;right:14px;border:none;background:transparent;color:var(--text-muted,#94a3b8);font-size:1.5rem;cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.donate-close:hover{background:rgba(239,68,68,.12);color:#ef4444}
+.donate-title{font-size:1.25rem;font-weight:700;color:var(--text-primary,#f1f5f9);margin-bottom:8px}
+.donate-desc{font-size:.85rem;color:var(--text-secondary,#94a3b8);line-height:1.6;margin-bottom:20px}
+.donate-codes{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.donate-code-item{display:flex;flex-direction:column;align-items:center;gap:8px}
+.donate-qr{width:180px;height:auto;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.1));box-shadow:0 4px 16px rgba(0,0,0,.2);transition:transform .2s}
+.donate-qr:hover{transform:scale(1.03)}
+.donate-code-label{font-size:.8rem;font-weight:600;color:var(--text-secondary,#94a3b8)}
+.donate-footer{font-size:.85rem;color:var(--accent,#a78bfa);font-weight:600}
+.donate-qr{cursor:zoom-in}
+.donate-lightbox{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);cursor:zoom-out;animation:donateFadeIn .2s ease}
+.donate-lightbox-img{max-width:min(80vw,420px);max-height:72vh;border-radius:14px;box-shadow:0 16px 60px rgba(0,0,0,.5);animation:donateSlideUp .25s cubic-bezier(.22,1,.36,1)}
+.donate-lightbox-hint{font-size:.78rem;color:rgba(255,255,255,.55)}

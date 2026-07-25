@@ -302,6 +302,22 @@
               <div class="theme-preview" style="background:#000;border:2px solid transparent;border-image:linear-gradient(135deg,#6366f1,#ec4899,#f59e0b,#10b981,#06b6d4) 1"><div class="theme-preview-bar" style="background:linear-gradient(90deg,#6366f1,#ec4899,#10b981,#06b6d4)"></div><div class="theme-preview-dots"><span style="background:#a78bfa"></span><span style="background:#f472b6"></span><span style="background:#06b6d4"></span></div></div>
               <span class="theme-card-name">黑彩</span><span class="theme-card-sub">炫彩边框</span>
             </button>
+            <button class="theme-card" data-theme="nord">
+              <div class="theme-preview" style="background:linear-gradient(135deg,#3b4252,#2e3440)"><div class="theme-preview-bar" style="background:#88c0d0"></div><div class="theme-preview-dots"><span style="background:#88c0d0"></span><span style="background:#8fbcbb"></span><span style="background:#5e81ac"></span></div></div>
+              <span class="theme-card-name">极地蓝</span><span class="theme-card-sub">深色</span>
+            </button>
+            <button class="theme-card" data-theme="catppuccin">
+              <div class="theme-preview" style="background:linear-gradient(135deg,#181825,#1e1e2e)"><div class="theme-preview-bar" style="background:#cba6f7"></div><div class="theme-preview-dots"><span style="background:#cba6f7"></span><span style="background:#f5c2e7"></span><span style="background:#b4befe"></span></div></div>
+              <span class="theme-card-name">猫眼紫</span><span class="theme-card-sub">深色</span>
+            </button>
+            <button class="theme-card" data-theme="sunset">
+              <div class="theme-preview" style="background:linear-gradient(135deg,#2d1d16,#1c1310)"><div class="theme-preview-bar" style="background:#fb923c"></div><div class="theme-preview-dots"><span style="background:#fb923c"></span><span style="background:#fdba74"></span><span style="background:#f43f5e"></span></div></div>
+              <span class="theme-card-name">落日橙</span><span class="theme-card-sub">深色</span>
+            </button>
+            <button class="theme-card" data-theme="peach">
+              <div class="theme-preview" style="background:linear-gradient(135deg,#fff3ec,#fffdfb)"><div class="theme-preview-bar" style="background:#ff8a65"></div><div class="theme-preview-dots"><span style="background:#ff8a65"></span><span style="background:#ffab91"></span><span style="background:#e64a19"></span></div></div>
+              <span class="theme-card-name">蜜桃橙</span><span class="theme-card-sub">浅色</span>
+            </button>
           </div>
         </div>
 
@@ -328,6 +344,37 @@
           <div class="settings-row">
             <label class="settings-label" data-i18n="sParticles">背景粒子</label>
             <label class="settings-switch"><input type="checkbox" id="particlesToggle" checked/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row" id="particleStyleRow">
+            <label class="settings-label">粒子特效</label>
+            <div class="settings-toggle-group" id="particleStyleGroup">
+              <button class="stg-btn active" data-val="float">漂浮</button>
+              <button class="stg-btn" data-val="star">星空</button>
+              <button class="stg-btn" data-val="snow">雪花</button>
+              <button class="stg-btn" data-val="bubble">气泡</button>
+              <button class="stg-btn" data-val="firefly">萤火虫</button>
+            </div>
+          </div>
+          <div class="settings-row" id="particleSpeedRow">
+            <label class="settings-label">粒子速度</label>
+            <div class="settings-slider-row"><input type="range" class="settings-range" id="particleSpeed" min="1" max="5" value="3"/><span class="settings-range-val" id="particleSpeedVal">3</span></div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">背景光斑</label>
+            <label class="settings-switch"><input type="checkbox" id="bgGlowToggle" checked/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row" id="bgGlowStyleRow">
+            <label class="settings-label">光斑样式</label>
+            <div class="settings-toggle-group" id="bgGlowStyleGroup">
+              <button class="stg-btn active" data-val="soft">柔和</button>
+              <button class="stg-btn" data-val="breathe">呼吸</button>
+              <button class="stg-btn" data-val="rotate">旋转</button>
+              <button class="stg-btn" data-val="wave">波浪</button>
+            </div>
+          </div>
+          <div class="settings-row" id="bgGlowSpeedRow">
+            <label class="settings-label">光斑速度</label>
+            <div class="settings-slider-row"><input type="range" class="settings-range" id="bgGlowSpeed" min="1" max="5" value="3"/><span class="settings-range-val" id="bgGlowSpeedVal">3</span></div>
           </div>
         </div>
 
@@ -417,7 +464,50 @@
           </div>
         </div>
 
+        <div class="settings-section">
+          <div class="settings-section-title">支持作者</div>
+          <div class="settings-section-desc">如果 TabFlow 对你有帮助，欢迎请作者喝杯咖啡~</div>
+          <div class="settings-row">
+            <label class="settings-label">请作者喝咖啡</label>
+            <button class="stg-btn donate-btn" id="donateBtn">&#9749; 请作者喝咖啡</button>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">作者</label>
+            <a class="author-link" href="https://github.com/echoCYQ/TabFlow" target="_blank">echoCYQ</a>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">开源仓库</label>
+            <a class="author-link" href="https://github.com/echoCYQ/TabFlow" target="_blank">github.com/echoCYQ/TabFlow</a>
+          </div>
+        </div>
+
       </div>
+    </div>
+  </div>
+
+  <!-- Donate QR Lightbox -->
+  <div class="donate-lightbox" id="donateLightbox" style="display:none">
+    <img src="" alt="收款码放大" class="donate-lightbox-img" id="donateLightboxImg" />
+    <div class="donate-lightbox-hint">点击任意处或按 Esc 返回</div>
+  </div>
+
+  <!-- Donate Modal -->
+  <div class="donate-overlay" id="donateOverlay" style="display:none">
+    <div class="donate-modal">
+      <button class="donate-close" id="donateClose">&times;</button>
+      <div class="donate-title">&#9749; 请作者喝咖啡</div>
+      <div class="donate-desc">感谢大家的支持，是我源源不断的动力！<br/>你的每一份鼓励，都会让我更有精力为大家带来更好的体验与功能~</div>
+      <div class="donate-codes">
+        <div class="donate-code-item">
+          <img src="images/wechat-pay.jpg" alt="微信支付收款码" class="donate-qr" />
+          <span class="donate-code-label">微信支付</span>
+        </div>
+        <div class="donate-code-item">
+          <img src="images/alipay.jpg" alt="支付宝收款码" class="donate-qr" />
+          <span class="donate-code-label">支付宝</span>
+        </div>
+      </div>
+      <div class="donate-footer">谢谢大家支持，是我源源不断动力 &#10084;&#65039;</div>
     </div>
   </div>
 
