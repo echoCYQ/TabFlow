@@ -3,6 +3,7 @@
 > 一款功能强大的 Chrome 标签页管理扩展，替代 Chrome 默认新标签页，集标签管理、快速切换、待办事项、日历、天气、代理管理于一体。
 
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-blue) ![Manifest](https://img.shields.io/badge/Manifest-V3-green) ![License](https://img.shields.io/badge/License-MIT-yellow)
+<img width="2056" height="1172" alt="image" src="https://github.com/user-attachments/assets/8a835c61-7f1a-4551-8871-341f1cad6faa" />
 
 ---
 
@@ -148,6 +149,8 @@ chrome://extensions/
 ```
 
 按回车打开扩展程序管理页面。
+<img width="590" height="296" alt="image" src="https://github.com/user-attachments/assets/8b10b320-af77-4a92-8d5e-18923e06d90e" />
+
 
 ### 第四步：开启开发者模式
 
@@ -156,6 +159,8 @@ chrome://extensions/
 ### 第五步：加载扩展
 
 点击左上角出现的 **「加载已解压的扩展程序」** 按钮，在弹出的文件选择器中选择刚才解压的 **TabTools 文件夹**（包含 `manifest.json` 的那个目录），点击「选择文件夹」。
+<img width="2051" height="553" alt="image" src="https://github.com/user-attachments/assets/1aa0a6dd-5c16-44bc-80ab-35c85b3b0c48" />
+
 
 ### 第六步：完成
 
@@ -163,6 +168,8 @@ chrome://extensions/
 - 打开任意 **新标签页** 即可看到 TabFlow 仪表盘
 
 > 如果工具栏没有显示图标，点击工具栏的拼图按钮，将 TabFlow 固定到工具栏。
+<img width="351" height="583" alt="image" src="https://github.com/user-attachments/assets/60db2d61-86f9-43bf-aa30-7da7cb0d193d" />
+
 
 ---
 
