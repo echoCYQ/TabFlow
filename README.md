@@ -44,6 +44,9 @@
 - 松开修饰键自动关闭并切换（可在设置中关闭此行为）
 - 支持搜索过滤标签
 
+<img width="1250" height="652" alt="image" src="https://github.com/user-attachments/assets/70a9957b-535d-48d0-aa81-836e7383ac1f" />
+
+
 ### 4. 待办事项
 
 内置功能完整的待办清单：
@@ -56,6 +59,10 @@
 - **筛选与排序** — 按状态、分类、时间、优先级、颜色多维筛选
 - **批量操作** — 批量选择、批量完成/删除
 - 首页待办小组件 + 侧边栏待办计数徽章
+<img width="312" height="707" alt="image" src="https://github.com/user-attachments/assets/8d4d9c73-edc4-46e1-bff0-c604543ec4ac" />
+<img width="2054" height="1164" alt="image" src="https://github.com/user-attachments/assets/3edf3e8c-82a0-4e67-9e6f-ad1205c74f5e" />
+
+
 
 ### 5. 日历与日程
 
@@ -66,6 +73,8 @@
 - **iCal 订阅** — 支持订阅外部 .ics 日历链接，自动同步事件
 - 首页日程摘要小组件（可设置显示 1/3/7/14 天）
 - 待办事项与日历联动显示
+  <img width="2055" height="1168" alt="image" src="https://github.com/user-attachments/assets/150be959-0df6-4266-b3a4-4492d206effc" />
+<img width="2056" height="1167" alt="image" src="https://github.com/user-attachments/assets/00b2dcce-6741-4b9a-951e-276859125c9a" />
 
 ### 6. 天气模块
 
@@ -73,6 +82,9 @@
 - 日出日落时间、未来天气预报
 - 可配置刷新间隔（15分钟/30分钟/1小时/3小时）
 - 首页天气卡片，可开关显示
+<img width="2056" height="1171" alt="image" src="https://github.com/user-attachments/assets/3bc0bc5b-4f0d-415e-b4ad-9ffeabf9c4ea" />
+<img width="2056" height="1167" alt="image" src="https://github.com/user-attachments/assets/dd5c974b-c601-4130-a3e9-49d59e3c0ea1" />
+
 
 ### 7. 音频控制面板
 
