@@ -1668,7 +1668,7 @@ window.TabFlowTodo = (function() {
             <span class="todo-col-text"><span class="td-seq-badge">#${todo.seq||'?'}</span> ${_esc(todo.title)}${todo.repeat && todo.repeat !== 'none' ? ' <span class="td-repeat-badge" style="font-size:8px">↻</span>' : ''}</span>
             <div class="todo-col-meta">
               <span class="todo-col-prio ${pCls}"></span>
-              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'} todo-col-type-btn" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px;cursor:pointer" title="${zh?'点击切换类型':'Click to change type'}">${todo.type||''}</span>
+              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px">${todo.type||''}</span>
               ${due ? `<span class="td-due ${due.cls}" style="font-size:9px">${due.text}</span>` : ''}
             </div>
           </div>
@@ -1687,18 +1687,6 @@ window.TabFlowTodo = (function() {
           await saveTodos();
           renderHomeWidget(container);
         });
-        const typeBtn = item.querySelector('.todo-col-type-btn');
-        if (typeBtn) {
-          typeBtn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            const allTypes = getAllTypes();
-            const idx = allTypes.indexOf(todo.type);
-            todo.type = allTypes[(idx + 1) % allTypes.length];
-            todo.updatedAt = Date.now();
-            await saveTodos();
-            renderHomeWidget(container);
-          });
-        }
         item.querySelector('.todo-col-edit').addEventListener('click', (e) => {
           e.stopPropagation();
           showTodoModal(todo, null);
@@ -1972,9 +1960,12 @@ window.TabFlowTodo = (function() {
             <div class="td-form-group td-side-desc">
               <div class="td-side-desc-head">
                 <label class="td-form-label">${zh?'描述':'Description'} <span class="td-paste-hint">${zh?'(支持 Markdown / Mermaid)':'(Markdown / Mermaid)'}</span></label>
-                <div class="td-md-toggle">
-                  <button type="button" class="td-md-tab ${(_state.settings.todoDescMode||'edit')==='edit'?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
-                  <button type="button" class="td-md-tab ${_state.settings.todoDescMode==='preview'?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+                <div class="td-desc-toolbar">
+                  <div class="td-md-toggle">
+                    <button type="button" class="td-md-tab ${(_state.settings.todoDescMode||'edit')==='edit'?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
+                    <button type="button" class="td-md-tab ${_state.settings.todoDescMode==='preview'?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+                  </div>
+                  <button type="button" class="td-desc-fullscreen-btn" id="tdDescFullscreen" title="${zh?'全屏预览':'Fullscreen'}">⛶</button>
                 </div>
               </div>
               <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="6" placeholder="${zh?'添加详细描述，支持 Markdown 和 Mermaid...':'Add description, Markdown & Mermaid supported...'}">${_esc(data.desc)}</textarea>
@@ -2372,6 +2363,36 @@ window.TabFlowTodo = (function() {
           _state.settings.todoDescMode = 'edit';
         }
       });
+    });
+
+    // Fullscreen preview
+    overlay.querySelector('#tdDescFullscreen')?.addEventListener('click', () => {
+      const fsOverlay = document.createElement('div');
+      fsOverlay.className = 'td-desc-fs-overlay';
+      fsOverlay.innerHTML = `
+        <div class="td-desc-fs-panel">
+          <div class="td-desc-fs-header">
+            <button class="td-desc-fs-back" id="tdFsBack">${zh?'← 返回':'← Back'}</button>
+            <span class="td-desc-fs-title">${zh?'预览':'Preview'}</span>
+            <button class="td-desc-fs-close">&times;</button>
+          </div>
+          <div class="td-desc-fs-content" id="tdFsContent"></div>
+        </div>`;
+      document.body.appendChild(fsOverlay);
+      requestAnimationFrame(() => fsOverlay.classList.add('show'));
+      const fsContent = fsOverlay.querySelector('#tdFsContent');
+      fsContent.innerHTML = _renderMarkdown(descTextarea.value);
+      renderMermaidBlocks(fsContent);
+      function closeFs() {
+        fsOverlay.classList.remove('show');
+        setTimeout(() => fsOverlay.remove(), 250);
+        document.removeEventListener('keydown', onEsc);
+      }
+      function onEsc(e) { if (e.key === 'Escape') closeFs(); }
+      fsOverlay.querySelector('#tdFsBack').onclick = closeFs;
+      fsOverlay.querySelector('.td-desc-fs-close').onclick = closeFs;
+      fsOverlay.addEventListener('click', e => { if (e.target === fsOverlay) closeFs(); });
+      document.addEventListener('keydown', onEsc);
     });
 
     // Due date presets
