@@ -2288,15 +2288,8 @@ body::before {
 .td-desc-input{background:transparent;border-color:transparent;font-size:13px;min-height:44px}
 .td-desc-input:hover{background:var(--w-03)}
 .td-desc-input:focus{background:var(--w-04);border-color:var(--accent)}
-/* Side description (Markdown) */
-.td-side-desc{display:flex;flex-direction:column;min-height:0}
-.td-side-desc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.td-md-toggle{display:flex;gap:2px;background:var(--w-04);border:1px solid var(--border);border-radius:8px;padding:2px;flex-shrink:0}
-.td-md-tab{font-size:10px;font-weight:600;padding:3px 10px;border:none;border-radius:6px;background:none;color:var(--text-muted);cursor:pointer;font-family:inherit;transition:all .2s;letter-spacing:.3px}
-.td-md-tab.active{background:var(--accent);color:#fff}
-.td-md-tab:hover:not(.active){color:var(--text-primary)}
-.td-form-side .td-desc-input{background:var(--w-04);border-color:var(--border);min-height:130px;resize:vertical;font-size:12.5px;line-height:1.65}
-.td-md-preview{display:none;background:var(--w-04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-height:130px;max-height:300px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
+.td-form-side .td-desc-input{background:var(--w-04);border-color:var(--border);flex:1;min-height:200px;resize:vertical;font-size:12.5px;line-height:1.65;width:100%;box-sizing:border-box}
+.td-md-preview{display:none;background:var(--w-04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;flex:1;min-height:200px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
 .td-md-preview.show{display:block}
 .td-md-preview::-webkit-scrollbar{width:4px}
 .td-md-preview::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
@@ -2319,16 +2312,26 @@ body::before {
 .td-md-preview img{max-width:100%;border-radius:8px;margin:4px 0}
 .td-md-preview del{color:var(--text-muted)}
 .td-md-preview strong{color:var(--text-primary)}
+.td-md-preview table{border-collapse:collapse;margin:8px 0;width:100%}
+.td-md-preview th,.td-md-preview td{border:1px solid var(--border);padding:4px 8px;font-size:11px}
 .td-md-empty{color:var(--text-muted);font-style:italic}
+.td-mermaid{background:var(--w-025);border:1px solid var(--border);border-radius:10px;padding:12px;margin:8px 0;text-align:center;overflow-x:auto}
+.td-mermaid svg{max-width:100%;height:auto}
 .td-form-layout{display:flex;gap:24px;align-items:flex-start}
 .td-form-main{flex:0 0 460px;max-width:460px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .td-form-side{flex:1;max-width:none;min-width:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column;gap:16px;background:var(--w-03);border:1px solid var(--border);border-radius:14px;padding:14px 16px;max-height:calc(90vh - 200px);overflow-y:auto}
 .td-form-side::-webkit-scrollbar{width:4px}
 .td-form-side::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
-.td-side-preview{flex:1;display:flex;flex-direction:column;min-height:0}
-.td-form-side .td-attach-area{flex:1;min-height:260px;display:flex;flex-direction:column}
-.td-form-side .td-attach-btns{margin-top:auto;padding-top:10px}
-.td-form-side .td-img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.td-side-attach{flex-shrink:0}
+.td-side-desc{display:flex;flex-direction:column;min-height:0;flex:1}
+.td-side-desc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+.td-md-toggle{display:flex;gap:2px;background:var(--w-04);border:1px solid var(--border);border-radius:8px;padding:2px;flex-shrink:0}
+.td-md-tab{font-size:10px;font-weight:600;padding:3px 10px;border:none;border-radius:6px;background:none;color:var(--text-muted);cursor:pointer;font-family:inherit;transition:all .2s;letter-spacing:.3px}
+.td-md-tab.active{background:var(--accent);color:#fff}
+.td-md-tab:hover:not(.active){color:var(--text-primary)}
+.td-form-side .td-attach-area{display:flex;flex-direction:column}
+.td-form-side .td-attach-btns{margin-top:8px;padding-top:6px}
+.td-form-side .td-img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
 .td-form-side .td-img-cell{aspect-ratio:1;border-radius:10px}
 @media(max-width:860px){.td-form-layout{flex-direction:column}.td-form-main{flex:1;max-width:none}.td-form-side{flex:1;max-width:none;position:static;max-height:none}}
 .td-form-input,.td-form-textarea{

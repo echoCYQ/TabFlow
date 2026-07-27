@@ -1836,6 +1836,37 @@ window.TabFlowTodo = (function() {
     return html;
   }
 
+  // ---- Mermaid rendering ----
+  function renderMermaidBlocks(container) {
+    if (!container) return;
+    const codeBlocks = container.querySelectorAll('pre code');
+    codeBlocks.forEach((block, i) => {
+      const text = block.textContent;
+      if (/^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph)\b/m.test(text)) {
+        const wrap = document.createElement('div');
+        wrap.className = 'td-mermaid';
+        wrap.id = 'td-mermaid-' + i;
+        wrap.textContent = text;
+        block.parentElement.replaceWith(wrap);
+        if (window.mermaid) {
+          try { window.mermaid.run({ nodes: [wrap] }); } catch(e) { wrap.innerHTML = '<pre>' + text + '</pre>'; }
+        } else {
+          // Load mermaid from CDN if not loaded
+          if (!document.getElementById('mermaid-cdn')) {
+            const s = document.createElement('script');
+            s.id = 'mermaid-cdn';
+            s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+            s.onload = () => {
+              window.mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+              try { window.mermaid.run({ nodes: [wrap] }); } catch(e) { wrap.innerHTML = '<pre>' + text + '</pre>'; }
+            };
+            document.head.appendChild(s);
+          }
+        }
+      }
+    });
+  }
+
   /* ---- Modal: Add/Edit Todo ---- */
   function showTodoModal(todo, pageContainer, defaultParentId, draftData, defaultDueDate) {
     const isEdit = !!todo;
@@ -1934,20 +1965,20 @@ window.TabFlowTodo = (function() {
             </div>
           </div>
           <div class="td-form-side">
-            <div class="td-form-group td-side-desc">
-              <div class="td-side-desc-head">
-                <label class="td-form-label">${zh?'描述':'Description'} <span class="td-paste-hint">${zh?'(支持 Markdown)':'(Markdown)'}</span></label>
-                <div class="td-md-toggle">
-                  <button type="button" class="td-md-tab active" data-mode="edit">${zh?'编辑':'Edit'}</button>
-                  <button type="button" class="td-md-tab" data-mode="preview">${zh?'预览':'Preview'}</button>
-                </div>
-              </div>
-              <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="6" placeholder="${zh?'添加详细描述，支持 Markdown...':'Add description, Markdown supported...'}">${_esc(data.desc)}</textarea>
-              <div class="td-md-preview" id="tdMdPreview"></div>
-            </div>
-            <div class="td-form-group td-side-preview">
+            <div class="td-form-group td-side-attach" id="tdSideAttach" style="display:none">
               <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'} <span class="td-paste-hint">${zh?'(支持 Ctrl+V 粘贴)':'(Ctrl+V to paste)'}</span></label>
               <div class="td-attach-area" id="tdAttachArea"></div>
+            </div>
+            <div class="td-form-group td-side-desc">
+              <div class="td-side-desc-head">
+                <label class="td-form-label">${zh?'描述':'Description'} <span class="td-paste-hint">${zh?'(支持 Markdown / Mermaid)':'(Markdown / Mermaid)'}</span></label>
+                <div class="td-md-toggle">
+                  <button type="button" class="td-md-tab ${(_state.settings.todoDescMode||'edit')==='edit'?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
+                  <button type="button" class="td-md-tab ${_state.settings.todoDescMode==='preview'?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+                </div>
+              </div>
+              <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="6" placeholder="${zh?'添加详细描述，支持 Markdown 和 Mermaid...':'Add description, Markdown & Mermaid supported...'}">${_esc(data.desc)}</textarea>
+              <div class="td-md-preview" id="tdMdPreview"></div>
             </div>
           </div>
         </div>
@@ -2293,6 +2324,36 @@ window.TabFlowTodo = (function() {
     // Markdown edit/preview toggle for description
     const descTextarea = overlay.querySelector('#tdDesc');
     const mdPreview = overlay.querySelector('#tdMdPreview');
+    const sideAttach = overlay.querySelector('#tdSideAttach');
+
+    // Show attachment section if there are images/attachments
+    if (data.attachments && data.attachments.length) sideAttach.style.display = '';
+
+    // Auto-show/hide attachment section based on content
+    function updateAttachVisibility() {
+      const hasContent = (data.attachments && data.attachments.length);
+      sideAttach.style.display = hasContent ? '' : 'none';
+    }
+
+    // Apply default mode from settings
+    const defaultMode = _state.settings.todoDescMode || 'edit';
+    if (defaultMode === 'preview' && data.desc) {
+      mdPreview.innerHTML = _renderMarkdown(data.desc);
+      mdPreview.classList.add('show');
+      descTextarea.style.display = 'none';
+      overlay.querySelector('.td-md-tab[data-mode="preview"]').classList.add('active');
+      overlay.querySelector('.td-md-tab[data-mode="edit"]').classList.remove('active');
+      // Render mermaid blocks
+      renderMermaidBlocks(mdPreview);
+    }
+
+    // Apply saved height
+    if (_state.settings.todoDescHeight) {
+      const h = _state.settings.todoDescHeight;
+      descTextarea.style.height = h + 'px';
+      mdPreview.style.height = h + 'px';
+    }
+
     overlay.querySelectorAll('.td-md-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         overlay.querySelectorAll('.td-md-tab').forEach(t => t.classList.remove('active'));
@@ -2301,10 +2362,14 @@ window.TabFlowTodo = (function() {
           mdPreview.innerHTML = _renderMarkdown(descTextarea.value);
           mdPreview.classList.add('show');
           descTextarea.style.display = 'none';
+          renderMermaidBlocks(mdPreview);
+          // Save preference
+          _state.settings.todoDescMode = 'preview';
         } else {
           mdPreview.classList.remove('show');
           descTextarea.style.display = '';
           descTextarea.focus();
+          _state.settings.todoDescMode = 'edit';
         }
       });
     });

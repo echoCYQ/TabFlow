@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
     weatherRefreshInterval:30, showTodoList:true, showCalendar:true,
-    autoBackup:false
+    autoBackup:false, todoDescMode:'edit', todoDescHeight:0
   };
 
   const state = {
