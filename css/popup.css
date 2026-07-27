@@ -142,6 +142,16 @@ body{
   color:rgba(255,255,255,.3);font-size:.85rem;
 }
 
+/* Cert bypass toggle */
+.popup-cert-bypass{padding:12px 16px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-bottom:10px}
+.popup-cert-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.82rem;color:rgba(255,255,255,.7)}
+.popup-cert-toggle input{display:none}
+.popup-cert-slider{width:36px;height:20px;border-radius:10px;background:rgba(255,255,255,.12);position:relative;transition:background .25s;flex-shrink:0}
+.popup-cert-slider::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.popup-cert-toggle input:checked ~ .popup-cert-slider{background:linear-gradient(135deg,#8b5cf6,#7c3aed)}
+.popup-cert-toggle input:checked ~ .popup-cert-slider::after{transform:translateX(16px)}
+.popup-cert-hint{font-size:.68rem;color:rgba(255,255,255,.25);margin-top:6px;margin-left:44px}
+
 /* Footer */
 .popup-actions{
   display:flex;gap:10px;padding:10px 24px 14px;

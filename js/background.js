@@ -31,6 +31,77 @@ chrome.commands.onCommand.addListener(command => {
   if (command === 'quick-switch') openSwitcher();
 });
 
+// ---- SSL Certificate Error Auto-Bypass ----
+const certErrorTabs = new Map();
+const CERT_ERRORS = ['ERR_CERT_AUTHORITY_INVALID','ERR_CERT_COMMON_NAME_INVALID','ERR_CERT_DATE_INVALID','ERR_CERT_WEAK_SIGNATURE_ALGORITHM','ERR_CERT_NO_REVOCATION_MECHANISM','ERR_CERT_UNABLE_TO_CHECK_REVOCATION','ERR_CERT_REVOKED','ERR_CERT_INVALID','ERR_CERT_SYMANTEC_LEGACY','ERR_SSL_PROTOCOL_ERROR','ERR_SSL_BAD_RECORD_MAC_ALERT','ERR_SSL_OBSOLETE_VERSION','ERR_SSL_KEY_USAGE_INCOMPATIBLE'];
+
+async function isCertBypassEnabled() {
+  try {
+    const data = await chrome.storage.local.get('tabflow_settings');
+    return data.tabflow_settings?.bypassCertErrors !== false;
+  } catch(e) { return false; }
+}
+
+async function isUrlInProxyRules(url) {
+  try {
+    let host = '';
+    try { host = new URL(url).hostname; } catch(e) { return false; }
+    if (!host) return false;
+    const data = await chrome.storage.local.get(['tf_proxy_profiles', 'tf_proxy_active']);
+    const profiles = data.tf_proxy_profiles || [];
+    const activeId = data.tf_proxy_active || 'direct';
+    const activeProfile = profiles.find(p => p.id === activeId);
+    if (!activeProfile || activeProfile.type !== 'switch') return false;
+    const rules = activeProfile.rules || [];
+    return rules.some(r => {
+      const cond = r.condition || '';
+      const domain = cond.replace(/^\*\./, '.');
+      return host.endsWith(domain) || host.indexOf(cond.replace(/^\*/, '').replace(/\*$/, '')) >= 0;
+    });
+  } catch(e) { return false; }
+}
+
+chrome.webNavigation.onErrorOccurred.addListener(async (details) => {
+  if (details.frameId !== 0) return;
+  if (!CERT_ERRORS.some(e => details.error?.includes(e))) return;
+  const enabled = await isCertBypassEnabled();
+  if (!enabled) return;
+  const inProxy = await isUrlInProxyRules(details.url);
+  if (!inProxy) return;
+  const attempts = certErrorTabs.get(details.tabId) || 0;
+  if (attempts < 3) {
+    certErrorTabs.set(details.tabId, attempts + 1);
+    console.log(`[TabFlow] Cert error auto-retry ${attempts+1}/3 for ${details.url}`);
+    setTimeout(() => {
+      try { chrome.tabs.reload(details.tabId); } catch(e) {}
+    }, 300 + attempts * 500);
+  }
+});
+
+chrome.webNavigation.onCompleted.addListener((details) => {
+  if (details.frameId === 0) certErrorTabs.delete(details.tabId);
+});
+
+// Also detect when tab shows chrome://network-error (cert interstitial)
+chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+  if (change.url && (change.url.startsWith('chrome://network-error/') || change.url.includes('#certerror'))) {
+    const enabled = await isCertBypassEnabled();
+    if (!enabled) return;
+    const inProxy = await isUrlInProxyRules(tab.pendingUrl || tab.url || '');
+    if (!inProxy) return;
+    const attempts = certErrorTabs.get(tabId) || 0;
+    if (attempts < 3) {
+      certErrorTabs.set(tabId, attempts + 1);
+      console.log(`[TabFlow] Cert interstitial detected, retry ${attempts+1}/3`);
+      setTimeout(() => {
+        try { chrome.tabs.goBack(tabId); } catch(e) {
+          try { chrome.tabs.reload(tabId); } catch(e2) {}
+        }
+      }, 500 + attempts * 500);
+    }
+  }
+});
+
 async function openSwitcher() {
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!activeTab) return;
@@ -601,6 +672,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'getProxyDebug') {
     chrome.proxy.settings.get({}, (details) => {
       sendResponse({ settings: details.value, lastError: _lastProxyError });
+    });
+    return true;
+  }
+  if (message.action === 'getCertBypassSetting') {
+    chrome.storage.local.get('tabflow_settings').then(data => {
+      sendResponse({ enabled: data.tabflow_settings?.bypassCertErrors !== false });
+    });
+    return true;
+  }
+  if (message.action === 'setCertBypassSetting') {
+    chrome.storage.local.get('tabflow_settings').then(data => {
+      const s = data.tabflow_settings || {};
+      s.bypassCertErrors = message.enabled;
+      chrome.storage.local.set({ tabflow_settings: s });
+      sendResponse({ success: true });
     });
     return true;
   }
