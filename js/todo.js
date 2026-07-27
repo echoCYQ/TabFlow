@@ -2365,25 +2365,61 @@ window.TabFlowTodo = (function() {
       });
     });
 
-    // Fullscreen preview
+    // Fullscreen — shows current mode (edit or preview)
     overlay.querySelector('#tdDescFullscreen')?.addEventListener('click', () => {
+      const isPreviewMode = overlay.querySelector('.td-md-tab[data-mode="preview"]')?.classList.contains('active');
       const fsOverlay = document.createElement('div');
       fsOverlay.className = 'td-desc-fs-overlay';
       fsOverlay.innerHTML = `
         <div class="td-desc-fs-panel">
           <div class="td-desc-fs-header">
             <button class="td-desc-fs-back" id="tdFsBack">${zh?'← 返回':'← Back'}</button>
-            <span class="td-desc-fs-title">${zh?'预览':'Preview'}</span>
+            <div class="td-md-toggle" id="tdFsToggle">
+              <button type="button" class="td-md-tab ${!isPreviewMode?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
+              <button type="button" class="td-md-tab ${isPreviewMode?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+            </div>
             <button class="td-desc-fs-close">&times;</button>
           </div>
-          <div class="td-desc-fs-content" id="tdFsContent"></div>
+          <div class="td-desc-fs-body">
+            <textarea class="td-desc-fs-textarea" id="tdFsTextarea" style="${isPreviewMode?'display:none':''}">${_esc(descTextarea.value)}</textarea>
+            <div class="td-desc-fs-content" id="tdFsContent" style="${!isPreviewMode?'display:none':''}"></div>
+          </div>
         </div>`;
       document.body.appendChild(fsOverlay);
       requestAnimationFrame(() => fsOverlay.classList.add('show'));
+
+      const fsTextarea = fsOverlay.querySelector('#tdFsTextarea');
       const fsContent = fsOverlay.querySelector('#tdFsContent');
-      fsContent.innerHTML = _renderMarkdown(descTextarea.value);
-      renderMermaidBlocks(fsContent);
+
+      function renderPreview() {
+        fsContent.innerHTML = _renderMarkdown(fsTextarea.value);
+        renderMermaidBlocks(fsContent);
+      }
+      if (isPreviewMode) renderPreview();
+
+      // Toggle edit/preview in fullscreen
+      fsOverlay.querySelectorAll('.td-md-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          fsOverlay.querySelectorAll('.td-md-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          if (tab.dataset.mode === 'preview') {
+            renderPreview();
+            fsTextarea.style.display = 'none';
+            fsContent.style.display = '';
+          } else {
+            fsTextarea.style.display = '';
+            fsContent.style.display = 'none';
+            fsTextarea.focus();
+          }
+        });
+      });
+
+      // Sync textarea changes back to original
+      fsTextarea.addEventListener('input', () => { descTextarea.value = fsTextarea.value; });
+
       function closeFs() {
+        // Sync back
+        descTextarea.value = fsTextarea.value;
         fsOverlay.classList.remove('show');
         setTimeout(() => fsOverlay.remove(), 250);
         document.removeEventListener('keydown', onEsc);
@@ -2488,6 +2524,8 @@ window.TabFlowTodo = (function() {
           reader.onload = async () => {
             await saveAttachment(dataKey, reader.result);
             data.attachments.push({ name: file.name, size: file.size, dataKey, mime: file.type || '' });
+            updateAttachVisibility();
+            renderAttachments();
             resolve();
           };
           reader.readAsArrayBuffer(file);
