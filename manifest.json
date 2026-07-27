@@ -50,7 +50,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icons/*", "switcher.html", "css/*", "js/*"],
+      "resources": ["icons/*", "switcher.html", "css/*", "js/*", "font/*"],
       "matches": ["<all_urls>"]
     }
   ]

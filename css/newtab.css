@@ -670,12 +670,28 @@
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
+
+/* ---- 自定义字体（font/ 目录，可在设置→外观→字体显示切换） ---- */
+@font-face{font-family:'MapleMono-Thin';src:url('../font/MapleMono-NF-CN-Thin.ttf') format('truetype');font-display:swap}
+@font-face{font-family:'MapleMono-Light';src:url('../font/MapleMono-NF-CN-Light.ttf') format('truetype');font-display:swap}
+@font-face{font-family:'MapleMono-Regular';src:url('../font/MapleMono-NF-CN-Regular.ttf') format('truetype');font-display:swap}
+@font-face{font-family:'MapleMono-SemiBold';src:url('../font/MapleMono-NF-CN-SemiBold.ttf') format('truetype');font-display:swap}
+
 html, body {
   width:100%; height:100%; overflow:hidden;
   font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
   background:var(--bg-primary); color:var(--text-primary);
   transition: background 0.4s ease;
 }
+
+/* 字体显示切换：data-font 作用于 html，覆盖全局（含 font-family:inherit 的子元素） */
+html[data-font="thin"], html[data-font="thin"] body{font-family:'MapleMono-Thin','Inter',-apple-system,sans-serif}
+html[data-font="light"], html[data-font="light"] body{font-family:'MapleMono-Light','Inter',-apple-system,sans-serif}
+html[data-font="regular"], html[data-font="regular"] body{font-family:'MapleMono-Regular','Inter',-apple-system,sans-serif}
+html[data-font="semibold"], html[data-font="semibold"] body{font-family:'MapleMono-SemiBold','Inter',-apple-system,sans-serif}
+
+/* 字体选择组按钮较多时允许换行 */
+.settings-toggle-group.settings-toggle-wrap{flex-wrap:wrap}
 body::before {
   content:''; position:fixed; top:-50%; left:-50%; width:200%; height:200%;
   background: radial-gradient(ellipse at 20% 50%,var(--g1) 0%,transparent 50%),
@@ -2272,17 +2288,49 @@ body::before {
 .td-desc-input{background:transparent;border-color:transparent;font-size:13px;min-height:44px}
 .td-desc-input:hover{background:var(--w-03)}
 .td-desc-input:focus{background:var(--w-04);border-color:var(--accent)}
+/* Side description (Markdown) */
+.td-side-desc{display:flex;flex-direction:column;min-height:0}
+.td-side-desc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.td-md-toggle{display:flex;gap:2px;background:var(--w-04);border:1px solid var(--border);border-radius:8px;padding:2px;flex-shrink:0}
+.td-md-tab{font-size:10px;font-weight:600;padding:3px 10px;border:none;border-radius:6px;background:none;color:var(--text-muted);cursor:pointer;font-family:inherit;transition:all .2s;letter-spacing:.3px}
+.td-md-tab.active{background:var(--accent);color:#fff}
+.td-md-tab:hover:not(.active){color:var(--text-primary)}
+.td-form-side .td-desc-input{background:var(--w-04);border-color:var(--border);min-height:130px;resize:vertical;font-size:12.5px;line-height:1.65}
+.td-md-preview{display:none;background:var(--w-04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-height:130px;max-height:300px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
+.td-md-preview.show{display:block}
+.td-md-preview::-webkit-scrollbar{width:4px}
+.td-md-preview::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
+.td-md-preview p{margin:0 0 8px}
+.td-md-preview p:last-child{margin-bottom:0}
+.td-md-preview h2,.td-md-preview h3,.td-md-preview h4,.td-md-preview h5{color:var(--text-primary);margin:10px 0 6px;font-weight:700;line-height:1.4}
+.td-md-preview h2{font-size:16px}
+.td-md-preview h3{font-size:14.5px}
+.td-md-preview h4{font-size:13.5px}
+.td-md-preview h5{font-size:12.5px}
+.td-md-preview>:first-child{margin-top:0}
+.td-md-preview ul,.td-md-preview ol{margin:0 0 8px;padding-left:20px}
+.td-md-preview li{margin:2px 0}
+.td-md-preview code{background:var(--w-06);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11px;font-family:'SF Mono',Consolas,monospace;color:var(--accent-light)}
+.td-md-preview pre{background:var(--w-06);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 8px;overflow-x:auto}
+.td-md-preview pre code{background:none;border:none;padding:0;color:var(--text-secondary)}
+.td-md-preview blockquote{border-left:3px solid var(--accent);padding:3px 0 3px 10px;margin:0 0 8px;color:var(--text-muted);background:var(--w-03);border-radius:0 6px 6px 0}
+.td-md-preview a{color:var(--accent-light);text-decoration:underline}
+.td-md-preview hr{border:none;border-top:1px solid var(--border);margin:10px 0}
+.td-md-preview img{max-width:100%;border-radius:8px;margin:4px 0}
+.td-md-preview del{color:var(--text-muted)}
+.td-md-preview strong{color:var(--text-primary)}
+.td-md-empty{color:var(--text-muted);font-style:italic}
 .td-form-layout{display:flex;gap:24px;align-items:flex-start}
-.td-form-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
-.td-form-side{flex:0 0 300px;max-width:300px;min-width:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column;background:var(--w-03);border:1px solid var(--border);border-radius:14px;padding:12px 16px;max-height:calc(90vh - 200px);overflow-y:auto}
+.td-form-main{flex:0 0 460px;max-width:460px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.td-form-side{flex:1;max-width:none;min-width:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column;gap:16px;background:var(--w-03);border:1px solid var(--border);border-radius:14px;padding:14px 16px;max-height:calc(90vh - 200px);overflow-y:auto}
 .td-form-side::-webkit-scrollbar{width:4px}
 .td-form-side::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
 .td-side-preview{flex:1;display:flex;flex-direction:column;min-height:0}
-.td-form-side .td-attach-area{flex:1;min-height:420px;display:flex;flex-direction:column}
+.td-form-side .td-attach-area{flex:1;min-height:260px;display:flex;flex-direction:column}
 .td-form-side .td-attach-btns{margin-top:auto;padding-top:10px}
 .td-form-side .td-img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
 .td-form-side .td-img-cell{aspect-ratio:1;border-radius:10px}
-@media(max-width:860px){.td-form-layout{flex-direction:column}.td-form-side{flex:1;max-width:none;position:static;max-height:none}}
+@media(max-width:860px){.td-form-layout{flex-direction:column}.td-form-main{flex:1;max-width:none}.td-form-side{flex:1;max-width:none;position:static;max-height:none}}
 .td-form-input,.td-form-textarea{
   padding:12px 16px;background:var(--w-04);
   border:1px solid var(--border);border-radius:10px;
@@ -3504,8 +3552,14 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .cal-toast-error{background:rgba(239,68,68,.9);color:#fff}
 
 /* ============ Scroll Time Picker ============ */
-.td-scroll-picker{display:flex;gap:6px;align-items:center;margin-top:0;max-height:0;overflow:hidden;opacity:0;transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s cubic-bezier(.4,0,.2,1),margin-top .4s cubic-bezier(.4,0,.2,1)}
-.td-scroll-picker.expanded{max-height:160px;opacity:1;margin-top:4px}
+.td-scroll-picker{display:flex;gap:6px;align-items:center}
+/* Time picker popup (floating dialog) */
+.td-time-popup{position:absolute;z-index:60;background:var(--bg-secondary);border:1px solid var(--border);border-radius:14px;padding:14px 16px;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 40px var(--accent-glow);animation:tdTimePopIn .22s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tdTimePopIn{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+.td-time-popup-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px}
+.td-time-popup-title{font-size:12px;font-weight:600;color:var(--text-primary);letter-spacing:.2px}
+.td-time-popup-done{padding:4px 14px;font-size:11px;font-weight:600;background:var(--accent);border:none;border-radius:7px;color:#fff;cursor:pointer;font-family:inherit;transition:background .2s}
+.td-time-popup-done:hover{background:var(--accent-light)}
 .td-scroll-col{position:relative;height:120px;overflow:hidden;border-radius:10px;background:var(--w-04);border:1px solid var(--border);flex:1;min-width:0}
 .td-scroll-col-narrow{max-width:48px;flex:0 0 48px}
 .td-scroll-col-wide{max-width:72px;flex:0 0 72px}

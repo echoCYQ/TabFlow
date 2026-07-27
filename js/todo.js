@@ -1778,6 +1778,64 @@ window.TabFlowTodo = (function() {
     });
   }
 
+  /* ---- Mini Markdown Renderer (for description preview) ---- */
+  function _mdInline(s) {
+    // inline code first (protect its content)
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // images ![alt](url)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) =>
+      /^(https?:|data:image\/)/i.test(url) ? `<img src="${url}" alt="${alt}" />` : m);
+    // links [text](url)
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, url) =>
+      /^(https?:|mailto:)/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener">${txt}</a>` : m);
+    // bold **text** / __text__
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    // italic *text* / _text_
+    s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^_])_([^_]+)_/g, '$1<em>$2</em>');
+    // strikethrough ~~text~~
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    return s;
+  }
+  function _renderMarkdown(src) {
+    if (!src || !src.trim()) return '<p class="td-md-empty">' + ((_state && _state.settings.lang === 'zh') ? '暂无描述，点击"编辑"输入' : 'No description yet') + '</p>';
+    const esc = str => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const lines = esc(src).split('\n');
+    let html = '', inCode = false, codeBuf = [], listType = null, listBuf = [];
+    const flushList = () => {
+      if (listBuf.length) {
+        html += `<${listType}>` + listBuf.map(li => `<li>${_mdInline(li)}</li>`).join('') + `</${listType}>`;
+        listBuf = []; listType = null;
+      }
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^```/.test(line.trim())) {
+        if (inCode) { html += '<pre><code>' + codeBuf.join('\n') + '</code></pre>'; codeBuf = []; inCode = false; }
+        else { flushList(); inCode = true; }
+        continue;
+      }
+      if (inCode) { codeBuf.push(line); continue; }
+      const trimmed = line.trim();
+      if (!trimmed) { flushList(); continue; }
+      let m = trimmed.match(/^(#{1,4})\s+(.*)$/);
+      if (m) { flushList(); const lv = m[1].length + 1; html += `<h${lv}>${_mdInline(m[2])}</h${lv}>`; continue; }
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) { flushList(); html += '<hr />'; continue; }
+      m = trimmed.match(/^&gt;\s?(.*)$/);
+      if (m) { flushList(); html += `<blockquote>${_mdInline(m[1])}</blockquote>`; continue; }
+      m = trimmed.match(/^[-*+]\s+(.*)$/);
+      if (m) { if (listType !== 'ul') { flushList(); listType = 'ul'; } listBuf.push(m[1]); continue; }
+      m = trimmed.match(/^\d+\.\s+(.*)$/);
+      if (m) { if (listType !== 'ol') { flushList(); listType = 'ol'; } listBuf.push(m[1]); continue; }
+      flushList();
+      html += `<p>${_mdInline(trimmed)}</p>`;
+    }
+    if (inCode) html += '<pre><code>' + codeBuf.join('\n') + '</code></pre>';
+    flushList();
+    return html;
+  }
+
   /* ---- Modal: Add/Edit Todo ---- */
   function showTodoModal(todo, pageContainer, defaultParentId, draftData, defaultDueDate) {
     const isEdit = !!todo;
@@ -1801,10 +1859,6 @@ window.TabFlowTodo = (function() {
             <div class="td-form-group">
               <label class="td-form-label">${zh?'标题 *':'Title *'}</label>
               <input class="td-form-input td-title-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
-            </div>
-            <div class="td-form-group">
-              <label class="td-form-label">${zh?'描述':'Description'}</label>
-              <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="2" placeholder="${zh?'添加详细描述...':'Add description...'}">${_esc(data.desc)}</textarea>
             </div>
             <div class="td-form-row">
               <div class="td-form-group td-form-half">
@@ -1847,7 +1901,6 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
                     <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
                   </div>
-                  <div class="td-scroll-picker" id="tdDueScroll"></div>
                 </div>
               </div>
               <div class="td-form-group td-form-half">
@@ -1866,7 +1919,6 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
                     <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
                   </div>
-                  <div class="td-scroll-picker" id="tdRemindScroll"></div>
                 </div>
               </div>
             </div>
@@ -1882,6 +1934,17 @@ window.TabFlowTodo = (function() {
             </div>
           </div>
           <div class="td-form-side">
+            <div class="td-form-group td-side-desc">
+              <div class="td-side-desc-head">
+                <label class="td-form-label">${zh?'描述':'Description'} <span class="td-paste-hint">${zh?'(支持 Markdown)':'(Markdown)'}</span></label>
+                <div class="td-md-toggle">
+                  <button type="button" class="td-md-tab active" data-mode="edit">${zh?'编辑':'Edit'}</button>
+                  <button type="button" class="td-md-tab" data-mode="preview">${zh?'预览':'Preview'}</button>
+                </div>
+              </div>
+              <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="6" placeholder="${zh?'添加详细描述，支持 Markdown...':'Add description, Markdown supported...'}">${_esc(data.desc)}</textarea>
+              <div class="td-md-preview" id="tdMdPreview"></div>
+            </div>
             <div class="td-form-group td-side-preview">
               <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'} <span class="td-paste-hint">${zh?'(支持 Ctrl+V 粘贴)':'(Ctrl+V to paste)'}</span></label>
               <div class="td-attach-area" id="tdAttachArea"></div>
@@ -2044,7 +2107,7 @@ window.TabFlowTodo = (function() {
           e.stopPropagation();
           if (isDue) { data.dueDate = null; } else { data.remindAt = null; }
           updateTimeDisplay(target);
-          syncScrollPicker(isDue ? 'tdDueScroll' : 'tdRemindScroll', null);
+          closeTimePopup();
         });
         flashDisplay(display);
       } else {
@@ -2185,29 +2248,66 @@ window.TabFlowTodo = (function() {
       container.appendChild(makeCol(minutes, state.minute, 'td-scroll-col-narrow', (v) => { state.minute = v; fireChange(); }));
     }
 
-    function syncScrollPicker(containerId, ts) {
-      buildScrollPicker(containerId, ts, (newTs) => {
-        const isDue = containerId === 'tdDueScroll';
-        if (isDue) data.dueDate = newTs; else data.remindAt = newTs;
-        updateTimeDisplay(isDue ? 'due' : 'remind');
-      });
+    // Time picker popup: floating scroll-picker dialog anchored to a time display
+    let timePopupEl = null, timePopupTarget = null, timePopupDocHandler = null;
+    function closeTimePopup() {
+      if (timePopupEl) { timePopupEl.remove(); timePopupEl = null; timePopupTarget = null; }
+      if (timePopupDocHandler) { document.removeEventListener('mousedown', timePopupDocHandler); timePopupDocHandler = null; }
     }
-
-    // Init scroll pickers
-    buildScrollPicker('tdDueScroll', data.dueDate, (ts) => { data.dueDate = ts; updateTimeDisplay('due'); });
-    buildScrollPicker('tdRemindScroll', data.remindAt, (ts) => { data.remindAt = ts; updateTimeDisplay('remind'); });
-
-    // Toggle scroll picker visibility on time display click
-    function setupTimeToggle(displayId, scrollId) {
-      const display = overlay.querySelector('#' + displayId);
-      const scrollEl = overlay.querySelector('#' + scrollId);
-      if (!display || !scrollEl) return;
-      display.addEventListener('click', () => {
-        scrollEl.classList.toggle('expanded');
+    function openTimePopup(displayEl, target) {
+      if (timePopupEl && timePopupTarget === target) { closeTimePopup(); return; }
+      closeTimePopup();
+      timePopupTarget = target;
+      const isDue = target === 'due';
+      timePopupEl = document.createElement('div');
+      timePopupEl.className = 'td-time-popup';
+      timePopupEl.innerHTML = `
+        <div class="td-time-popup-head">
+          <span class="td-time-popup-title">${isDue ? (zh?'设置到期时间':'Set Due Date') : (zh?'设置提醒时间':'Set Reminder')}</span>
+          <button type="button" class="td-time-popup-done">${zh?'完成':'Done'}</button>
+        </div>
+        <div class="td-scroll-picker td-time-popup-scroll" id="tdTimePopupScroll"></div>`;
+      overlay.appendChild(timePopupEl);
+      buildScrollPicker('tdTimePopupScroll', isDue ? data.dueDate : data.remindAt, (ts) => {
+        if (isDue) data.dueDate = ts; else data.remindAt = ts;
+        updateTimeDisplay(target);
       });
+      // Anchor below the display (flip above if near viewport bottom)
+      const r = displayEl.getBoundingClientRect();
+      const pw = timePopupEl.offsetWidth, ph = timePopupEl.offsetHeight;
+      let left = r.left;
+      let top = r.bottom + 8;
+      if (left + pw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pw - 12);
+      if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 8);
+      timePopupEl.style.left = left + 'px';
+      timePopupEl.style.top = top + 'px';
+      timePopupEl.querySelector('.td-time-popup-done').addEventListener('click', closeTimePopup);
+      timePopupDocHandler = (e) => {
+        if (timePopupEl && !timePopupEl.contains(e.target) && !e.target.closest('.td-time-display')) closeTimePopup();
+      };
+      document.addEventListener('mousedown', timePopupDocHandler);
     }
-    setupTimeToggle('tdDueDisplay', 'tdDueScroll');
-    setupTimeToggle('tdRemindDisplay', 'tdRemindScroll');
+    overlay.querySelector('#tdDueDisplay').addEventListener('click', () => openTimePopup(overlay.querySelector('#tdDueDisplay'), 'due'));
+    overlay.querySelector('#tdRemindDisplay').addEventListener('click', () => openTimePopup(overlay.querySelector('#tdRemindDisplay'), 'remind'));
+
+    // Markdown edit/preview toggle for description
+    const descTextarea = overlay.querySelector('#tdDesc');
+    const mdPreview = overlay.querySelector('#tdMdPreview');
+    overlay.querySelectorAll('.td-md-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        overlay.querySelectorAll('.td-md-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        if (tab.dataset.mode === 'preview') {
+          mdPreview.innerHTML = _renderMarkdown(descTextarea.value);
+          mdPreview.classList.add('show');
+          descTextarea.style.display = 'none';
+        } else {
+          mdPreview.classList.remove('show');
+          descTextarea.style.display = '';
+          descTextarea.focus();
+        }
+      });
+    });
 
     // Due date presets
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
@@ -2217,7 +2317,7 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
         data.dueDate = d.getTime();
-        syncScrollPicker('tdDueScroll', data.dueDate);
+        closeTimePopup();
         updateTimeDisplay('due');
       });
     });
@@ -2230,7 +2330,7 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
-        syncScrollPicker('tdRemindScroll', data.remindAt);
+        closeTimePopup();
         updateTimeDisplay('remind');
       });
     });
@@ -2240,8 +2340,9 @@ window.TabFlowTodo = (function() {
       btn.addEventListener('click', e => {
         e.stopPropagation();
         const target = btn.dataset.target;
-        if (target === 'due') { data.dueDate = null; syncScrollPicker('tdDueScroll', null); }
-        else { data.remindAt = null; syncScrollPicker('tdRemindScroll', null); }
+        if (target === 'due') { data.dueDate = null; }
+        else { data.remindAt = null; }
+        closeTimePopup();
         updateTimeDisplay(target);
       });
     });

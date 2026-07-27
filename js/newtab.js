@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sAppearance:'外观', sAppearanceDesc:'自定义主题、圆角风格和视觉效果。',
       sCorner:'圆角样式', cornerRounded:'圆角', cornerPill:'胶囊', cornerSquare:'直角',
       sTheme:'主题配色',
+      sFont:'字体显示', fontDefault:'默认', fontThin:'Maple 极细', fontLight:'Maple 细体', fontRegular:'Maple 常规', fontSemiBold:'Maple 半粗',
       sLayout:'布局 & 间距', sLayoutDesc:'调整卡片大小、间距和密度。',
       sCardSize:'卡片大小', sizeCompact:'紧凑', sizeNormal:'标准', sizeLarge:'宽松',
       sGap:'卡片间距', sCols:'每行列数', sParticles:'背景粒子',
@@ -61,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sAppearance:'Appearance', sAppearanceDesc:'Customize theme, corner style, and visual effects.',
       sCorner:'Corner Style', cornerRounded:'Rounded', cornerPill:'Pill', cornerSquare:'Square',
       sTheme:'Theme',
+      sFont:'Font', fontDefault:'Default', fontThin:'Maple Thin', fontLight:'Maple Light', fontRegular:'Maple Regular', fontSemiBold:'Maple SemiBold',
       sLayout:'Layout & Spacing', sLayoutDesc:'Adjust card sizes, gaps, and density.',
       sCardSize:'Card Size', sizeCompact:'Compact', sizeNormal:'Normal', sizeLarge:'Large',
       sGap:'Card Gap', sCols:'Columns', sParticles:'Particles',
@@ -105,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const DEFAULTS = {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
-    cardGap:8, cardCols:5, particles:true, defaultView:'home',
+    cardGap:8, cardCols:5, particles:true, defaultView:'home', fontFamily:'default',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true,
@@ -210,11 +212,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-theme',s.theme);
     document.documentElement.setAttribute('data-corners',s.corners);
     document.documentElement.setAttribute('data-card-size',s.cardSize);
+    document.documentElement.setAttribute('data-font',s.fontFamily||'default');
     document.documentElement.style.setProperty('--card-gap',s.cardGap+'px');
     document.documentElement.style.setProperty('--card-cols',s.cardCols);
 
     syncTG('cornerStyleGroup',s.corners); syncTG('cardSizeGroup',s.cardSize);
     syncTG('defaultViewGroup',s.defaultView); syncTG('langGroup',s.lang);
+    syncTG('fontGroup',s.fontFamily||'default');
     syncR('cardGap','cardGapVal',s.cardGap,'px'); syncR('cardCols','cardColsVal',s.cardCols,'');
     syncCB('particlesToggle',s.particles); syncCB('showFavicon',s.showFavicon);
     syncCB('showDomain',s.showDomain); syncCB('showUrl',s.showUrl);
@@ -298,6 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     bindTG('langGroup',v=>{state.settings.lang=v;applyAndSave();render()});
     bindTG('cornerStyleGroup',v=>{state.settings.corners=v;applyAndSave()});
+    bindTG('fontGroup',v=>{state.settings.fontFamily=v;applyAndSave()});
     bindTG('cardSizeGroup',v=>{state.settings.cardSize=v;applyAndSave()});
     bindTG('defaultViewGroup',v=>{state.settings.defaultView=v;state.view=v;applyAndSave();render()});
     bindR('cardGap','cardGapVal','px',v=>{state.settings.cardGap=v;applyAndSave()});
