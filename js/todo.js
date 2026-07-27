@@ -2805,6 +2805,62 @@ window.TabFlowTodo = (function() {
   }
 
   /* ---- Public API ---- */
+  // Export all IndexedDB attachments as base64 for backup
+  async function exportAttachments() {
+    if (!db) return {};
+    return new Promise(resolve => {
+      const result = {};
+      const tx = db.transaction('attachments', 'readonly');
+      const store = tx.objectStore('attachments');
+      const req = store.openCursor();
+      req.onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const key = cursor.key;
+          const value = cursor.value;
+          // Convert ArrayBuffer/Blob to base64
+          if (value instanceof ArrayBuffer) {
+            const bytes = new Uint8Array(value);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            result[key] = { data: btoa(binary), type: 'base64' };
+          } else if (value instanceof Blob) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const bytes = new Uint8Array(reader.result);
+              let binary = '';
+              for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+              result[key] = { data: btoa(binary), type: 'base64' };
+              cursor.continue();
+            };
+            reader.readAsArrayBuffer(value);
+            return;
+          } else {
+            result[key] = { data: value, type: 'raw' };
+          }
+          cursor.continue();
+        }
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => resolve(result);
+    });
+  }
+
+  // Import IndexedDB attachments from base64 backup data
+  async function importAttachments(attachData) {
+    if (!db || !attachData || typeof attachData !== 'object') return;
+    for (const [key, val] of Object.entries(attachData)) {
+      try {
+        if (val?.type === 'base64' && val.data) {
+          const binary = atob(val.data);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          await saveAttachment(key, bytes.buffer);
+        }
+      } catch(e) { console.error('[TabFlow] Failed to restore attachment:', key, e); }
+    }
+  }
+
   return {
     async init(msg, t, esc, state, onNavigate) {
       _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
@@ -2834,6 +2890,8 @@ window.TabFlowTodo = (function() {
     },
     exportData,
     importData,
+    exportAttachments,
+    importAttachments,
     get todos() { return todoState.todos; }
   };
 })();

@@ -374,6 +374,11 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const res = await msg({ action: 'exportAllData' });
           if (res && res.exportData) {
+            // Also export IndexedDB attachments
+            if (window.TabFlowTodo && window.TabFlowTodo.exportAttachments) {
+              const attachments = await window.TabFlowTodo.exportAttachments();
+              res.exportData.attachments = attachments;
+            }
             const blob = new Blob([JSON.stringify(res.exportData, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -399,7 +404,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const text = await file.text();
             const obj = JSON.parse(text);
             if (!obj.data || typeof obj.data !== 'object') throw new Error('Invalid format');
+            const attachData = obj.data.attachments || null;
+            delete obj.data.attachments;
             await msg({ action: 'importAllData', data: obj.data });
+            // Restore IndexedDB attachments
+            if (attachData && window.TabFlowTodo && window.TabFlowTodo.importAttachments) {
+              await window.TabFlowTodo.importAttachments(attachData);
+            }
             alert(t().sRestoreSuccess);
             setTimeout(() => location.reload(), 500);
           } catch(e) {
