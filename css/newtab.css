@@ -1513,12 +1513,13 @@ body::before {
 
 /* ===== Search context badge ===== */
 .search-context-badge{
-  position:absolute;right:120px;top:50%;transform:translateY(-50%);
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
   font-size:9px;font-weight:600;letter-spacing:.5px;
   padding:2px 7px;border-radius:8px;
   background:var(--accent-bg);color:var(--accent-light);
   border:1px solid var(--w-06);pointer-events:none;
 }
+.search-shortcut{display:none}
 
 /* ===== Bookmark view toggle ===== */
 .bm-view-toggle{
@@ -3652,3 +3653,16 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 .fav-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
 .fav-tag{font-size:.68rem;padding:2px 8px;border-radius:8px;background:var(--accent-bg);color:var(--accent-light)}
 .fav-empty{text-align:center;color:var(--text-muted);font-size:.9rem;padding:60px 20px;grid-column:1/-1}
+
+/* Font size / line height / letter spacing settings */
+.settings-slider-row{display:flex;align-items:center;gap:12px;flex:1;max-width:280px}
+.settings-slider{flex:1;height:4px;-webkit-appearance:none;appearance:none;background:var(--w-08);border-radius:2px;outline:none;cursor:pointer}
+.settings-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 1px 4px var(--accent-glow)}
+.settings-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:none}
+.settings-slider-val{font-size:11px;color:var(--text-muted);min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Global font size variables */
+html{font-size:var(--global-font-size,14px)}
+body{line-height:var(--global-line-height,1.5);letter-spacing:var(--global-letter-spacing,0)}
+.td-desc-input{resize:vertical !important;min-height:120px !important}
+.td-form-side .td-attach-area{min-height:120px}

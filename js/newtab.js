@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
     weatherRefreshInterval:30, showTodoList:true, showCalendar:true,
-    autoBackup:false, todoDescMode:'edit', todoDescHeight:0
+    autoBackup:false, todoDescMode:'edit', todoDescHeight:0, fontSize:14, fontLineHeight:1.5, fontLetterSpacing:0
   };
 
   const state = {
@@ -215,10 +215,17 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-font',s.fontFamily||'default');
     document.documentElement.style.setProperty('--card-gap',s.cardGap+'px');
     document.documentElement.style.setProperty('--card-cols',s.cardCols);
+    // Apply font size / line height / letter spacing globally
+    const fs=s.fontSize||14, lh=s.fontLineHeight||1.5, ls=(s.fontLetterSpacing||0)+'px';
+    document.documentElement.style.setProperty('--global-font-size',fs+'px');
+    document.documentElement.style.setProperty('--global-line-height',lh);
+    document.documentElement.style.setProperty('--global-letter-spacing',ls);
 
     syncTG('cornerStyleGroup',s.corners); syncTG('cardSizeGroup',s.cardSize);
     syncTG('defaultViewGroup',s.defaultView); syncTG('langGroup',s.lang);
     syncTG('fontGroup',s.fontFamily||'default');
+    syncTG('todoDescModeGroup',s.todoDescMode||'edit');
+    syncR('fontSizeSlider','fontSizeVal',s.fontSize||14,'px'); syncR('fontLineHeightSlider','fontLineHeightVal',s.fontLineHeight||1.5,''); syncR('fontLetterSpacingSlider','fontLetterSpacingVal',s.fontLetterSpacing||0,'px');
     syncR('cardGap','cardGapVal',s.cardGap,'px'); syncR('cardCols','cardColsVal',s.cardCols,'');
     syncCB('particlesToggle',s.particles); syncCB('showFavicon',s.showFavicon);
     syncCB('showDomain',s.showDomain); syncCB('showUrl',s.showUrl);
@@ -325,6 +332,12 @@ document.addEventListener('DOMContentLoaded', () => {
     bindTG('calAgendaDaysGroup',v=>{state.settings.calAgendaDays=+v;applyAndSave();render()});
     bindCB('autoBackupToggle',v=>{state.settings.autoBackup=v;applyAndSave();msg({action:v?'enableAutoBackup':'disableAutoBackup'});const info=document.getElementById('autoBackupInfo');if(info)info.style.display=v?'flex':'none'});
     bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
+    // Todo desc mode toggle
+    bindTG('todoDescModeGroup',v=>{state.settings.todoDescMode=v;applyAndSave()});
+    // Font size/line height/letter spacing sliders
+    const fsSlider=$('fontSizeSlider'); if(fsSlider){fsSlider.addEventListener('input',()=>{state.settings.fontSize=+fsSlider.value;$('fontSizeVal').textContent=fsSlider.value+'px';applyAllSettings()});fsSlider.addEventListener('change',()=>{saveSettings()})}
+    const lhSlider=$('fontLineHeightSlider'); if(lhSlider){lhSlider.addEventListener('input',()=>{state.settings.fontLineHeight=+lhSlider.value;$('fontLineHeightVal').textContent=lhSlider.value;applyAllSettings()});lhSlider.addEventListener('change',()=>{saveSettings()})}
+    const lsSlider=$('fontLetterSpacingSlider'); if(lsSlider){lsSlider.addEventListener('input',()=>{state.settings.fontLetterSpacing=+lsSlider.value;$('fontLetterSpacingVal').textContent=lsSlider.value+'px';applyAllSettings()});lsSlider.addEventListener('change',()=>{saveSettings()})}
 
     const weatherCityDisplay=$('weatherCityDisplay');
     const weatherCitySetting=$('weatherCitySetting');

@@ -239,6 +239,37 @@
             </div>
           </div>
 
+          <div class="settings-row">
+            <label class="settings-label">字体大小</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontSizeSlider" min="11" max="20" value="14" />
+              <span class="settings-slider-val" id="fontSizeVal">14px</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">行间距</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontLineHeightSlider" min="1.2" max="2.0" step="0.1" value="1.5" />
+              <span class="settings-slider-val" id="fontLineHeightVal">1.5</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">字间距</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontLetterSpacingSlider" min="-1" max="5" step="0.5" value="0" />
+              <span class="settings-slider-val" id="fontLetterSpacingVal">0px</span>
+            </div>
+          </div>
+
+          <div class="settings-section-title">待办编辑</div>
+          <div class="settings-row">
+            <label class="settings-label">描述默认模式</label>
+            <div class="settings-toggle-group" id="todoDescModeGroup">
+              <button class="stg-btn active" data-val="edit">编辑</button>
+              <button class="stg-btn" data-val="preview">预览</button>
+            </div>
+          </div>
+
           <div class="settings-row"><label class="settings-label" data-i18n="sTheme">主题配色</label></div>
           <div class="theme-grid" id="themeGrid">
             <button class="theme-card active" data-theme="violet">
