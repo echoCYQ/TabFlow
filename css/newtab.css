@@ -2289,8 +2289,8 @@ body::before {
 .td-desc-input{background:transparent;border-color:transparent;font-size:13px;min-height:44px}
 .td-desc-input:hover{background:var(--w-03)}
 .td-desc-input:focus{background:var(--w-04);border-color:var(--accent)}
-.td-form-side .td-desc-input{background:var(--w-04);border-color:var(--border);flex:1;min-height:200px;resize:vertical;font-size:12.5px;line-height:1.65;width:100%;box-sizing:border-box}
-.td-md-preview{display:none;background:var(--w-04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;flex:1;min-height:200px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
+.td-form-side .td-desc-input{background:var(--w-04);border-color:var(--border);flex:1;min-height:400px;resize:vertical;font-size:12.5px;line-height:1.65;width:100%;box-sizing:border-box}
+.td-md-preview{display:none;background:var(--w-04);border:1px solid var(--border);border-radius:10px;padding:12px 14px;flex:1;min-height:400px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
 .td-md-preview.show{display:block}
 .td-md-preview::-webkit-scrollbar{width:4px}
 .td-md-preview::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
@@ -2318,9 +2318,9 @@ body::before {
 .td-md-empty{color:var(--text-muted);font-style:italic}
 .td-mermaid{background:var(--w-025);border:1px solid var(--border);border-radius:10px;padding:12px;margin:8px 0;text-align:center;overflow-x:auto}
 .td-mermaid svg{max-width:100%;height:auto}
-.td-form-layout{display:flex;gap:24px;align-items:flex-start}
+.td-form-layout{display:flex;gap:24px;align-items:stretch;min-height:0}
 .td-form-main{flex:0 0 460px;max-width:460px;min-width:0;display:flex;flex-direction:column;gap:16px}
-.td-form-side{flex:1;max-width:none;min-width:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column;gap:16px;background:var(--w-03);border:1px solid var(--border);border-radius:14px;padding:14px 16px;max-height:calc(90vh - 200px);overflow-y:auto}
+.td-form-side{flex:1;max-width:none;min-width:0;display:flex;flex-direction:column;gap:16px;background:var(--w-03);border:1px solid var(--border);border-radius:14px;padding:14px 16px;overflow-y:auto}
 .td-form-side::-webkit-scrollbar{width:4px}
 .td-form-side::-webkit-scrollbar-thumb{background:rgba(139,92,246,.2);border-radius:2px}
 .td-side-attach{flex-shrink:0}
@@ -3664,7 +3664,7 @@ select.proxy-input option{background:var(--bg-secondary);color:var(--text-primar
 /* Global font size variables */
 html{font-size:var(--global-font-size,14px)}
 body{line-height:var(--global-line-height,1.5);letter-spacing:var(--global-letter-spacing,0)}
-.td-desc-input{resize:vertical !important;min-height:120px !important}
+.td-desc-input{resize:vertical !important}
 .td-form-side .td-attach-area{min-height:120px}
 
 /* Desc toolbar + fullscreen */
