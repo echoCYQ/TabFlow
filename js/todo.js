@@ -1886,6 +1886,7 @@ window.TabFlowTodo = (function() {
     <div class="td-modal-panel">
       <div class="td-modal-header">
         <h3>${isEdit ? (zh?'编辑待办':'Edit Todo') : (zh?'新建待办':'New Todo')}${isEdit && todo.seq ? ' <span class="td-modal-seq">#'+todo.seq+'</span>' : ''}</h3>
+        ${todo && todo.createdAt ? (() => { const cd=new Date(todo.createdAt); const wkd=zh?['日','一','二','三','四','五','六'][cd.getDay()]:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][cd.getDay()]; return `<span class="td-modal-created">${zh?'创建':'Created'}: ${cd.toLocaleDateString(zh?'zh-CN':'en-US',{year:'numeric',month:'2-digit',day:'2-digit'})} ${cd.toLocaleTimeString(zh?'zh-CN':'en-US',{hour:'2-digit',minute:'2-digit'})} ${wkd}</span>`; })() : ''}
         <button class="td-modal-close">&times;</button>
       </div>
       <div class="td-modal-body">

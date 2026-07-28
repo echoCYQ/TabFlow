@@ -3806,3 +3806,6 @@ body{line-height:var(--global-line-height,1.5);letter-spacing:var(--global-lette
 .td-card-completed{color:#10b981 !important;font-weight:600}
 .td-card-children{color:var(--accent-light);font-weight:500}
 .td-all-done{color:#10b981 !important}
+
+/* Created time in modal header */
+.td-modal-created{font-size:11px;color:var(--text-muted);font-weight:400;letter-spacing:0;opacity:.7;flex-shrink:0}
