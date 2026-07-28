@@ -2,6 +2,8 @@ window.TabFlowTodo = (function() {
   let _msg, _t, _esc, _state, _onNavigate, _updateBadge;
   let db = null;
 
+  function saveSettings() { _msg({ action: 'setSettings', settings: _state.settings }); }
+
   const todoState = {
     todos: [],
     filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'', customStart:null, customEnd:null },
@@ -427,7 +429,188 @@ window.TabFlowTodo = (function() {
     document.body.appendChild(overlay);
   }
 
+  /* ---- Week range helpers (shared by preview card + week report) ---- */
+  function getWeekRange(offset) {
+    const now = new Date();
+    const day = now.getDay();
+    const monday = new Date(now); monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1) + offset * 7); monday.setHours(0,0,0,0);
+    const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6); sunday.setHours(23,59,59,999);
+    return { monday, sunday };
+  }
+  function getWeekCompletedTodos(offset) {
+    const { monday, sunday } = getWeekRange(offset);
+    return todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= monday.getTime() && t.completedAt <= sunday.getTime());
+  }
+
+  /* ---- Render: Week Preview Card (todos list page) ---- */
+  function renderWeekPreviewCard(parent, container) {
+    const zh = _state.settings.lang === 'zh';
+    const weekTodos = getWeekCompletedTodos(0).sort((a, b) => b.completedAt - a.completedAt);
+    const top = weekTodos.slice(0, 5);
+    const card = document.createElement('div'); card.className = 'td-week-preview';
+    card.innerHTML = `
+      <div class="td-week-preview-head">
+        <span class="td-week-preview-title">${zh?'本周预览':'This Week'}</span>
+        <span class="td-week-preview-count">${zh?'已完成':'Done'} <b>${weekTodos.length}</b></span>
+        <button class="td-week-preview-more" id="tdWeekPreviewMore">${zh?'查看周报':'View Report'} →</button>
+      </div>
+      ${top.length ? `<div class="td-week-preview-list">${top.map(t => `<span class="td-week-preview-item"><span class="td-week-preview-item-type">${_esc(t.type||'')}</span>${_esc(t.title)}</span>`).join('')}</div>` : `<div class="td-week-preview-empty">${zh?'本周还没有完成的待办':'No completed todos this week yet'}</div>`}
+    `;
+    card.querySelector('#tdWeekPreviewMore').addEventListener('click', () => { todoState.pageMode = 'weekreport'; renderTodoPage(container); });
+    parent.appendChild(card);
+  }
+
   /* ---- Render: Analytics Panel (full-screen dashboard) ---- */
+  function renderWeekReport(page, container) {
+    const zh = _state.settings.lang === 'zh';
+    const { monday, sunday } = getWeekRange(0);
+    const weekTodos = todoState.todos.filter(t => {
+      if (!t.done || !t.completedAt) return false;
+      return t.completedAt >= monday.getTime() && t.completedAt <= sunday.getTime();
+    });
+    const dayNames = zh ? ['周一','周二','周三','周四','周五','周六','周日'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const byDay = [[],[],[],[],[],[],[]];
+    weekTodos.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; byDay[idx].push(t); });
+    const tmpl = _state.settings.weekReportTemplate || '';
+    const skills = _state.settings.weekReportSkills || [];
+    const ai = _state.settings.weekReportAI || {};
+    const aiReady = !!(ai.enabled && ai.baseUrl && ai.apiKey);
+    let activeSkillId = _state.settings.weekReportActiveSkillId;
+    if (!skills.find(sk => sk.id === activeSkillId)) activeSkillId = skills[0]?.id;
+
+    function buildRawReportText(off) {
+      const { monday: m, sunday: s } = getWeekRange(off);
+      const wt = todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+      const bd = [[],[],[],[],[],[],[]];
+      wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
+      let txt = `# ${zh?'本周工作周报':'Weekly Report'}\n${zh?'时间范围':'Period'}: ${m.toLocaleDateString(zh?'zh-CN':'en-US')} - ${s.toLocaleDateString(zh?'zh-CN':'en-US')}\n${zh?'完成':'Done'}: ${wt.length}\n\n`;
+      bd.forEach((items, i) => { if (!items.length) return; txt += `## ${dayNames[i]}\n`; items.forEach(t => { txt += `- [${t.type||'其他'}] ${t.title}${t.desc?' — '+t.desc.slice(0,80)+(t.desc.length>80?'...':''):''}\n`; }); txt += '\n'; });
+      const tmplVal = page.querySelector('#tdWrTmplInput').value;
+      if (tmplVal) txt = tmplVal.replace(/\{week\}/g, txt);
+      return txt;
+    }
+
+    page.innerHTML = `
+      <div class="td-weekreport">
+        <div class="td-wr-header">
+          <h2 class="td-wr-title">${zh?'周报':'Weekly Report'}</h2>
+          <div class="td-wr-controls">
+            <button class="td-wr-prev" id="tdWrPrev">←</button>
+            <span class="td-wr-period" id="tdWrPeriod">${monday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${sunday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}</span>
+            <button class="td-wr-next" id="tdWrNext">→</button>
+          </div>
+          <div class="td-wr-actions">
+            <button class="td-wr-btn" id="tdWrCopy">${zh?'复制':'Copy'}</button>
+            <button class="td-wr-btn td-wr-export">${zh?'导出':'Export'}</button>
+            ${skills.length ? `<select class="td-wr-skill-select" id="tdWrSkillSelect" title="${zh?'AI 生成风格':'AI skill'}">${skills.map(sk => `<option value="${sk.id}" ${sk.id===activeSkillId?'selected':''}>${_esc(sk.name)}</option>`).join('')}</select>` : ''}
+            <button class="td-wr-btn td-wr-ai-btn" id="tdWrAiGen" ${aiReady?'':'disabled'}>${zh?'AI 生成':'AI Generate'}</button>
+          </div>
+        </div>
+        ${!aiReady ? `<div class="td-wr-ai-disabled-hint">${zh?'请先在设置中配置 AI 服务后再使用 AI 生成周报':'Configure an AI service in Settings to enable AI generation'}</div>` : ''}
+        <div class="td-wr-stats">
+          <span class="td-wr-stat">${zh?'完成':'Done'}: <b>${weekTodos.length}</b></span>
+          <span class="td-wr-stat">${zh?'待办':'Pending'}: <b>${todoState.todos.filter(t=>!t.done).length}</b></span>
+        </div>
+        <div class="td-wr-body" id="tdWrBody">${byDay.map((items, i) => {
+          if (!items.length) return '';
+          return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
+        }).join('')}</div>
+        <div class="td-wr-ai-hint" id="tdWrAiHint" style="display:none"></div>
+        <div class="td-wr-template" id="tdWrTemplate" style="display:none">
+          <label class="td-wr-tmpl-label">${zh?'周报模板':'Report Template'} <span class="td-paste-hint">({week} = ${zh?'周报内容':'report content'})</span></label>
+          <textarea class="td-wr-tmpl-input" id="tdWrTmplInput" placeholder="${zh?'输入模板，{week}会被替换为周报内容...':'Enter template, {week} = report content...'}">${_esc(tmpl)}</textarea>
+          <button class="td-wr-btn" id="tdWrSaveTmpl">${zh?'保存模板':'Save Template'}</button>
+        </div>
+        <div class="td-wr-preview" id="tdWrPreview" style="display:none">
+          <label class="td-wr-tmpl-label">${zh?'AI 生成的周报':'AI Generated Report'}</label>
+          <pre class="td-wr-report-text" id="tdWrReportText"></pre>
+          <div class="td-wr-preview-actions">
+            <button class="td-wr-btn" id="tdWrAiCopy">${zh?'复制':'Copy'}</button>
+            <button class="td-wr-btn" id="tdWrAiExport">${zh?'导出':'Export'}</button>
+          </div>
+        </div>
+      </div>`;
+
+    let offset = 0;
+    function loadWeek() {
+      const { monday: m, sunday: s } = getWeekRange(offset);
+      const wt = todoState.todos.filter(t => t.done && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+      page.querySelector('#tdWrPeriod').textContent = `${m.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${s.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}`;
+      const bd = [[],[],[],[],[],[],[]];
+      wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
+      page.querySelector('#tdWrBody').innerHTML = bd.map((items, i) => {
+        if (!items.length) return '';
+        return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
+      }).join('');
+      page.querySelector('.td-wr-stat b').textContent = wt.length;
+      const pending = todoState.todos.filter(t=>!t.done).length;
+      page.querySelectorAll('.td-wr-stat b')[1].textContent = pending;
+    }
+    page.querySelector('#tdWrPrev').onclick = () => { offset--; loadWeek(); };
+    page.querySelector('#tdWrNext').onclick = () => { offset++; loadWeek(); };
+
+    page.querySelector('#tdWrCopy').onclick = () => {
+      const txt = buildRawReportText(offset);
+      navigator.clipboard.writeText(txt).then(() => { const b = page.querySelector('#tdWrCopy'); b.textContent = zh?'✓ 已复制':'✓ Copied'; setTimeout(() => b.textContent = zh?'复制':'Copy', 1500); });
+    };
+
+    page.querySelector('.td-wr-export').onclick = () => {
+      const { monday: m } = getWeekRange(offset);
+      const txt = buildRawReportText(offset);
+      const blob = new Blob([txt], { type: 'text/markdown' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `week-report-${m.toISOString().slice(0,10)}.md`;
+      a.click();
+    };
+
+    const tmplToggle = page.querySelector('#tdWrSaveTmpl');
+    const tmplInput = page.querySelector('#tdWrTmplInput');
+    const tmplArea = page.querySelector('#tdWrTemplate');
+    const previewArea = page.querySelector('#tdWrPreview');
+    tmplArea.style.display = 'block';
+    tmplToggle.onclick = async () => {
+      _state.settings.weekReportTemplate = tmplInput.value;
+      saveSettings();
+      tmplToggle.textContent = zh?'✓ 已保存':'✓ Saved';
+      setTimeout(() => tmplToggle.textContent = zh?'保存模板':'Save Template', 1500);
+    };
+
+    const skillSelect = page.querySelector('#tdWrSkillSelect');
+    if (skillSelect) {
+      skillSelect.onchange = () => { _state.settings.weekReportActiveSkillId = skillSelect.value; saveSettings(); };
+    }
+    const aiHint = page.querySelector('#tdWrAiHint');
+    const aiBtn = page.querySelector('#tdWrAiGen');
+    aiBtn.onclick = async () => {
+      const curAi = _state.settings.weekReportAI || {};
+      const curSkills = _state.settings.weekReportSkills || [];
+      const skill = curSkills.find(sk => sk.id === (skillSelect?.value)) || curSkills[0];
+      if (!skill) return;
+      aiHint.style.display = 'none';
+      const prevLabel = aiBtn.textContent;
+      aiBtn.disabled = true; aiBtn.textContent = zh?'生成中...':'Generating...';
+      const res = await _msg({ action:'aiGenerateText', baseUrl: curAi.baseUrl, apiKey: curAi.apiKey, model: curAi.model, systemPrompt: skill.prompt, userContent: buildRawReportText(offset) });
+      aiBtn.disabled = false; aiBtn.textContent = prevLabel;
+      if (res && res.success) {
+        previewArea.style.display = 'block';
+        page.querySelector('#tdWrReportText').textContent = res.text;
+      } else {
+        aiHint.style.display = 'block';
+        aiHint.textContent = (zh?'生成失败：':'Failed: ') + (res?.error || (zh?'未知错误':'unknown error'));
+      }
+    };
+    page.querySelector('#tdWrAiCopy').onclick = () => {
+      navigator.clipboard.writeText(page.querySelector('#tdWrReportText').textContent);
+    };
+    page.querySelector('#tdWrAiExport').onclick = () => {
+      const { monday: m } = getWeekRange(offset);
+      const blob = new Blob([page.querySelector('#tdWrReportText').textContent], { type: 'text/markdown' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `week-report-ai-${m.toISOString().slice(0,10)}.md`;
+      a.click();
+    };
+  }
+
   function renderAnalytics(parent) {
     const zh = _state.settings.lang === 'zh';
     const todos = todoState.todos;
@@ -1017,6 +1200,7 @@ window.TabFlowTodo = (function() {
 
   /* ---- Render: Todo Item ---- */
   function renderTodoItem(todo, idx, container, compact) {
+    const zh = _state.settings.lang === 'zh';
     const card = document.createElement('div');
     card.className = 'td-card' + (todo.done ? ' td-done' : '') + (todo.pinned ? ' td-pinned' : '') +
       (todoState.selectedIds.has(todo.id) ? ' td-selected' : '') +
@@ -1157,10 +1341,25 @@ window.TabFlowTodo = (function() {
       timeEl.textContent = formatTime(todo.createdAt);
       meta.appendChild(timeEl);
     }
+    if (todo.done && todo.completedAt) {
+      const doneEl = document.createElement('span'); doneEl.className = 'td-card-time td-card-completed';
+      doneEl.innerHTML = `✓ ${formatTime(todo.completedAt)}`;
+      meta.appendChild(doneEl);
+    }
+    // If parent, show child completion info
+    if (!todo.parentId) {
+      const children = todoState.todos.filter(t => t.parentId === todo.id);
+      if (children.length) {
+        const done = children.filter(c => c.done).length;
+        const childEl = document.createElement('span'); childEl.className = 'td-card-time td-card-children';
+        childEl.textContent = `${zh?'子项':'Children'} ${done}/${children.length}`;
+        if (done === children.length) childEl.classList.add('td-all-done');
+        meta.appendChild(childEl);
+      }
+    }
     body.appendChild(meta);
 
     const actions = document.createElement('div'); actions.className = 'td-actions';
-    const zh = _state.settings.lang === 'zh';
     const actionDefs = [
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 1.5l3 3-9 9H2.5v-3l9-9z"/></svg>', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg>', tip:zh?'添加子事项':'Add Child', fn: () => showTodoModal(null, container, todo.id) },
@@ -1532,6 +1731,10 @@ window.TabFlowTodo = (function() {
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M5 5h6M5 11h4"/></svg>
             ${zh?'待办':'Todos'}
           </button>
+          <button class="td-mode-btn${todoState.pageMode==='weekreport'?' active':''}" data-mode="weekreport">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6h12M5 1v3M11 1v3"/></svg>
+            ${zh?'周报':'Week'}
+          </button>
           <button class="td-mode-btn${todoState.pageMode==='analytics'?' active':''}" data-mode="analytics">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13V8M7 13V5M11 13V3M15 13V7"/></svg>
             ${zh?'统计':'Analytics'}
@@ -1544,8 +1747,9 @@ window.TabFlowTodo = (function() {
     page.appendChild(header);
 
     if (todoState.pageMode === 'analytics') {
-      // Full-width analytics
       renderAnalytics(page);
+    } else if (todoState.pageMode === 'weekreport') {
+      renderWeekReport(page, container);
     } else {
       // Todos view: filters + toolbar + full-width list/kanban
       // Date + type filter row
@@ -1590,6 +1794,7 @@ window.TabFlowTodo = (function() {
       page.appendChild(filterRow);
 
       renderStatsBar(page);
+      renderWeekPreviewCard(page, container);
       renderToolbar(page, container);
       renderActionsBar(page, container);
       await renderDraftsSection(page, container);
@@ -1668,7 +1873,7 @@ window.TabFlowTodo = (function() {
             <span class="todo-col-text"><span class="td-seq-badge">#${todo.seq||'?'}</span> ${_esc(todo.title)}${todo.repeat && todo.repeat !== 'none' ? ' <span class="td-repeat-badge" style="font-size:8px">↻</span>' : ''}</span>
             <div class="todo-col-meta">
               <span class="todo-col-prio ${pCls}"></span>
-              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'} todo-col-type-btn" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px;cursor:pointer" title="${zh?'点击切换类型':'Click to change type'}">${todo.type||''}</span>
+              <span class="td-type-badge td-type-${TYPE_CLASSES[todo.type]||'other'}" data-todo-id="${todo.id}" style="font-size:9px;padding:0 5px">${todo.type||''}</span>
               ${due ? `<span class="td-due ${due.cls}" style="font-size:9px">${due.text}</span>` : ''}
             </div>
           </div>
@@ -1687,18 +1892,6 @@ window.TabFlowTodo = (function() {
           await saveTodos();
           renderHomeWidget(container);
         });
-        const typeBtn = item.querySelector('.todo-col-type-btn');
-        if (typeBtn) {
-          typeBtn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            const allTypes = getAllTypes();
-            const idx = allTypes.indexOf(todo.type);
-            todo.type = allTypes[(idx + 1) % allTypes.length];
-            todo.updatedAt = Date.now();
-            await saveTodos();
-            renderHomeWidget(container);
-          });
-        }
         item.querySelector('.todo-col-edit').addEventListener('click', (e) => {
           e.stopPropagation();
           showTodoModal(todo, null);
@@ -1778,6 +1971,95 @@ window.TabFlowTodo = (function() {
     });
   }
 
+  /* ---- Mini Markdown Renderer (for description preview) ---- */
+  function _mdInline(s) {
+    // inline code first (protect its content)
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // images ![alt](url)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) =>
+      /^(https?:|data:image\/)/i.test(url) ? `<img src="${url}" alt="${alt}" />` : m);
+    // links [text](url)
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, url) =>
+      /^(https?:|mailto:)/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener">${txt}</a>` : m);
+    // bold **text** / __text__
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    // italic *text* / _text_
+    s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^_])_([^_]+)_/g, '$1<em>$2</em>');
+    // strikethrough ~~text~~
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    return s;
+  }
+  function _renderMarkdown(src) {
+    if (!src || !src.trim()) return '<p class="td-md-empty">' + ((_state && _state.settings.lang === 'zh') ? '暂无描述，点击"编辑"输入' : 'No description yet') + '</p>';
+    const esc = str => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const lines = esc(src).split('\n');
+    let html = '', inCode = false, codeBuf = [], listType = null, listBuf = [];
+    const flushList = () => {
+      if (listBuf.length) {
+        html += `<${listType}>` + listBuf.map(li => `<li>${_mdInline(li)}</li>`).join('') + `</${listType}>`;
+        listBuf = []; listType = null;
+      }
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^```/.test(line.trim())) {
+        if (inCode) { html += '<pre><code>' + codeBuf.join('\n') + '</code></pre>'; codeBuf = []; inCode = false; }
+        else { flushList(); inCode = true; }
+        continue;
+      }
+      if (inCode) { codeBuf.push(line); continue; }
+      const trimmed = line.trim();
+      if (!trimmed) { flushList(); continue; }
+      let m = trimmed.match(/^(#{1,4})\s+(.*)$/);
+      if (m) { flushList(); const lv = m[1].length + 1; html += `<h${lv}>${_mdInline(m[2])}</h${lv}>`; continue; }
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) { flushList(); html += '<hr />'; continue; }
+      m = trimmed.match(/^&gt;\s?(.*)$/);
+      if (m) { flushList(); html += `<blockquote>${_mdInline(m[1])}</blockquote>`; continue; }
+      m = trimmed.match(/^[-*+]\s+(.*)$/);
+      if (m) { if (listType !== 'ul') { flushList(); listType = 'ul'; } listBuf.push(m[1]); continue; }
+      m = trimmed.match(/^\d+\.\s+(.*)$/);
+      if (m) { if (listType !== 'ol') { flushList(); listType = 'ol'; } listBuf.push(m[1]); continue; }
+      flushList();
+      html += `<p>${_mdInline(trimmed)}</p>`;
+    }
+    if (inCode) html += '<pre><code>' + codeBuf.join('\n') + '</code></pre>';
+    flushList();
+    return html;
+  }
+
+  // ---- Mermaid rendering ----
+  function renderMermaidBlocks(container) {
+    if (!container) return;
+    const codeBlocks = container.querySelectorAll('pre code');
+    codeBlocks.forEach((block, i) => {
+      const text = block.textContent;
+      if (/^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph)\b/m.test(text)) {
+        const wrap = document.createElement('div');
+        wrap.className = 'td-mermaid';
+        wrap.id = 'td-mermaid-' + i;
+        wrap.textContent = text;
+        block.parentElement.replaceWith(wrap);
+        if (window.mermaid) {
+          try { window.mermaid.run({ nodes: [wrap] }); } catch(e) { wrap.innerHTML = '<pre>' + text + '</pre>'; }
+        } else {
+          // Load mermaid from CDN if not loaded
+          if (!document.getElementById('mermaid-cdn')) {
+            const s = document.createElement('script');
+            s.id = 'mermaid-cdn';
+            s.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js';
+            s.onload = () => {
+              window.mermaid.initialize({ startOnLoad: false, theme: 'dark' });
+              try { window.mermaid.run({ nodes: [wrap] }); } catch(e) { wrap.innerHTML = '<pre>' + text + '</pre>'; }
+            };
+            document.head.appendChild(s);
+          }
+        }
+      }
+    });
+  }
+
   /* ---- Modal: Add/Edit Todo ---- */
   function showTodoModal(todo, pageContainer, defaultParentId, draftData, defaultDueDate) {
     const isEdit = !!todo;
@@ -1793,6 +2075,7 @@ window.TabFlowTodo = (function() {
     <div class="td-modal-panel">
       <div class="td-modal-header">
         <h3>${isEdit ? (zh?'编辑待办':'Edit Todo') : (zh?'新建待办':'New Todo')}${isEdit && todo.seq ? ' <span class="td-modal-seq">#'+todo.seq+'</span>' : ''}</h3>
+        ${todo && todo.createdAt ? (() => { const cd=new Date(todo.createdAt); const wkd=zh?['日','一','二','三','四','五','六'][cd.getDay()]:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][cd.getDay()]; return `<span class="td-modal-created">${zh?'创建':'Created'}: ${cd.toLocaleDateString(zh?'zh-CN':'en-US',{year:'numeric',month:'2-digit',day:'2-digit'})} ${cd.toLocaleTimeString(zh?'zh-CN':'en-US',{hour:'2-digit',minute:'2-digit'})} ${wkd}</span>`; })() : ''}
         <button class="td-modal-close">&times;</button>
       </div>
       <div class="td-modal-body">
@@ -1800,11 +2083,7 @@ window.TabFlowTodo = (function() {
           <div class="td-form-main">
             <div class="td-form-group">
               <label class="td-form-label">${zh?'标题 *':'Title *'}</label>
-              <input class="td-form-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
-            </div>
-            <div class="td-form-group">
-              <label class="td-form-label">${zh?'描述':'Description'}</label>
-              <textarea class="td-form-textarea" id="tdDesc" rows="3" placeholder="${zh?'添加详细描述...':'Add description...'}">${_esc(data.desc)}</textarea>
+              <input class="td-form-input td-title-input" id="tdTitle" type="text" value="${_esc(data.title)}" placeholder="${zh?'输入待办标题...':'Enter todo title...'}" />
             </div>
             <div class="td-form-row">
               <div class="td-form-group td-form-half">
@@ -1847,7 +2126,6 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-offset="2">${zh?'后天':'Day after'}</button>
                     <button class="td-preset-btn" data-offset="7">${zh?'下周':'Next week'}</button>
                   </div>
-                  <div class="td-scroll-picker" id="tdDueScroll"></div>
                 </div>
               </div>
               <div class="td-form-group td-form-half">
@@ -1866,23 +2144,38 @@ window.TabFlowTodo = (function() {
                     <button class="td-preset-btn" data-minutes="60">${zh?'1小时后':'1 hour'}</button>
                     <button class="td-preset-btn" data-minutes="180">${zh?'3小时后':'3 hours'}</button>
                   </div>
-                  <div class="td-scroll-picker" id="tdRemindScroll"></div>
                 </div>
               </div>
             </div>
-            <div class="td-form-group">
-              <label class="td-form-label">${zh?'标签':'Tags'}</label>
-              <div class="td-tag-area" id="tdTagArea"></div>
-            </div>
-            <div class="td-form-group">
-              <label class="td-form-label">${zh?'子任务':'Subtasks'}</label>
-              <div class="td-subtask-area" id="tdSubtaskArea"></div>
+            <div class="td-form-row">
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'标签':'Tags'}</label>
+                <div class="td-tag-area" id="tdTagArea"></div>
+              </div>
+              <div class="td-form-group td-form-half">
+                <label class="td-form-label">${zh?'子任务':'Subtasks'}</label>
+                <div class="td-subtask-area" id="tdSubtaskArea"></div>
+              </div>
             </div>
           </div>
           <div class="td-form-side">
-            <div class="td-form-group td-side-preview">
+            <div class="td-form-group td-side-attach" id="tdSideAttach" style="display:none">
               <label class="td-form-label">${zh?'图片和附件':'Images & Attachments'} <span class="td-paste-hint">${zh?'(支持 Ctrl+V 粘贴)':'(Ctrl+V to paste)'}</span></label>
               <div class="td-attach-area" id="tdAttachArea"></div>
+            </div>
+            <div class="td-form-group td-side-desc">
+              <div class="td-side-desc-head">
+                <label class="td-form-label">${zh?'描述':'Description'} <span class="td-paste-hint">${zh?'(支持 Markdown / Mermaid)':'(Markdown / Mermaid)'}</span></label>
+                <div class="td-desc-toolbar">
+                  <div class="td-md-toggle">
+                    <button type="button" class="td-md-tab ${(_state.settings.todoDescMode||'edit')==='edit'?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
+                    <button type="button" class="td-md-tab ${_state.settings.todoDescMode==='preview'?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+                  </div>
+                  <button type="button" class="td-desc-fullscreen-btn" id="tdDescFullscreen" title="${zh?'全屏预览':'Fullscreen'}">⛶</button>
+                </div>
+              </div>
+              <textarea class="td-form-textarea td-desc-input" id="tdDesc" rows="6" placeholder="${zh?'添加详细描述，支持 Markdown 和 Mermaid...':'Add description, Markdown & Mermaid supported...'}">${_esc(data.desc)}</textarea>
+              <div class="td-md-preview" id="tdMdPreview"></div>
             </div>
           </div>
         </div>
@@ -2042,7 +2335,7 @@ window.TabFlowTodo = (function() {
           e.stopPropagation();
           if (isDue) { data.dueDate = null; } else { data.remindAt = null; }
           updateTimeDisplay(target);
-          syncScrollPicker(isDue ? 'tdDueScroll' : 'tdRemindScroll', null);
+          closeTimePopup();
         });
         flashDisplay(display);
       } else {
@@ -2183,17 +2476,166 @@ window.TabFlowTodo = (function() {
       container.appendChild(makeCol(minutes, state.minute, 'td-scroll-col-narrow', (v) => { state.minute = v; fireChange(); }));
     }
 
-    function syncScrollPicker(containerId, ts) {
-      buildScrollPicker(containerId, ts, (newTs) => {
-        const isDue = containerId === 'tdDueScroll';
-        if (isDue) data.dueDate = newTs; else data.remindAt = newTs;
-        updateTimeDisplay(isDue ? 'due' : 'remind');
+    // Time picker popup: floating scroll-picker dialog anchored to a time display
+    let timePopupEl = null, timePopupTarget = null, timePopupDocHandler = null;
+    function closeTimePopup() {
+      if (timePopupEl) { timePopupEl.remove(); timePopupEl = null; timePopupTarget = null; }
+      if (timePopupDocHandler) { document.removeEventListener('mousedown', timePopupDocHandler); timePopupDocHandler = null; }
+    }
+    function openTimePopup(displayEl, target) {
+      if (timePopupEl && timePopupTarget === target) { closeTimePopup(); return; }
+      closeTimePopup();
+      timePopupTarget = target;
+      const isDue = target === 'due';
+      timePopupEl = document.createElement('div');
+      timePopupEl.className = 'td-time-popup';
+      timePopupEl.innerHTML = `
+        <div class="td-time-popup-head">
+          <span class="td-time-popup-title">${isDue ? (zh?'设置到期时间':'Set Due Date') : (zh?'设置提醒时间':'Set Reminder')}</span>
+          <button type="button" class="td-time-popup-done">${zh?'完成':'Done'}</button>
+        </div>
+        <div class="td-scroll-picker td-time-popup-scroll" id="tdTimePopupScroll"></div>`;
+      overlay.appendChild(timePopupEl);
+      buildScrollPicker('tdTimePopupScroll', isDue ? data.dueDate : data.remindAt, (ts) => {
+        if (isDue) data.dueDate = ts; else data.remindAt = ts;
+        updateTimeDisplay(target);
       });
+      // Anchor below the display (flip above if near viewport bottom)
+      const r = displayEl.getBoundingClientRect();
+      const pw = timePopupEl.offsetWidth, ph = timePopupEl.offsetHeight;
+      let left = r.left;
+      let top = r.bottom + 8;
+      if (left + pw > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pw - 12);
+      if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 8);
+      timePopupEl.style.left = left + 'px';
+      timePopupEl.style.top = top + 'px';
+      timePopupEl.querySelector('.td-time-popup-done').addEventListener('click', closeTimePopup);
+      timePopupDocHandler = (e) => {
+        if (timePopupEl && !timePopupEl.contains(e.target) && !e.target.closest('.td-time-display')) closeTimePopup();
+      };
+      document.addEventListener('mousedown', timePopupDocHandler);
+    }
+    overlay.querySelector('#tdDueDisplay').addEventListener('click', () => openTimePopup(overlay.querySelector('#tdDueDisplay'), 'due'));
+    overlay.querySelector('#tdRemindDisplay').addEventListener('click', () => openTimePopup(overlay.querySelector('#tdRemindDisplay'), 'remind'));
+
+    // Markdown edit/preview toggle for description
+    const descTextarea = overlay.querySelector('#tdDesc');
+    const mdPreview = overlay.querySelector('#tdMdPreview');
+    const sideAttach = overlay.querySelector('#tdSideAttach');
+
+    // Show attachment section if there are images/attachments
+    if (data.attachments && data.attachments.length) sideAttach.style.display = '';
+
+    // Auto-show/hide attachment section based on content
+    function updateAttachVisibility() {
+      const hasContent = (data.attachments && data.attachments.length);
+      sideAttach.style.display = hasContent ? '' : 'none';
     }
 
-    // Init scroll pickers
-    buildScrollPicker('tdDueScroll', data.dueDate, (ts) => { data.dueDate = ts; updateTimeDisplay('due'); });
-    buildScrollPicker('tdRemindScroll', data.remindAt, (ts) => { data.remindAt = ts; updateTimeDisplay('remind'); });
+    // Apply default mode from settings
+    const defaultMode = _state.settings.todoDescMode || 'edit';
+    if (defaultMode === 'preview' && data.desc) {
+      mdPreview.innerHTML = _renderMarkdown(data.desc);
+      mdPreview.classList.add('show');
+      descTextarea.style.display = 'none';
+      overlay.querySelector('.td-md-tab[data-mode="preview"]').classList.add('active');
+      overlay.querySelector('.td-md-tab[data-mode="edit"]').classList.remove('active');
+      // Render mermaid blocks
+      renderMermaidBlocks(mdPreview);
+    }
+
+    // Apply saved height
+    if (_state.settings.todoDescHeight) {
+      const h = _state.settings.todoDescHeight;
+      descTextarea.style.height = h + 'px';
+      mdPreview.style.height = h + 'px';
+    }
+
+    overlay.querySelectorAll('.td-md-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        overlay.querySelectorAll('.td-md-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        if (tab.dataset.mode === 'preview') {
+          mdPreview.innerHTML = _renderMarkdown(descTextarea.value);
+          mdPreview.classList.add('show');
+          descTextarea.style.display = 'none';
+          renderMermaidBlocks(mdPreview);
+          // Save preference
+          _state.settings.todoDescMode = 'preview';
+        } else {
+          mdPreview.classList.remove('show');
+          descTextarea.style.display = '';
+          descTextarea.focus();
+          _state.settings.todoDescMode = 'edit';
+        }
+      });
+    });
+
+    // Fullscreen — shows current mode (edit or preview)
+    overlay.querySelector('#tdDescFullscreen')?.addEventListener('click', () => {
+      const isPreviewMode = overlay.querySelector('.td-md-tab[data-mode="preview"]')?.classList.contains('active');
+      const fsOverlay = document.createElement('div');
+      fsOverlay.className = 'td-desc-fs-overlay';
+      fsOverlay.innerHTML = `
+        <div class="td-desc-fs-panel">
+          <div class="td-desc-fs-header">
+            <button class="td-desc-fs-back" id="tdFsBack">${zh?'← 返回':'← Back'}</button>
+            <div class="td-md-toggle" id="tdFsToggle">
+              <button type="button" class="td-md-tab ${!isPreviewMode?'active':''}" data-mode="edit">${zh?'编辑':'Edit'}</button>
+              <button type="button" class="td-md-tab ${isPreviewMode?'active':''}" data-mode="preview">${zh?'预览':'Preview'}</button>
+            </div>
+            <button class="td-desc-fs-close">&times;</button>
+          </div>
+          <div class="td-desc-fs-body">
+            <textarea class="td-desc-fs-textarea" id="tdFsTextarea" style="${isPreviewMode?'display:none':''}">${_esc(descTextarea.value)}</textarea>
+            <div class="td-desc-fs-content" id="tdFsContent" style="${!isPreviewMode?'display:none':''}"></div>
+          </div>
+        </div>`;
+      document.body.appendChild(fsOverlay);
+      requestAnimationFrame(() => fsOverlay.classList.add('show'));
+
+      const fsTextarea = fsOverlay.querySelector('#tdFsTextarea');
+      const fsContent = fsOverlay.querySelector('#tdFsContent');
+
+      function renderPreview() {
+        fsContent.innerHTML = _renderMarkdown(fsTextarea.value);
+        renderMermaidBlocks(fsContent);
+      }
+      if (isPreviewMode) renderPreview();
+
+      // Toggle edit/preview in fullscreen
+      fsOverlay.querySelectorAll('.td-md-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          fsOverlay.querySelectorAll('.td-md-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          if (tab.dataset.mode === 'preview') {
+            renderPreview();
+            fsTextarea.style.display = 'none';
+            fsContent.style.display = '';
+          } else {
+            fsTextarea.style.display = '';
+            fsContent.style.display = 'none';
+            fsTextarea.focus();
+          }
+        });
+      });
+
+      // Sync textarea changes back to original
+      fsTextarea.addEventListener('input', () => { descTextarea.value = fsTextarea.value; });
+
+      function closeFs() {
+        // Sync back
+        descTextarea.value = fsTextarea.value;
+        fsOverlay.classList.remove('show');
+        setTimeout(() => fsOverlay.remove(), 250);
+        document.removeEventListener('keydown', onEsc);
+      }
+      function onEsc(e) { if (e.key === 'Escape') closeFs(); }
+      fsOverlay.querySelector('#tdFsBack').onclick = closeFs;
+      fsOverlay.querySelector('.td-desc-fs-close').onclick = closeFs;
+      fsOverlay.addEventListener('click', e => { if (e.target === fsOverlay) closeFs(); });
+      document.addEventListener('keydown', onEsc);
+    });
 
     // Due date presets
     overlay.querySelectorAll('#tdDuePresets .td-preset-btn').forEach(btn => {
@@ -2203,7 +2645,7 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setDate(d.getDate() + parseInt(btn.dataset.offset));
         data.dueDate = d.getTime();
-        syncScrollPicker('tdDueScroll', data.dueDate);
+        closeTimePopup();
         updateTimeDisplay('due');
       });
     });
@@ -2216,7 +2658,7 @@ window.TabFlowTodo = (function() {
         const d = new Date();
         d.setMinutes(d.getMinutes() + parseInt(btn.dataset.minutes));
         data.remindAt = d.getTime();
-        syncScrollPicker('tdRemindScroll', data.remindAt);
+        closeTimePopup();
         updateTimeDisplay('remind');
       });
     });
@@ -2226,8 +2668,9 @@ window.TabFlowTodo = (function() {
       btn.addEventListener('click', e => {
         e.stopPropagation();
         const target = btn.dataset.target;
-        if (target === 'due') { data.dueDate = null; syncScrollPicker('tdDueScroll', null); }
-        else { data.remindAt = null; syncScrollPicker('tdRemindScroll', null); }
+        if (target === 'due') { data.dueDate = null; }
+        else { data.remindAt = null; }
+        closeTimePopup();
         updateTimeDisplay(target);
       });
     });
@@ -2287,6 +2730,8 @@ window.TabFlowTodo = (function() {
           reader.onload = async () => {
             await saveAttachment(dataKey, reader.result);
             data.attachments.push({ name: file.name, size: file.size, dataKey, mime: file.type || '' });
+            updateAttachVisibility();
+            renderAttachments();
             resolve();
           };
           reader.readAsArrayBuffer(file);
@@ -2385,8 +2830,13 @@ window.TabFlowTodo = (function() {
       revokeImageUrls();
       setTimeout(() => overlay.remove(), 400);
     }
+    // 供全局 ESC 调用：跳过草稿提示，直接关闭
+    overlay._forceClose = closeModal;
     function tryClose() {
       if (isEdit) { closeModal(); return; }
+      // 已有草稿提示层时，ESC/关闭视为"不保存"直接退出，避免层层叠加
+      const existing = overlay.querySelector('.td-draft-prompt');
+      if (existing) { closeModal(); return; }
       const title = overlay.querySelector('#tdTitle')?.value?.trim() || '';
       const desc = overlay.querySelector('#tdDesc')?.value?.trim() || '';
       const hasContent = title || desc || data.tags.length || data.subtasks.length;
@@ -2620,6 +3070,147 @@ window.TabFlowTodo = (function() {
   }
 
   /* ---- Public API ---- */
+  // Export all IndexedDB attachments as base64 for backup
+  async function exportAttachments() {
+    if (!db) return {};
+    return new Promise(resolve => {
+      const result = {};
+      const tx = db.transaction('attachments', 'readonly');
+      const store = tx.objectStore('attachments');
+      const req = store.openCursor();
+      req.onsuccess = e => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const key = cursor.key;
+          const value = cursor.value;
+          // Convert ArrayBuffer/Blob to base64
+          if (value instanceof ArrayBuffer) {
+            const bytes = new Uint8Array(value);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            result[key] = { data: btoa(binary), type: 'base64' };
+          } else if (value instanceof Blob) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const bytes = new Uint8Array(reader.result);
+              let binary = '';
+              for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+              result[key] = { data: btoa(binary), type: 'base64' };
+              cursor.continue();
+            };
+            reader.readAsArrayBuffer(value);
+            return;
+          } else {
+            result[key] = { data: value, type: 'raw' };
+          }
+          cursor.continue();
+        }
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => resolve(result);
+    });
+  }
+
+  // Import IndexedDB attachments from base64 backup data
+  async function importAttachments(attachData) {
+    if (!db || !attachData || typeof attachData !== 'object') return;
+    for (const [key, val] of Object.entries(attachData)) {
+      try {
+        if (val?.type === 'base64' && val.data) {
+          const binary = atob(val.data);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          await saveAttachment(key, bytes.buffer);
+        }
+      } catch(e) { console.error('[TabFlow] Failed to restore attachment:', key, e); }
+    }
+  }
+
+  /* ---- Render: Week Report AI Settings (mounted inside the Settings modal) ---- */
+  function renderWeekReportSettings() {
+    const enabledCb = document.getElementById('weekReportAIEnabled');
+    if (!enabledCb) return;
+    const providerGroup = document.getElementById('weekReportAIProviderGroup');
+    const baseUrlInput = document.getElementById('weekReportAIBaseUrl');
+    const apiKeyInput = document.getElementById('weekReportAIApiKey');
+    const modelInput = document.getElementById('weekReportAIModel');
+    const templateInput = document.getElementById('weekReportTemplateInput');
+    const skillList = document.getElementById('weekReportSkillList');
+    const skillAddBtn = document.getElementById('weekReportSkillAddBtn');
+
+    const ai = _state.settings.weekReportAI || (_state.settings.weekReportAI = { enabled:false, provider:'openai', baseUrl:'', apiKey:'', model:'' });
+    enabledCb.checked = !!ai.enabled;
+    providerGroup.querySelectorAll('.stg-btn').forEach(b => b.classList.toggle('active', b.dataset.val === (ai.provider || 'openai')));
+    baseUrlInput.value = ai.baseUrl || '';
+    apiKeyInput.value = ai.apiKey || '';
+    modelInput.value = ai.model || '';
+    templateInput.value = _state.settings.weekReportTemplate || '';
+
+    enabledCb.onchange = () => { ai.enabled = enabledCb.checked; saveSettings(); };
+    providerGroup.querySelectorAll('.stg-btn').forEach(b => {
+      b.onclick = () => {
+        ai.provider = b.dataset.val;
+        providerGroup.querySelectorAll('.stg-btn').forEach(x => x.classList.toggle('active', x === b));
+        saveSettings();
+      };
+    });
+    baseUrlInput.onchange = () => { ai.baseUrl = baseUrlInput.value.trim(); saveSettings(); };
+    apiKeyInput.onchange = () => { ai.apiKey = apiKeyInput.value.trim(); saveSettings(); };
+    modelInput.onchange = () => { ai.model = modelInput.value.trim(); saveSettings(); };
+    templateInput.onchange = () => { _state.settings.weekReportTemplate = templateInput.value; saveSettings(); };
+
+    function renderSkillList() {
+      const skills = _state.settings.weekReportSkills || [];
+      const activeId = _state.settings.weekReportActiveSkillId;
+      skillList.innerHTML = skills.length ? skills.map(sk => `
+        <div class="settings-skill-item">
+          <div class="settings-skill-item-head">
+            <label class="settings-skill-radio"><input type="radio" name="weekReportActiveSkill" ${sk.id===activeId?'checked':''} data-id="${sk.id}"/> ${_esc(sk.name)}</label>
+            <button class="settings-mini-btn settings-skill-del" data-id="${sk.id}">删除</button>
+          </div>
+          <input type="text" class="settings-text-input settings-skill-name" data-id="${sk.id}" value="${_esc(sk.name)}" placeholder="Skill 名称" />
+          <textarea class="settings-textarea settings-skill-prompt" data-id="${sk.id}" placeholder="AI 指令 / system prompt">${_esc(sk.prompt)}</textarea>
+        </div>
+      `).join('') : `<div class="settings-skill-empty">还没有 Skill，点击上方"新增 Skill"</div>`;
+
+      skillList.querySelectorAll('input[type=radio]').forEach(r => {
+        r.onchange = () => { _state.settings.weekReportActiveSkillId = r.dataset.id; saveSettings(); };
+      });
+      skillList.querySelectorAll('.settings-skill-del').forEach(btn => {
+        btn.onclick = () => {
+          _state.settings.weekReportSkills = (_state.settings.weekReportSkills || []).filter(sk => sk.id !== btn.dataset.id);
+          if (_state.settings.weekReportActiveSkillId === btn.dataset.id) {
+            _state.settings.weekReportActiveSkillId = _state.settings.weekReportSkills[0]?.id;
+          }
+          saveSettings();
+          renderSkillList();
+        };
+      });
+      skillList.querySelectorAll('.settings-skill-name').forEach(inp => {
+        inp.onchange = () => {
+          const sk = (_state.settings.weekReportSkills || []).find(s => s.id === inp.dataset.id);
+          if (sk) { sk.name = inp.value; saveSettings(); renderSkillList(); }
+        };
+      });
+      skillList.querySelectorAll('.settings-skill-prompt').forEach(ta => {
+        ta.onchange = () => {
+          const sk = (_state.settings.weekReportSkills || []).find(s => s.id === ta.dataset.id);
+          if (sk) { sk.prompt = ta.value; saveSettings(); }
+        };
+      });
+    }
+    renderSkillList();
+
+    skillAddBtn.onclick = () => {
+      const skills = _state.settings.weekReportSkills || (_state.settings.weekReportSkills = []);
+      const id = 'skill-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      skills.push({ id, name: '新 Skill', prompt: '' });
+      if (!_state.settings.weekReportActiveSkillId) _state.settings.weekReportActiveSkillId = id;
+      saveSettings();
+      renderSkillList();
+    };
+  }
+
   return {
     async init(msg, t, esc, state, onNavigate) {
       _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
@@ -2635,6 +3226,7 @@ window.TabFlowTodo = (function() {
     getPendingCount,
     renderTodoPage,
     renderHomeWidget,
+    renderWeekReportSettings,
     showTodoModal,
     async markTodoDone(todoId, done) {
       const todo = todoState.todos.find(t => t.id === todoId);
@@ -2649,6 +3241,8 @@ window.TabFlowTodo = (function() {
     },
     exportData,
     importData,
+    exportAttachments,
+    importAttachments,
     get todos() { return todoState.todos; }
   };
 })();

@@ -223,5 +223,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('openTabFlow').onclick = () => { chrome.tabs.create({ url: 'newtab.html' }); window.close(); };
   document.getElementById('openProxySettings').onclick = () => { chrome.tabs.create({ url: 'newtab.html#proxy' }); window.close(); };
 
+  // Cert bypass toggle
+  const certRow = document.getElementById('certBypassRow');
+  const certToggle = document.getElementById('certBypassToggle');
+  msg({ action: 'getCertBypassSetting' }).then(res => {
+    if (res?.enabled) {
+      certRow.style.display = 'block';
+      certToggle.checked = true;
+    } else {
+      // Check if current site matches proxy rules — only show toggle for proxy-matched sites
+      if (currentSite._host && currentSite._profiles) {
+        // Also show if any switch profile exists
+        const hasSwitch = currentSite._profiles.some(p => p.type === 'switch');
+        if (hasSwitch) {
+          certRow.style.display = 'block';
+          certToggle.checked = false;
+        }
+      }
+    }
+  });
+  certToggle.addEventListener('change', async () => {
+    await msg({ action: 'setCertBypassSetting', enabled: certToggle.checked });
+    showToast(certToggle.checked ? '✓ 已开启证书错误自动跳过' : '已关闭证书错误跳过');
+  });
+
   loadProfiles();
 });

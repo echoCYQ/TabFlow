@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sAppearance:'外观', sAppearanceDesc:'自定义主题、圆角风格和视觉效果。',
       sCorner:'圆角样式', cornerRounded:'圆角', cornerPill:'胶囊', cornerSquare:'直角',
       sTheme:'主题配色',
+      sFont:'字体显示', fontDefault:'默认', fontThin:'Maple 极细', fontLight:'Maple 细体', fontRegular:'Maple 常规', fontSemiBold:'Maple 半粗',
       sLayout:'布局 & 间距', sLayoutDesc:'调整卡片大小、间距和密度。',
       sCardSize:'卡片大小', sizeCompact:'紧凑', sizeNormal:'标准', sizeLarge:'宽松',
       sGap:'卡片间距', sCols:'每行列数', sParticles:'背景粒子',
@@ -61,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sAppearance:'Appearance', sAppearanceDesc:'Customize theme, corner style, and visual effects.',
       sCorner:'Corner Style', cornerRounded:'Rounded', cornerPill:'Pill', cornerSquare:'Square',
       sTheme:'Theme',
+      sFont:'Font', fontDefault:'Default', fontThin:'Maple Thin', fontLight:'Maple Light', fontRegular:'Maple Regular', fontSemiBold:'Maple SemiBold',
       sLayout:'Layout & Spacing', sLayoutDesc:'Adjust card sizes, gaps, and density.',
       sCardSize:'Card Size', sizeCompact:'Compact', sizeNormal:'Normal', sizeLarge:'Large',
       sGap:'Card Gap', sCols:'Columns', sParticles:'Particles',
@@ -105,19 +107,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const DEFAULTS = {
     theme:'violet', corners:'rounded', cardSize:'normal', lang:'zh',
-    cardGap:8, cardCols:5, particles:true, particleStyle:'float', particleSpeed:3, bgGlow:true, bgGlowStyle:'soft', bgGlowSpeed:3, defaultView:'home',
+    cardGap:8, cardCols:5, particles:true, particleStyle:'float', particleSpeed:3, bgGlow:true, bgGlowStyle:'soft', bgGlowSpeed:3, defaultView:'home', fontFamily:'default',
     showFavicon:true, showDomain:true, showUrl:true, showTime:true, showActive:true,
     highlightDupes:true, altReleaseClose:true,
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
     weatherRefreshInterval:30, showTodoList:true, showCalendar:true,
-    autoBackup:false
+    autoBackup:false, todoDescMode:'edit', todoDescHeight:0, fontSize:14, fontLineHeight:1.5, fontLetterSpacing:0,
+    weekReportAI:{ enabled:false, provider:'openai', baseUrl:'', apiKey:'', model:'' },
+    weekReportSkills:[
+      { id:'default-concise', name:'简洁总结', prompt:'你是一名周报助手，请将给定的本周已完成事项整理成简洁、分点的周报，突出重点，不要虚构内容。' },
+      { id:'default-formal', name:'汇报体', prompt:'你是一名周报助手，请将给定的本周已完成事项改写为正式的向上汇报语气周报，包含"本周工作""下周计划（若无信息可留空）"等小节，不要虚构内容。' }
+    ],
+    weekReportActiveSkillId:'default-concise'
   };
 
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, todos:[]
+    settings:{...DEFAULTS, weekReportAI:{...DEFAULTS.weekReportAI}, weekReportSkills:DEFAULTS.weekReportSkills.map(sk=>({...sk}))}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, todos:[]
   };
 
   const $=id=>document.getElementById(id);
@@ -210,11 +218,20 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-theme',s.theme);
     document.documentElement.setAttribute('data-corners',s.corners);
     document.documentElement.setAttribute('data-card-size',s.cardSize);
+    document.documentElement.setAttribute('data-font',s.fontFamily||'default');
     document.documentElement.style.setProperty('--card-gap',s.cardGap+'px');
     document.documentElement.style.setProperty('--card-cols',s.cardCols);
+    // Apply font size / line height / letter spacing globally
+    const fs=s.fontSize||14, lh=s.fontLineHeight||1.5, ls=(s.fontLetterSpacing||0)+'px';
+    document.documentElement.style.setProperty('--global-font-size',fs+'px');
+    document.documentElement.style.setProperty('--global-line-height',lh);
+    document.documentElement.style.setProperty('--global-letter-spacing',ls);
 
     syncTG('cornerStyleGroup',s.corners); syncTG('cardSizeGroup',s.cardSize);
     syncTG('defaultViewGroup',s.defaultView); syncTG('langGroup',s.lang);
+    syncTG('fontGroup',s.fontFamily||'default');
+    syncTG('todoDescModeGroup',s.todoDescMode||'edit');
+    syncR('fontSizeSlider','fontSizeVal',s.fontSize||14,'px'); syncR('fontLineHeightSlider','fontLineHeightVal',s.fontLineHeight||1.5,''); syncR('fontLetterSpacingSlider','fontLetterSpacingVal',s.fontLetterSpacing||0,'px');
     syncR('cardGap','cardGapVal',s.cardGap,'px'); syncR('cardCols','cardColsVal',s.cardCols,'');
     syncCB('particlesToggle',s.particles); syncTG('particleStyleGroup',s.particleStyle||'float');
     syncR('particleSpeed','particleSpeedVal',s.particleSpeed||3,'');
@@ -299,7 +316,10 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    $('settingsBtn').addEventListener('click',()=>$('settingsOverlay').classList.add('open'));
+    $('settingsBtn').addEventListener('click',()=>{
+      $('settingsOverlay').classList.add('open');
+      if(window.TabFlowTodo) window.TabFlowTodo.renderWeekReportSettings();
+    });
     $('settingsClose').addEventListener('click',closeSettings);
     $('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings()});
 
@@ -321,6 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     bindTG('langGroup',v=>{state.settings.lang=v;applyAndSave();render()});
     bindTG('cornerStyleGroup',v=>{state.settings.corners=v;applyAndSave()});
+    bindTG('fontGroup',v=>{state.settings.fontFamily=v;applyAndSave()});
     bindTG('cardSizeGroup',v=>{state.settings.cardSize=v;applyAndSave()});
     bindTG('defaultViewGroup',v=>{state.settings.defaultView=v;state.view=v;applyAndSave();render()});
     bindR('cardGap','cardGapVal','px',v=>{state.settings.cardGap=v;applyAndSave()});
@@ -348,6 +369,12 @@ document.addEventListener('DOMContentLoaded', () => {
     bindTG('calAgendaDaysGroup',v=>{state.settings.calAgendaDays=+v;applyAndSave();render()});
     bindCB('autoBackupToggle',v=>{state.settings.autoBackup=v;applyAndSave();msg({action:v?'enableAutoBackup':'disableAutoBackup'});const info=document.getElementById('autoBackupInfo');if(info)info.style.display=v?'flex':'none'});
     bindTG('weatherRefreshGroup',v=>{state.settings.weatherRefreshInterval=+v;applyAndSave()});
+    // Todo desc mode toggle
+    bindTG('todoDescModeGroup',v=>{state.settings.todoDescMode=v;applyAndSave()});
+    // Font size/line height/letter spacing sliders
+    const fsSlider=$('fontSizeSlider'); if(fsSlider){fsSlider.addEventListener('input',()=>{state.settings.fontSize=+fsSlider.value;$('fontSizeVal').textContent=fsSlider.value+'px';applyAllSettings()});fsSlider.addEventListener('change',()=>{saveSettings()})}
+    const lhSlider=$('fontLineHeightSlider'); if(lhSlider){lhSlider.addEventListener('input',()=>{state.settings.fontLineHeight=+lhSlider.value;$('fontLineHeightVal').textContent=lhSlider.value;applyAllSettings()});lhSlider.addEventListener('change',()=>{saveSettings()})}
+    const lsSlider=$('fontLetterSpacingSlider'); if(lsSlider){lsSlider.addEventListener('input',()=>{state.settings.fontLetterSpacing=+lsSlider.value;$('fontLetterSpacingVal').textContent=lsSlider.value+'px';applyAllSettings()});lsSlider.addEventListener('change',()=>{saveSettings()})}
 
     const weatherCityDisplay=$('weatherCityDisplay');
     const weatherCitySetting=$('weatherCitySetting');
@@ -384,6 +411,11 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const res = await msg({ action: 'exportAllData' });
           if (res && res.exportData) {
+            // Also export IndexedDB attachments
+            if (window.TabFlowTodo && window.TabFlowTodo.exportAttachments) {
+              const attachments = await window.TabFlowTodo.exportAttachments();
+              res.exportData.attachments = attachments;
+            }
             const blob = new Blob([JSON.stringify(res.exportData, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -409,7 +441,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const text = await file.text();
             const obj = JSON.parse(text);
             if (!obj.data || typeof obj.data !== 'object') throw new Error('Invalid format');
+            const attachData = obj.data.attachments || null;
+            delete obj.data.attachments;
             await msg({ action: 'importAllData', data: obj.data });
+            // Restore IndexedDB attachments
+            if (attachData && window.TabFlowTodo && window.TabFlowTodo.importAttachments) {
+              await window.TabFlowTodo.importAttachments(attachData);
+            }
             alert(t().sRestoreSuccess);
             setTimeout(() => location.reload(), 500);
           } catch(e) {
@@ -436,24 +474,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.addEventListener('keydown',e=>{
       if(e.key==='Escape'){
-        const proxyEditor=document.querySelector('.proxy-editor-overlay');
-        if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);return}
-        const todoModal=document.querySelector('.td-modal-overlay');
-        if(todoModal){const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click();return}
+        let closed=false;
+        // 一次关掉所有浮层，而不是一层层退
         const lightbox=document.querySelector('.td-lightbox-overlay');
-        if(lightbox){lightbox.remove();return}
+        if(lightbox){lightbox.remove();closed=true}
         const drill=document.querySelector('.td-drill-overlay');
-        if(drill){drill.remove();return}
+        if(drill){drill.remove();closed=true}
+        const todoModal=document.querySelector('.td-modal-overlay');
+        if(todoModal){
+          if(typeof todoModal._forceClose==='function')todoModal._forceClose();
+          else{const closeBtn=todoModal.querySelector('.td-modal-close');if(closeBtn)closeBtn.click()}
+          closed=true;
+        }
+        const proxyEditor=document.querySelector('.proxy-editor-overlay');
+        if(proxyEditor){proxyEditor.classList.add('closing');setTimeout(()=>proxyEditor.remove(),200);closed=true}
         const timePopup=document.getElementById('time-popup-overlay');
-        if(timePopup){closeTimePopup(timePopup);return}
+        if(timePopup){closeTimePopup(timePopup);closed=true}
         const wxPopup=document.querySelector('.wx-popup-overlay');
-        if(wxPopup){closeWxPopup(wxPopup);return}
+        if(wxPopup){closeWxPopup(wxPopup);closed=true}
         const donateLb=$('donateLightbox');
         if(donateLb&&donateLb.style.display!=='none'){donateLb.style.display='none';return}
         const donateOv=$('donateOverlay');
         if(donateOv&&donateOv.style.display!=='none'){donateOv.style.display='none';return}
         const settings=$('settingsOverlay');
-        if(settings&&settings.classList.contains('open')){closeSettings();return}
+        if(settings&&settings.classList.contains('open')){closeSettings();closed=true}
+        if(closed){e.preventDefault();e.stopPropagation();return}
       }
       if(e.ctrlKey&&e.key==='n'&&state.view==='todo'){
         e.preventDefault();

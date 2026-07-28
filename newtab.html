@@ -228,6 +228,48 @@
             </div>
           </div>
 
+          <div class="settings-row">
+            <label class="settings-label" data-i18n="sFont">字体显示</label>
+            <div class="settings-toggle-group settings-toggle-wrap" id="fontGroup">
+              <button class="stg-btn active" data-val="default" data-i18n="fontDefault">默认</button>
+              <button class="stg-btn" data-val="thin" data-i18n="fontThin">Maple 极细</button>
+              <button class="stg-btn" data-val="light" data-i18n="fontLight">Maple 细体</button>
+              <button class="stg-btn" data-val="regular" data-i18n="fontRegular">Maple 常规</button>
+              <button class="stg-btn" data-val="semibold" data-i18n="fontSemiBold">Maple 半粗</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <label class="settings-label">字体大小</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontSizeSlider" min="11" max="20" value="14" />
+              <span class="settings-slider-val" id="fontSizeVal">14px</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">行间距</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontLineHeightSlider" min="1.2" max="2.0" step="0.1" value="1.5" />
+              <span class="settings-slider-val" id="fontLineHeightVal">1.5</span>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">字间距</label>
+            <div class="settings-slider-row">
+              <input type="range" class="settings-slider" id="fontLetterSpacingSlider" min="-1" max="5" step="0.5" value="0" />
+              <span class="settings-slider-val" id="fontLetterSpacingVal">0px</span>
+            </div>
+          </div>
+
+          <div class="settings-section-title">待办编辑</div>
+          <div class="settings-row">
+            <label class="settings-label">描述默认模式</label>
+            <div class="settings-toggle-group" id="todoDescModeGroup">
+              <button class="stg-btn active" data-val="edit">编辑</button>
+              <button class="stg-btn" data-val="preview">预览</button>
+            </div>
+          </div>
+
           <div class="settings-row"><label class="settings-label" data-i18n="sTheme">主题配色</label></div>
           <div class="theme-grid" id="themeGrid">
             <button class="theme-card active" data-theme="violet">
@@ -319,6 +361,44 @@
               <span class="theme-card-name">蜜桃橙</span><span class="theme-card-sub">浅色</span>
             </button>
           </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">周报 AI 助手</div>
+          <div class="settings-section-desc">对接 AI 或 Qoder 等大模型服务，把本周完成的待办自动生成周报。</div>
+          <div class="settings-row">
+            <label class="settings-label">启用 AI 生成周报</label>
+            <label class="settings-switch"><input type="checkbox" id="weekReportAIEnabled"/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">服务商</label>
+            <div class="settings-toggle-group" id="weekReportAIProviderGroup">
+              <button class="stg-btn active" data-val="openai">OpenAI 兼容</button>
+              <button class="stg-btn" data-val="qoder">Qoder</button>
+              <button class="stg-btn" data-val="custom">自定义</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">Base URL</label>
+            <input type="text" class="settings-text-input" id="weekReportAIBaseUrl" placeholder="例如 https://api.openai.com/v1" />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">API Key</label>
+            <input type="password" class="settings-text-input" id="weekReportAIApiKey" placeholder="sk-..." />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">模型</label>
+            <input type="text" class="settings-text-input" id="weekReportAIModel" placeholder="例如 gpt-4o-mini" />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">周报模板</label>
+          </div>
+          <textarea class="settings-textarea" id="weekReportTemplateInput" placeholder="输入模板，{week} 会被替换为周报内容..."></textarea>
+          <div class="settings-row">
+            <label class="settings-label">Skill（生成风格预设）</label>
+            <button class="settings-mini-btn" id="weekReportSkillAddBtn">+ 新增 Skill</button>
+          </div>
+          <div class="settings-skill-list" id="weekReportSkillList"></div>
         </div>
 
         <div class="settings-section">

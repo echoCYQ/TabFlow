@@ -14,7 +14,8 @@
     "alarms",
     "notifications",
     "proxy",
-    "downloads"
+    "downloads",
+    "webNavigation"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -50,7 +51,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icons/*", "switcher.html", "css/*", "js/*"],
+      "resources": ["icons/*", "switcher.html", "css/*", "js/*", "font/*"],
       "matches": ["<all_urls>"]
     }
   ]
