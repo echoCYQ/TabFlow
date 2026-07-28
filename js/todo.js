@@ -2,6 +2,8 @@ window.TabFlowTodo = (function() {
   let _msg, _t, _esc, _state, _onNavigate, _updateBadge;
   let db = null;
 
+  function saveSettings() { _msg({ action: 'setSettings', settings: _state.settings }); }
+
   const todoState = {
     todos: [],
     filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'', customStart:null, customEnd:null },
