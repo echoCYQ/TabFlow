@@ -364,6 +364,44 @@
         </div>
 
         <div class="settings-section">
+          <div class="settings-section-title">周报 AI 助手</div>
+          <div class="settings-section-desc">对接 AI 或 Qoder 等大模型服务，把本周完成的待办自动生成周报。</div>
+          <div class="settings-row">
+            <label class="settings-label">启用 AI 生成周报</label>
+            <label class="settings-switch"><input type="checkbox" id="weekReportAIEnabled"/><span class="settings-switch-slider"></span></label>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">服务商</label>
+            <div class="settings-toggle-group" id="weekReportAIProviderGroup">
+              <button class="stg-btn active" data-val="openai">OpenAI 兼容</button>
+              <button class="stg-btn" data-val="qoder">Qoder</button>
+              <button class="stg-btn" data-val="custom">自定义</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">Base URL</label>
+            <input type="text" class="settings-text-input" id="weekReportAIBaseUrl" placeholder="例如 https://api.openai.com/v1" />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">API Key</label>
+            <input type="password" class="settings-text-input" id="weekReportAIApiKey" placeholder="sk-..." />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">模型</label>
+            <input type="text" class="settings-text-input" id="weekReportAIModel" placeholder="例如 gpt-4o-mini" />
+          </div>
+          <div class="settings-row">
+            <label class="settings-label">周报模板</label>
+          </div>
+          <textarea class="settings-textarea" id="weekReportTemplateInput" placeholder="输入模板，{week} 会被替换为周报内容..."></textarea>
+          <div class="settings-row">
+            <label class="settings-label">Skill（生成风格预设）</label>
+            <button class="settings-mini-btn" id="weekReportSkillAddBtn">+ 新增 Skill</button>
+          </div>
+          <div class="settings-skill-list" id="weekReportSkillList"></div>
+        </div>
+
+        <div class="settings-section">
           <div class="settings-section-title" data-i18n="sLayout">布局 &amp; 间距</div>
           <div class="settings-section-desc" data-i18n="sLayoutDesc">调整卡片大小、间距和密度。</div>
 

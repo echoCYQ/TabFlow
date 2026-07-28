@@ -113,13 +113,19 @@ document.addEventListener('DOMContentLoaded', () => {
     showSeconds:false, showDate:true,
     showWeather:true, showTodayStats:true, showAudioPanel:true,
     weatherRefreshInterval:30, showTodoList:true, showCalendar:true,
-    autoBackup:false, todoDescMode:'edit', todoDescHeight:0, fontSize:14, fontLineHeight:1.5, fontLetterSpacing:0
+    autoBackup:false, todoDescMode:'edit', todoDescHeight:0, fontSize:14, fontLineHeight:1.5, fontLetterSpacing:0,
+    weekReportAI:{ enabled:false, provider:'openai', baseUrl:'', apiKey:'', model:'' },
+    weekReportSkills:[
+      { id:'default-concise', name:'简洁总结', prompt:'你是一名周报助手，请将给定的本周已完成事项整理成简洁、分点的周报，突出重点，不要虚构内容。' },
+      { id:'default-formal', name:'汇报体', prompt:'你是一名周报助手，请将给定的本周已完成事项改写为正式的向上汇报语气周报，包含"本周工作""下周计划（若无信息可留空）"等小节，不要虚构内容。' }
+    ],
+    weekReportActiveSkillId:'default-concise'
   };
 
   const state = {
     tabs:[], windows:[], tabGroups:[], view:'all', search:'', timeRange:'all',
     selectedDomain:null, selectedWindow:null, selectedGroup:null, tabTimestamps:{},
-    settings:{...DEFAULTS}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, todos:[]
+    settings:{...DEFAULTS, weekReportAI:{...DEFAULTS.weekReportAI}, weekReportSkills:DEFAULTS.weekReportSkills.map(sk=>({...sk}))}, weather:null, bmSubView:'folder', audioMedia:{}, audioCurrentId:null, todos:[]
   };
 
   const $=id=>document.getElementById(id);
@@ -299,7 +305,10 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    $('settingsBtn').addEventListener('click',()=>$('settingsOverlay').classList.add('open'));
+    $('settingsBtn').addEventListener('click',()=>{
+      $('settingsOverlay').classList.add('open');
+      if(window.TabFlowTodo) window.TabFlowTodo.renderWeekReportSettings();
+    });
     $('settingsClose').addEventListener('click',closeSettings);
     $('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings()});
 

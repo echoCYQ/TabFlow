@@ -429,7 +429,188 @@ window.TabFlowTodo = (function() {
     document.body.appendChild(overlay);
   }
 
+  /* ---- Week range helpers (shared by preview card + week report) ---- */
+  function getWeekRange(offset) {
+    const now = new Date();
+    const day = now.getDay();
+    const monday = new Date(now); monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1) + offset * 7); monday.setHours(0,0,0,0);
+    const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6); sunday.setHours(23,59,59,999);
+    return { monday, sunday };
+  }
+  function getWeekCompletedTodos(offset) {
+    const { monday, sunday } = getWeekRange(offset);
+    return todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= monday.getTime() && t.completedAt <= sunday.getTime());
+  }
+
+  /* ---- Render: Week Preview Card (todos list page) ---- */
+  function renderWeekPreviewCard(parent, container) {
+    const zh = _state.settings.lang === 'zh';
+    const weekTodos = getWeekCompletedTodos(0).sort((a, b) => b.completedAt - a.completedAt);
+    const top = weekTodos.slice(0, 5);
+    const card = document.createElement('div'); card.className = 'td-week-preview';
+    card.innerHTML = `
+      <div class="td-week-preview-head">
+        <span class="td-week-preview-title">${zh?'本周预览':'This Week'}</span>
+        <span class="td-week-preview-count">${zh?'已完成':'Done'} <b>${weekTodos.length}</b></span>
+        <button class="td-week-preview-more" id="tdWeekPreviewMore">${zh?'查看周报':'View Report'} →</button>
+      </div>
+      ${top.length ? `<div class="td-week-preview-list">${top.map(t => `<span class="td-week-preview-item"><span class="td-week-preview-item-type">${_esc(t.type||'')}</span>${_esc(t.title)}</span>`).join('')}</div>` : `<div class="td-week-preview-empty">${zh?'本周还没有完成的待办':'No completed todos this week yet'}</div>`}
+    `;
+    card.querySelector('#tdWeekPreviewMore').addEventListener('click', () => { todoState.pageMode = 'weekreport'; renderTodoPage(container); });
+    parent.appendChild(card);
+  }
+
   /* ---- Render: Analytics Panel (full-screen dashboard) ---- */
+  function renderWeekReport(page, container) {
+    const zh = _state.settings.lang === 'zh';
+    const { monday, sunday } = getWeekRange(0);
+    const weekTodos = todoState.todos.filter(t => {
+      if (!t.done || !t.completedAt) return false;
+      return t.completedAt >= monday.getTime() && t.completedAt <= sunday.getTime();
+    });
+    const dayNames = zh ? ['周一','周二','周三','周四','周五','周六','周日'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const byDay = [[],[],[],[],[],[],[]];
+    weekTodos.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; byDay[idx].push(t); });
+    const tmpl = _state.settings.weekReportTemplate || '';
+    const skills = _state.settings.weekReportSkills || [];
+    const ai = _state.settings.weekReportAI || {};
+    const aiReady = !!(ai.enabled && ai.baseUrl && ai.apiKey);
+    let activeSkillId = _state.settings.weekReportActiveSkillId;
+    if (!skills.find(sk => sk.id === activeSkillId)) activeSkillId = skills[0]?.id;
+
+    function buildRawReportText(off) {
+      const { monday: m, sunday: s } = getWeekRange(off);
+      const wt = todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+      const bd = [[],[],[],[],[],[],[]];
+      wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
+      let txt = `# ${zh?'本周工作周报':'Weekly Report'}\n${zh?'时间范围':'Period'}: ${m.toLocaleDateString(zh?'zh-CN':'en-US')} - ${s.toLocaleDateString(zh?'zh-CN':'en-US')}\n${zh?'完成':'Done'}: ${wt.length}\n\n`;
+      bd.forEach((items, i) => { if (!items.length) return; txt += `## ${dayNames[i]}\n`; items.forEach(t => { txt += `- [${t.type||'其他'}] ${t.title}${t.desc?' — '+t.desc.slice(0,80)+(t.desc.length>80?'...':''):''}\n`; }); txt += '\n'; });
+      const tmplVal = page.querySelector('#tdWrTmplInput').value;
+      if (tmplVal) txt = tmplVal.replace(/\{week\}/g, txt);
+      return txt;
+    }
+
+    page.innerHTML = `
+      <div class="td-weekreport">
+        <div class="td-wr-header">
+          <h2 class="td-wr-title">${zh?'周报':'Weekly Report'}</h2>
+          <div class="td-wr-controls">
+            <button class="td-wr-prev" id="tdWrPrev">←</button>
+            <span class="td-wr-period" id="tdWrPeriod">${monday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${sunday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}</span>
+            <button class="td-wr-next" id="tdWrNext">→</button>
+          </div>
+          <div class="td-wr-actions">
+            <button class="td-wr-btn" id="tdWrCopy">${zh?'复制':'Copy'}</button>
+            <button class="td-wr-btn td-wr-export">${zh?'导出':'Export'}</button>
+            ${skills.length ? `<select class="td-wr-skill-select" id="tdWrSkillSelect" title="${zh?'AI 生成风格':'AI skill'}">${skills.map(sk => `<option value="${sk.id}" ${sk.id===activeSkillId?'selected':''}>${_esc(sk.name)}</option>`).join('')}</select>` : ''}
+            <button class="td-wr-btn td-wr-ai-btn" id="tdWrAiGen" ${aiReady?'':'disabled'}>${zh?'AI 生成':'AI Generate'}</button>
+          </div>
+        </div>
+        ${!aiReady ? `<div class="td-wr-ai-disabled-hint">${zh?'请先在设置中配置 AI 服务后再使用 AI 生成周报':'Configure an AI service in Settings to enable AI generation'}</div>` : ''}
+        <div class="td-wr-stats">
+          <span class="td-wr-stat">${zh?'完成':'Done'}: <b>${weekTodos.length}</b></span>
+          <span class="td-wr-stat">${zh?'待办':'Pending'}: <b>${todoState.todos.filter(t=>!t.done).length}</b></span>
+        </div>
+        <div class="td-wr-body" id="tdWrBody">${byDay.map((items, i) => {
+          if (!items.length) return '';
+          return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
+        }).join('')}</div>
+        <div class="td-wr-ai-hint" id="tdWrAiHint" style="display:none"></div>
+        <div class="td-wr-template" id="tdWrTemplate" style="display:none">
+          <label class="td-wr-tmpl-label">${zh?'周报模板':'Report Template'} <span class="td-paste-hint">({week} = ${zh?'周报内容':'report content'})</span></label>
+          <textarea class="td-wr-tmpl-input" id="tdWrTmplInput" placeholder="${zh?'输入模板，{week}会被替换为周报内容...':'Enter template, {week} = report content...'}">${_esc(tmpl)}</textarea>
+          <button class="td-wr-btn" id="tdWrSaveTmpl">${zh?'保存模板':'Save Template'}</button>
+        </div>
+        <div class="td-wr-preview" id="tdWrPreview" style="display:none">
+          <label class="td-wr-tmpl-label">${zh?'AI 生成的周报':'AI Generated Report'}</label>
+          <pre class="td-wr-report-text" id="tdWrReportText"></pre>
+          <div class="td-wr-preview-actions">
+            <button class="td-wr-btn" id="tdWrAiCopy">${zh?'复制':'Copy'}</button>
+            <button class="td-wr-btn" id="tdWrAiExport">${zh?'导出':'Export'}</button>
+          </div>
+        </div>
+      </div>`;
+
+    let offset = 0;
+    function loadWeek() {
+      const { monday: m, sunday: s } = getWeekRange(offset);
+      const wt = todoState.todos.filter(t => t.done && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+      page.querySelector('#tdWrPeriod').textContent = `${m.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${s.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}`;
+      const bd = [[],[],[],[],[],[],[]];
+      wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
+      page.querySelector('#tdWrBody').innerHTML = bd.map((items, i) => {
+        if (!items.length) return '';
+        return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
+      }).join('');
+      page.querySelector('.td-wr-stat b').textContent = wt.length;
+      const pending = todoState.todos.filter(t=>!t.done).length;
+      page.querySelectorAll('.td-wr-stat b')[1].textContent = pending;
+    }
+    page.querySelector('#tdWrPrev').onclick = () => { offset--; loadWeek(); };
+    page.querySelector('#tdWrNext').onclick = () => { offset++; loadWeek(); };
+
+    page.querySelector('#tdWrCopy').onclick = () => {
+      const txt = buildRawReportText(offset);
+      navigator.clipboard.writeText(txt).then(() => { const b = page.querySelector('#tdWrCopy'); b.textContent = zh?'✓ 已复制':'✓ Copied'; setTimeout(() => b.textContent = zh?'复制':'Copy', 1500); });
+    };
+
+    page.querySelector('.td-wr-export').onclick = () => {
+      const { monday: m } = getWeekRange(offset);
+      const txt = buildRawReportText(offset);
+      const blob = new Blob([txt], { type: 'text/markdown' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `week-report-${m.toISOString().slice(0,10)}.md`;
+      a.click();
+    };
+
+    const tmplToggle = page.querySelector('#tdWrSaveTmpl');
+    const tmplInput = page.querySelector('#tdWrTmplInput');
+    const tmplArea = page.querySelector('#tdWrTemplate');
+    const previewArea = page.querySelector('#tdWrPreview');
+    tmplArea.style.display = 'block';
+    tmplToggle.onclick = async () => {
+      _state.settings.weekReportTemplate = tmplInput.value;
+      saveSettings();
+      tmplToggle.textContent = zh?'✓ 已保存':'✓ Saved';
+      setTimeout(() => tmplToggle.textContent = zh?'保存模板':'Save Template', 1500);
+    };
+
+    const skillSelect = page.querySelector('#tdWrSkillSelect');
+    if (skillSelect) {
+      skillSelect.onchange = () => { _state.settings.weekReportActiveSkillId = skillSelect.value; saveSettings(); };
+    }
+    const aiHint = page.querySelector('#tdWrAiHint');
+    const aiBtn = page.querySelector('#tdWrAiGen');
+    aiBtn.onclick = async () => {
+      const curAi = _state.settings.weekReportAI || {};
+      const curSkills = _state.settings.weekReportSkills || [];
+      const skill = curSkills.find(sk => sk.id === (skillSelect?.value)) || curSkills[0];
+      if (!skill) return;
+      aiHint.style.display = 'none';
+      const prevLabel = aiBtn.textContent;
+      aiBtn.disabled = true; aiBtn.textContent = zh?'生成中...':'Generating...';
+      const res = await _msg({ action:'aiGenerateText', baseUrl: curAi.baseUrl, apiKey: curAi.apiKey, model: curAi.model, systemPrompt: skill.prompt, userContent: buildRawReportText(offset) });
+      aiBtn.disabled = false; aiBtn.textContent = prevLabel;
+      if (res && res.success) {
+        previewArea.style.display = 'block';
+        page.querySelector('#tdWrReportText').textContent = res.text;
+      } else {
+        aiHint.style.display = 'block';
+        aiHint.textContent = (zh?'生成失败：':'Failed: ') + (res?.error || (zh?'未知错误':'unknown error'));
+      }
+    };
+    page.querySelector('#tdWrAiCopy').onclick = () => {
+      navigator.clipboard.writeText(page.querySelector('#tdWrReportText').textContent);
+    };
+    page.querySelector('#tdWrAiExport').onclick = () => {
+      const { monday: m } = getWeekRange(offset);
+      const blob = new Blob([page.querySelector('#tdWrReportText').textContent], { type: 'text/markdown' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `week-report-ai-${m.toISOString().slice(0,10)}.md`;
+      a.click();
+    };
+  }
+
   function renderAnalytics(parent) {
     const zh = _state.settings.lang === 'zh';
     const todos = todoState.todos;
@@ -1550,6 +1731,10 @@ window.TabFlowTodo = (function() {
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M5 8h6M5 5h6M5 11h4"/></svg>
             ${zh?'待办':'Todos'}
           </button>
+          <button class="td-mode-btn${todoState.pageMode==='weekreport'?' active':''}" data-mode="weekreport">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6h12M5 1v3M11 1v3"/></svg>
+            ${zh?'周报':'Week'}
+          </button>
           <button class="td-mode-btn${todoState.pageMode==='analytics'?' active':''}" data-mode="analytics">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13V8M7 13V5M11 13V3M15 13V7"/></svg>
             ${zh?'统计':'Analytics'}
@@ -1562,8 +1747,9 @@ window.TabFlowTodo = (function() {
     page.appendChild(header);
 
     if (todoState.pageMode === 'analytics') {
-      // Full-width analytics
       renderAnalytics(page);
+    } else if (todoState.pageMode === 'weekreport') {
+      renderWeekReport(page, container);
     } else {
       // Todos view: filters + toolbar + full-width list/kanban
       // Date + type filter row
@@ -1608,6 +1794,7 @@ window.TabFlowTodo = (function() {
       page.appendChild(filterRow);
 
       renderStatsBar(page);
+      renderWeekPreviewCard(page, container);
       renderToolbar(page, container);
       renderActionsBar(page, container);
       await renderDraftsSection(page, container);
@@ -2939,6 +3126,91 @@ window.TabFlowTodo = (function() {
     }
   }
 
+  /* ---- Render: Week Report AI Settings (mounted inside the Settings modal) ---- */
+  function renderWeekReportSettings() {
+    const enabledCb = document.getElementById('weekReportAIEnabled');
+    if (!enabledCb) return;
+    const providerGroup = document.getElementById('weekReportAIProviderGroup');
+    const baseUrlInput = document.getElementById('weekReportAIBaseUrl');
+    const apiKeyInput = document.getElementById('weekReportAIApiKey');
+    const modelInput = document.getElementById('weekReportAIModel');
+    const templateInput = document.getElementById('weekReportTemplateInput');
+    const skillList = document.getElementById('weekReportSkillList');
+    const skillAddBtn = document.getElementById('weekReportSkillAddBtn');
+
+    const ai = _state.settings.weekReportAI || (_state.settings.weekReportAI = { enabled:false, provider:'openai', baseUrl:'', apiKey:'', model:'' });
+    enabledCb.checked = !!ai.enabled;
+    providerGroup.querySelectorAll('.stg-btn').forEach(b => b.classList.toggle('active', b.dataset.val === (ai.provider || 'openai')));
+    baseUrlInput.value = ai.baseUrl || '';
+    apiKeyInput.value = ai.apiKey || '';
+    modelInput.value = ai.model || '';
+    templateInput.value = _state.settings.weekReportTemplate || '';
+
+    enabledCb.onchange = () => { ai.enabled = enabledCb.checked; saveSettings(); };
+    providerGroup.querySelectorAll('.stg-btn').forEach(b => {
+      b.onclick = () => {
+        ai.provider = b.dataset.val;
+        providerGroup.querySelectorAll('.stg-btn').forEach(x => x.classList.toggle('active', x === b));
+        saveSettings();
+      };
+    });
+    baseUrlInput.onchange = () => { ai.baseUrl = baseUrlInput.value.trim(); saveSettings(); };
+    apiKeyInput.onchange = () => { ai.apiKey = apiKeyInput.value.trim(); saveSettings(); };
+    modelInput.onchange = () => { ai.model = modelInput.value.trim(); saveSettings(); };
+    templateInput.onchange = () => { _state.settings.weekReportTemplate = templateInput.value; saveSettings(); };
+
+    function renderSkillList() {
+      const skills = _state.settings.weekReportSkills || [];
+      const activeId = _state.settings.weekReportActiveSkillId;
+      skillList.innerHTML = skills.length ? skills.map(sk => `
+        <div class="settings-skill-item">
+          <div class="settings-skill-item-head">
+            <label class="settings-skill-radio"><input type="radio" name="weekReportActiveSkill" ${sk.id===activeId?'checked':''} data-id="${sk.id}"/> ${_esc(sk.name)}</label>
+            <button class="settings-mini-btn settings-skill-del" data-id="${sk.id}">删除</button>
+          </div>
+          <input type="text" class="settings-text-input settings-skill-name" data-id="${sk.id}" value="${_esc(sk.name)}" placeholder="Skill 名称" />
+          <textarea class="settings-textarea settings-skill-prompt" data-id="${sk.id}" placeholder="AI 指令 / system prompt">${_esc(sk.prompt)}</textarea>
+        </div>
+      `).join('') : `<div class="settings-skill-empty">还没有 Skill，点击上方"新增 Skill"</div>`;
+
+      skillList.querySelectorAll('input[type=radio]').forEach(r => {
+        r.onchange = () => { _state.settings.weekReportActiveSkillId = r.dataset.id; saveSettings(); };
+      });
+      skillList.querySelectorAll('.settings-skill-del').forEach(btn => {
+        btn.onclick = () => {
+          _state.settings.weekReportSkills = (_state.settings.weekReportSkills || []).filter(sk => sk.id !== btn.dataset.id);
+          if (_state.settings.weekReportActiveSkillId === btn.dataset.id) {
+            _state.settings.weekReportActiveSkillId = _state.settings.weekReportSkills[0]?.id;
+          }
+          saveSettings();
+          renderSkillList();
+        };
+      });
+      skillList.querySelectorAll('.settings-skill-name').forEach(inp => {
+        inp.onchange = () => {
+          const sk = (_state.settings.weekReportSkills || []).find(s => s.id === inp.dataset.id);
+          if (sk) { sk.name = inp.value; saveSettings(); renderSkillList(); }
+        };
+      });
+      skillList.querySelectorAll('.settings-skill-prompt').forEach(ta => {
+        ta.onchange = () => {
+          const sk = (_state.settings.weekReportSkills || []).find(s => s.id === ta.dataset.id);
+          if (sk) { sk.prompt = ta.value; saveSettings(); }
+        };
+      });
+    }
+    renderSkillList();
+
+    skillAddBtn.onclick = () => {
+      const skills = _state.settings.weekReportSkills || (_state.settings.weekReportSkills = []);
+      const id = 'skill-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      skills.push({ id, name: '新 Skill', prompt: '' });
+      if (!_state.settings.weekReportActiveSkillId) _state.settings.weekReportActiveSkillId = id;
+      saveSettings();
+      renderSkillList();
+    };
+  }
+
   return {
     async init(msg, t, esc, state, onNavigate) {
       _msg = msg; _t = t; _esc = esc; _state = state; _onNavigate = onNavigate;
@@ -2954,6 +3226,7 @@ window.TabFlowTodo = (function() {
     getPendingCount,
     renderTodoPage,
     renderHomeWidget,
+    renderWeekReportSettings,
     showTodoModal,
     async markTodoDone(todoId, done) {
       const todo = todoState.todos.find(t => t.id === todoId);

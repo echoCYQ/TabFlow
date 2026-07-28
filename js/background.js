@@ -482,6 +482,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log('[TabFlow] Reminder cleared:', message.todoId);
     sendResponse({ success: true });
   }
+  if (message.action === 'aiGenerateText') {
+    const { baseUrl, apiKey, model, systemPrompt, userContent } = message;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    fetch(`${String(baseUrl).replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+        temperature: 0.7
+      })
+    }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(data => {
+        clearTimeout(timeout);
+        sendResponse({ success: true, text: data.choices?.[0]?.message?.content || '' });
+      })
+      .catch(err => {
+        clearTimeout(timeout);
+        sendResponse({ success: false, error: err.name === 'AbortError' ? 'timeout (60s)' : err.message });
+      });
+    return true;
+  }
   if (message.action === 'fetchWeather') {
     const url = message.url;
     fetch(url).then(r => r.json()).then(data => {
