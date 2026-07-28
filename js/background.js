@@ -486,24 +486,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const { baseUrl, apiKey, model, systemPrompt, userContent } = message;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
-    fetch(`${String(baseUrl).replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
-        temperature: 0.7
+    try {
+      fetch(`${String(baseUrl).replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+          temperature: 0.7
+        })
+      }).then(async r => {
+        if (!r.ok) {
+          // Pull the provider's error message out of the body so the UI can show it.
+          let detail = '';
+          try {
+            const body = await r.text();
+            try {
+              const j = JSON.parse(body);
+              detail = j.error?.message || j.message || body.slice(0, 200);
+            } catch (e) { detail = body.slice(0, 200); }
+          } catch (e) {}
+          throw new Error(`HTTP ${r.status}${detail ? ' - ' + detail : ''}`);
+        }
+        return r.json();
       })
-    }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then(data => {
-        clearTimeout(timeout);
-        sendResponse({ success: true, text: data.choices?.[0]?.message?.content || '' });
-      })
-      .catch(err => {
-        clearTimeout(timeout);
-        sendResponse({ success: false, error: err.name === 'AbortError' ? 'timeout (60s)' : err.message });
-      });
+        .then(data => {
+          clearTimeout(timeout);
+          sendResponse({ success: true, text: data.choices?.[0]?.message?.content || '' });
+        })
+        .catch(err => {
+          clearTimeout(timeout);
+          sendResponse({ success: false, error: err.name === 'AbortError' ? 'timeout (60s)' : (err.message || String(err)) });
+        });
+    } catch (err) {
+      clearTimeout(timeout);
+      sendResponse({ success: false, error: err.message || String(err) });
+    }
     return true;
   }
   if (message.action === 'fetchWeather') {

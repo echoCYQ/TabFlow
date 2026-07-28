@@ -4,6 +4,43 @@ window.TabFlowTodo = (function() {
 
   function saveSettings() { _msg({ action: 'setSettings', settings: _state.settings }); }
 
+  // Call the AI chat endpoint directly from the page context. The newtab page has
+  // <all_urls> host permission, so cross-origin fetch works without going through the
+  // background service worker (which can be suspended mid-request in MV3, causing
+  // "The message port closed before a response was received").
+  async function aiGenerateText({ baseUrl, apiKey, model, systemPrompt, userContent }) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    try {
+      const r = await fetch(`${String(baseUrl).replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+          temperature: 0.7
+        })
+      });
+      if (!r.ok) {
+        let detail = '';
+        try {
+          const body = await r.text();
+          try { const j = JSON.parse(body); detail = j.error?.message || j.message || body.slice(0, 300); }
+          catch (e) { detail = body.slice(0, 300); }
+        } catch (e) {}
+        return { success: false, error: `HTTP ${r.status}${detail ? ' - ' + detail : ''}` };
+      }
+      const data = await r.json();
+      return { success: true, text: data.choices?.[0]?.message?.content || '' };
+    } catch (err) {
+      return { success: false, error: err.name === 'AbortError' ? '请求超时（60秒）' : (err.message || String(err)) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+
   const todoState = {
     todos: [],
     filter: { status:'pending', type:'all', time:'all', priority:'all', color:'all', search:'', customStart:null, customEnd:null },
@@ -460,27 +497,35 @@ window.TabFlowTodo = (function() {
     parent.appendChild(card);
   }
 
-  /* ---- Render: Analytics Panel (full-screen dashboard) ---- */
+  /* ---- Render: Week Report (full-screen page) ---- */
   function renderWeekReport(page, container) {
     const zh = _state.settings.lang === 'zh';
-    const { monday, sunday } = getWeekRange(0);
-    const weekTodos = todoState.todos.filter(t => {
-      if (!t.done || !t.completedAt) return false;
-      return t.completedAt >= monday.getTime() && t.completedAt <= sunday.getTime();
-    });
     const dayNames = zh ? ['周一','周二','周三','周四','周五','周六','周日'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    const byDay = [[],[],[],[],[],[],[]];
-    weekTodos.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; byDay[idx].push(t); });
     const tmpl = _state.settings.weekReportTemplate || '';
     const skills = _state.settings.weekReportSkills || [];
     const ai = _state.settings.weekReportAI || {};
     const aiReady = !!(ai.enabled && ai.baseUrl && ai.apiKey);
     let activeSkillId = _state.settings.weekReportActiveSkillId;
     if (!skills.find(sk => sk.id === activeSkillId)) activeSkillId = skills[0]?.id;
+    let offset = 0;
+    let showExcluded = false;
+
+    function isRepeatTodo(t) { return !!(t.repeat && t.repeat !== 'none'); }
+    // A todo goes into the report unless it's manually ignored, or it's a
+    // recurring todo while "exclude recurring" is on.
+    function isIncluded(t) {
+      if (t.reportIgnored) return false;
+      if (_state.settings.weekReportExcludeRepeat && isRepeatTodo(t)) return false;
+      return true;
+    }
+    function getWeekTodos(off) {
+      const { monday: m, sunday: s } = getWeekRange(off);
+      return todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+    }
 
     function buildRawReportText(off) {
       const { monday: m, sunday: s } = getWeekRange(off);
-      const wt = todoState.todos.filter(t => t.done && t.completedAt && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
+      const wt = getWeekTodos(off).filter(isIncluded);
       const bd = [[],[],[],[],[],[],[]];
       wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
       let txt = `# ${zh?'本周工作周报':'Weekly Report'}\n${zh?'时间范围':'Period'}: ${m.toLocaleDateString(zh?'zh-CN':'en-US')} - ${s.toLocaleDateString(zh?'zh-CN':'en-US')}\n${zh?'完成':'Done'}: ${wt.length}\n\n`;
@@ -490,40 +535,64 @@ window.TabFlowTodo = (function() {
       return txt;
     }
 
+    const activeSkillName = skills.find(sk => sk.id === activeSkillId)?.name || '';
     page.innerHTML = `
       <div class="td-weekreport">
         <div class="td-wr-header">
           <h2 class="td-wr-title">${zh?'周报':'Weekly Report'}</h2>
           <div class="td-wr-controls">
             <button class="td-wr-prev" id="tdWrPrev">←</button>
-            <span class="td-wr-period" id="tdWrPeriod">${monday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${sunday.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}</span>
+            <span class="td-wr-period" id="tdWrPeriod"></span>
             <button class="td-wr-next" id="tdWrNext">→</button>
           </div>
           <div class="td-wr-actions">
             <button class="td-wr-btn" id="tdWrCopy">${zh?'复制':'Copy'}</button>
             <button class="td-wr-btn td-wr-export">${zh?'导出':'Export'}</button>
-            ${skills.length ? `<select class="td-wr-skill-select" id="tdWrSkillSelect" title="${zh?'AI 生成风格':'AI skill'}">${skills.map(sk => `<option value="${sk.id}" ${sk.id===activeSkillId?'selected':''}>${_esc(sk.name)}</option>`).join('')}</select>` : ''}
+            ${skills.length ? `
+            <div class="td-wr-dd" id="tdWrSkillDD" title="${zh?'AI 生成风格':'AI skill'}">
+              <button class="td-wr-btn td-wr-dd-btn" id="tdWrSkillBtn">
+                <span class="td-wr-dd-label" id="tdWrSkillLabel">${_esc(activeSkillName)}</span>
+                <svg class="td-wr-dd-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
+              </button>
+              <div class="td-wr-dd-menu" id="tdWrSkillMenu"></div>
+            </div>` : ''}
             <button class="td-wr-btn td-wr-ai-btn" id="tdWrAiGen" ${aiReady?'':'disabled'}>${zh?'AI 生成':'AI Generate'}</button>
           </div>
         </div>
         ${!aiReady ? `<div class="td-wr-ai-disabled-hint">${zh?'请先在设置中配置 AI 服务后再使用 AI 生成周报':'Configure an AI service in Settings to enable AI generation'}</div>` : ''}
         <div class="td-wr-stats">
-          <span class="td-wr-stat">${zh?'完成':'Done'}: <b>${weekTodos.length}</b></span>
-          <span class="td-wr-stat">${zh?'待办':'Pending'}: <b>${todoState.todos.filter(t=>!t.done).length}</b></span>
+          <span class="td-wr-stat">${zh?'计入周报':'In report'}: <b id="tdWrDoneCount">0</b></span>
+          <span class="td-wr-stat">${zh?'已排除':'Excluded'}: <b id="tdWrExcludedCount">0</b></span>
+          <span class="td-wr-stat">${zh?'待办':'Pending'}: <b id="tdWrPendingCount">0</b></span>
         </div>
-        <div class="td-wr-body" id="tdWrBody">${byDay.map((items, i) => {
-          if (!items.length) return '';
-          return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
-        }).join('')}</div>
+        <div class="td-wr-filters">
+          <label class="td-wr-filter-chip" title="${zh?'勾选后，重复类待办（每天/每周等）不会写进周报':'Recurring todos will be dropped from the report'}">
+            <input type="checkbox" id="tdWrExcludeRepeat" ${_state.settings.weekReportExcludeRepeat?'checked':''}/>
+            <span>${zh?'重复待办不计入周报':'Exclude recurring todos'}</span>
+          </label>
+          <label class="td-wr-filter-chip" title="${zh?'查看被忽略/排除的待办':'Show ignored / excluded todos'}">
+            <input type="checkbox" id="tdWrShowExcluded"/>
+            <span>${zh?'显示已排除':'Show excluded'}</span>
+          </label>
+          <span class="td-wr-filter-info">${zh?'悬停条目可点「忽略」将其移出周报':'Hover an item and click "Ignore" to drop it from the report'}</span>
+        </div>
+        <div class="td-wr-body" id="tdWrBody"></div>
         <div class="td-wr-ai-hint" id="tdWrAiHint" style="display:none"></div>
-        <div class="td-wr-template" id="tdWrTemplate" style="display:none">
+        <div class="td-wr-template" id="tdWrTemplate">
           <label class="td-wr-tmpl-label">${zh?'周报模板':'Report Template'} <span class="td-paste-hint">({week} = ${zh?'周报内容':'report content'})</span></label>
           <textarea class="td-wr-tmpl-input" id="tdWrTmplInput" placeholder="${zh?'输入模板，{week}会被替换为周报内容...':'Enter template, {week} = report content...'}">${_esc(tmpl)}</textarea>
           <button class="td-wr-btn" id="tdWrSaveTmpl">${zh?'保存模板':'Save Template'}</button>
         </div>
         <div class="td-wr-preview" id="tdWrPreview" style="display:none">
-          <label class="td-wr-tmpl-label">${zh?'AI 生成的周报':'AI Generated Report'}</label>
-          <pre class="td-wr-report-text" id="tdWrReportText"></pre>
+          <div class="td-wr-preview-head">
+            <label class="td-wr-tmpl-label">${zh?'AI 生成的周报':'AI Generated Report'}</label>
+            <div class="td-wr-preview-tabs">
+              <button class="td-wr-ptab active" id="tdWrTabPreview" data-mode="preview">${zh?'预览':'Preview'}</button>
+              <button class="td-wr-ptab" id="tdWrTabEdit" data-mode="edit">${zh?'编辑':'Edit'}</button>
+            </div>
+          </div>
+          <div class="td-wr-report-preview td-md-preview" id="tdWrReportPreview"></div>
+          <textarea class="td-wr-report-edit" id="tdWrReportEdit" style="display:none" placeholder="${zh?'AI 生成的周报内容，可直接编辑，切换到预览查看效果...':'AI generated report, edit here and switch to preview...'}"></textarea>
           <div class="td-wr-preview-actions">
             <button class="td-wr-btn" id="tdWrAiCopy">${zh?'复制':'Copy'}</button>
             <button class="td-wr-btn" id="tdWrAiExport">${zh?'导出':'Export'}</button>
@@ -531,23 +600,51 @@ window.TabFlowTodo = (function() {
         </div>
       </div>`;
 
-    let offset = 0;
-    function loadWeek() {
+    function renderWeekBody() {
       const { monday: m, sunday: s } = getWeekRange(offset);
-      const wt = todoState.todos.filter(t => t.done && t.completedAt >= m.getTime() && t.completedAt <= s.getTime());
       page.querySelector('#tdWrPeriod').textContent = `${m.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})} - ${s.toLocaleDateString(zh?'zh-CN':'en-US',{month:'numeric',day:'numeric'})}`;
+      const all = getWeekTodos(offset);
       const bd = [[],[],[],[],[],[],[]];
-      wt.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
-      page.querySelector('#tdWrBody').innerHTML = bd.map((items, i) => {
-        if (!items.length) return '';
-        return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${items.length})</span></div>${items.map(t => `<div class="td-wr-item"><span class="td-wr-item-type">${_esc(t.type||'')}</span><span class="td-wr-item-title">${_esc(t.title)}</span>${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}</div>`).join('')}</div>`;
+      all.forEach(t => { const dd = new Date(t.completedAt); const idx = (dd.getDay()+6)%7; bd[idx].push(t); });
+      const html = bd.map((items, i) => {
+        const visible = items.filter(t => isIncluded(t) || showExcluded);
+        if (!visible.length) return '';
+        const incCount = items.filter(isIncluded).length;
+        return `<div class="td-wr-day"><div class="td-wr-day-head">${dayNames[i]} <span class="td-wr-day-count">(${incCount})</span></div>${visible.map(t => {
+          const inc = isIncluded(t);
+          const reason = t.reportIgnored ? (zh?'已忽略':'Ignored') : (!inc ? (zh?'重复排除':'Recurring') : '');
+          return `<div class="td-wr-item${inc?'':' td-wr-item-excluded'}">
+            <span class="td-wr-item-type">${_esc(t.type||'')}</span>
+            <span class="td-wr-item-title">${_esc(t.title)}</span>
+            ${t.desc?`<span class="td-wr-item-desc">${_esc(t.desc.slice(0,100))}${t.desc.length>100?'...':''}</span>`:''}
+            ${isRepeatTodo(t)?`<span class="td-wr-item-tag">⟳ ${getRepeatLabel(t.repeat)}</span>`:''}
+            ${reason?`<span class="td-wr-item-tag td-wr-item-reason">${reason}</span>`:''}
+            <button class="td-wr-item-ignore" data-id="${t.id}" title="${t.reportIgnored?(zh?'恢复到周报':'Restore to report'):(zh?'忽略，不写进周报':'Ignore from report')}">${t.reportIgnored?(zh?'恢复':'Restore'):(zh?'忽略':'Ignore')}</button>
+          </div>`;
+        }).join('')}</div>`;
       }).join('');
-      page.querySelector('.td-wr-stat b').textContent = wt.length;
-      const pending = todoState.todos.filter(t=>!t.done).length;
-      page.querySelectorAll('.td-wr-stat b')[1].textContent = pending;
+      page.querySelector('#tdWrBody').innerHTML = html || `<div class="td-wr-empty">${zh?'本周没有可写进周报的已完成待办':'No completed todos for this week'}</div>`;
+      const included = all.filter(isIncluded);
+      page.querySelector('#tdWrDoneCount').textContent = included.length;
+      page.querySelector('#tdWrExcludedCount').textContent = all.length - included.length;
+      page.querySelector('#tdWrPendingCount').textContent = todoState.todos.filter(t=>!t.done).length;
+      page.querySelectorAll('.td-wr-item-ignore').forEach(btn => {
+        btn.onclick = async () => {
+          const todo = todoState.todos.find(x => x.id === btn.dataset.id);
+          if (!todo) return;
+          todo.reportIgnored = !todo.reportIgnored;
+          todo.updatedAt = Date.now();
+          await saveTodos();
+          renderWeekBody();
+        };
+      });
     }
-    page.querySelector('#tdWrPrev').onclick = () => { offset--; loadWeek(); };
-    page.querySelector('#tdWrNext').onclick = () => { offset++; loadWeek(); };
+    renderWeekBody();
+
+    page.querySelector('#tdWrPrev').onclick = () => { offset--; renderWeekBody(); };
+    page.querySelector('#tdWrNext').onclick = () => { offset++; renderWeekBody(); };
+    page.querySelector('#tdWrExcludeRepeat').onchange = e => { _state.settings.weekReportExcludeRepeat = e.target.checked; saveSettings(); renderWeekBody(); };
+    page.querySelector('#tdWrShowExcluded').onchange = e => { showExcluded = e.target.checked; renderWeekBody(); };
 
     page.querySelector('#tdWrCopy').onclick = () => {
       const txt = buildRawReportText(offset);
@@ -565,9 +662,7 @@ window.TabFlowTodo = (function() {
 
     const tmplToggle = page.querySelector('#tdWrSaveTmpl');
     const tmplInput = page.querySelector('#tdWrTmplInput');
-    const tmplArea = page.querySelector('#tdWrTemplate');
     const previewArea = page.querySelector('#tdWrPreview');
-    tmplArea.style.display = 'block';
     tmplToggle.onclick = async () => {
       _state.settings.weekReportTemplate = tmplInput.value;
       saveSettings();
@@ -575,36 +670,78 @@ window.TabFlowTodo = (function() {
       setTimeout(() => tmplToggle.textContent = zh?'保存模板':'Save Template', 1500);
     };
 
-    const skillSelect = page.querySelector('#tdWrSkillSelect');
-    if (skillSelect) {
-      skillSelect.onchange = () => { _state.settings.weekReportActiveSkillId = skillSelect.value; saveSettings(); };
+    // Custom skill dropdown (themed, replaces native <select>)
+    const skillDD = page.querySelector('#tdWrSkillDD');
+    if (skillDD) {
+      const menu = skillDD.querySelector('#tdWrSkillMenu');
+      const label = skillDD.querySelector('#tdWrSkillLabel');
+      const renderSkillMenu = () => {
+        menu.innerHTML = skills.map(sk => `<button class="td-wr-dd-item${sk.id===activeSkillId?' active':''}" data-id="${sk.id}"><span class="td-wr-dd-item-name">${_esc(sk.name)}</span>${sk.id===activeSkillId?'<span class="td-wr-dd-check">✓</span>':''}</button>`).join('');
+        menu.querySelectorAll('.td-wr-dd-item').forEach(it => {
+          it.onclick = e => {
+            e.stopPropagation();
+            activeSkillId = it.dataset.id;
+            _state.settings.weekReportActiveSkillId = activeSkillId;
+            saveSettings();
+            label.textContent = skills.find(sk => sk.id === activeSkillId)?.name || '';
+            skillDD.classList.remove('open');
+            renderSkillMenu();
+          };
+        });
+      };
+      renderSkillMenu();
+      skillDD.querySelector('#tdWrSkillBtn').onclick = e => { e.stopPropagation(); skillDD.classList.toggle('open'); };
+      document.addEventListener('click', function onDocClick(e) {
+        if (!skillDD.isConnected) { document.removeEventListener('click', onDocClick); return; }
+        if (!skillDD.contains(e.target)) skillDD.classList.remove('open');
+      });
     }
+
     const aiHint = page.querySelector('#tdWrAiHint');
     const aiBtn = page.querySelector('#tdWrAiGen');
+    const reportPreview = page.querySelector('#tdWrReportPreview');
+    const reportEdit = page.querySelector('#tdWrReportEdit');
+    const tabPreview = page.querySelector('#tdWrTabPreview');
+    const tabEdit = page.querySelector('#tdWrTabEdit');
+    const getReportText = () => reportEdit.value;
+    const syncPreview = () => { reportPreview.innerHTML = _renderMarkdown(reportEdit.value); renderMermaidBlocks(reportPreview); };
+    const setPreviewMode = (mode) => {
+      const edit = mode === 'edit';
+      tabEdit.classList.toggle('active', edit);
+      tabPreview.classList.toggle('active', !edit);
+      reportEdit.style.display = edit ? 'block' : 'none';
+      reportPreview.style.display = edit ? 'none' : 'block';
+      if (!edit) syncPreview();
+    };
+    tabPreview.onclick = () => setPreviewMode('preview');
+    tabEdit.onclick = () => setPreviewMode('edit');
+    reportEdit.addEventListener('input', () => { if (reportPreview.style.display !== 'none') syncPreview(); });
     aiBtn.onclick = async () => {
       const curAi = _state.settings.weekReportAI || {};
       const curSkills = _state.settings.weekReportSkills || [];
-      const skill = curSkills.find(sk => sk.id === (skillSelect?.value)) || curSkills[0];
+      const skill = curSkills.find(sk => sk.id === activeSkillId) || curSkills[0];
       if (!skill) return;
       aiHint.style.display = 'none';
       const prevLabel = aiBtn.textContent;
       aiBtn.disabled = true; aiBtn.textContent = zh?'生成中...':'Generating...';
-      const res = await _msg({ action:'aiGenerateText', baseUrl: curAi.baseUrl, apiKey: curAi.apiKey, model: curAi.model, systemPrompt: skill.prompt, userContent: buildRawReportText(offset) });
+      const res = await aiGenerateText({ baseUrl: curAi.baseUrl, apiKey: curAi.apiKey, model: curAi.model, systemPrompt: skill.prompt, userContent: buildRawReportText(offset) });
       aiBtn.disabled = false; aiBtn.textContent = prevLabel;
       if (res && res.success) {
         previewArea.style.display = 'block';
-        page.querySelector('#tdWrReportText').textContent = res.text;
+        reportEdit.value = res.text || '';
+        setPreviewMode('preview');
       } else {
         aiHint.style.display = 'block';
         aiHint.textContent = (zh?'生成失败：':'Failed: ') + (res?.error || (zh?'未知错误':'unknown error'));
       }
     };
     page.querySelector('#tdWrAiCopy').onclick = () => {
-      navigator.clipboard.writeText(page.querySelector('#tdWrReportText').textContent);
+      const b = page.querySelector('#tdWrAiCopy');
+      navigator.clipboard.writeText(getReportText()).then(() => { b.textContent = zh?'✓ 已复制':'✓ Copied'; setTimeout(() => b.textContent = zh?'复制':'Copy', 1500); });
     };
     page.querySelector('#tdWrAiExport').onclick = () => {
       const { monday: m } = getWeekRange(offset);
-      const blob = new Blob([page.querySelector('#tdWrReportText').textContent], { type: 'text/markdown' });
+      const blob = new Blob([getReportText()], { type: 'text/markdown' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = `week-report-ai-${m.toISOString().slice(0,10)}.md`;
       a.click();
@@ -3209,6 +3346,40 @@ window.TabFlowTodo = (function() {
       saveSettings();
       renderSkillList();
     };
+
+    // AI connectivity test: fires a tiny chat request and surfaces the error verbatim on failure.
+    const testBtn = document.getElementById('weekReportAITestBtn');
+    const testResult = document.getElementById('weekReportAITestResult');
+    if (testBtn && testResult) {
+      testBtn.onclick = async () => {
+        const cur = _state.settings.weekReportAI || {};
+        testResult.style.display = 'block';
+        testResult.className = 'settings-ai-test-result';
+        if (!cur.baseUrl || !cur.apiKey || !cur.model) {
+          testResult.classList.add('err');
+          testResult.textContent = '✗ 请先填写 Base URL、API Key 和模型';
+          return;
+        }
+        testBtn.disabled = true;
+        testBtn.textContent = '测试中...';
+        testResult.textContent = '正在连接 ' + cur.baseUrl + ' ...';
+        const res = await aiGenerateText({ baseUrl: cur.baseUrl, apiKey: cur.apiKey, model: cur.model, systemPrompt: '你是连接测试助手，收到任何消息只回复"OK"。', userContent: 'ping' });
+        testBtn.disabled = false;
+        testBtn.textContent = '测试连接';
+        testResult.className = 'settings-ai-test-result';
+        if (res && res.success) {
+          testResult.classList.add('ok');
+          testResult.textContent = `✓ 连接成功，模型 ${cur.model} 响应正常${res.text ? `（回复：${String(res.text).trim().slice(0, 50)}）` : ''}`;
+        } else {
+          testResult.classList.add('err');
+          let errMsg = res?.error || '未知错误（后台未返回响应，请重新加载扩展后重试）';
+          if (/Failed to fetch/i.test(errMsg)) {
+            errMsg += '（无法连接，请检查 Base URL 是否正确、网络是否可达，地址应以 /v1 结尾且不含 /chat/completions）';
+          }
+          testResult.textContent = '✗ 测试失败：' + errMsg;
+        }
+      };
+    }
   }
 
   return {

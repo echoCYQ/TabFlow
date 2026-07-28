@@ -50,7 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sDataBackup:'数据备份', sDataBackupDesc:'导出或还原全部数据（待办、设置、自定义分类等）。',
       sBackupExport:'导出全部数据', sBackupExportBtn:'导出备份',
       sBackupImport:'还原全部数据', sBackupImportBtn:'选择备份文件',
-      sBackupSuccess:'备份导出成功！', sRestoreSuccess:'数据还原成功！页面将刷新。', sRestoreFail:'还原失败：无效的备份文件格式。'
+      sBackupSuccess:'备份导出成功！', sRestoreSuccess:'数据还原成功！页面将刷新。', sRestoreFail:'还原失败：无效的备份文件格式。',
+      sTodoReport:'待办 & 周报'
     },
     en: {
       views:'Views', allTabs:'All Tabs', byDomain:'By Domain', byTime:'By Time', byWindow:'By Window', byGroup:'By Tab Group', byBookmark:'Bookmarks',
@@ -101,7 +102,8 @@ document.addEventListener('DOMContentLoaded', () => {
       sDataBackup:'Data Backup', sDataBackupDesc:'Export or restore all data (todos, settings, custom types, etc.).',
       sBackupExport:'Export All Data', sBackupExportBtn:'Export Backup',
       sBackupImport:'Restore All Data', sBackupImportBtn:'Select Backup File',
-      sBackupSuccess:'Backup exported successfully!', sRestoreSuccess:'Data restored successfully! Page will reload.', sRestoreFail:'Restore failed: Invalid backup file format.'
+      sBackupSuccess:'Backup exported successfully!', sRestoreSuccess:'Data restored successfully! Page will reload.', sRestoreFail:'Restore failed: Invalid backup file format.',
+      sTodoReport:'Todos & Report'
     }
   };
 
@@ -282,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
       content.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">TabFlow</div><div class="empty-sub">加载为Chrome扩展后查看标签</div></div>`;
     }
   }
-  function msg(d){return new Promise(r=>chrome.runtime.sendMessage(d,r))}
+  function msg(d){return new Promise(r=>chrome.runtime.sendMessage(d,res=>{const le=chrome.runtime.lastError;if(le){r({success:false,error:le.message||'扩展后台无响应'})}else{r(res)}}))}
   function recordTimestamps(){const n=Date.now();state.tabs.forEach(t=>{if(!state.tabTimestamps[t.id])state.tabTimestamps[t.id]=n});const ids=new Set(state.tabs.map(t=>t.id));Object.keys(state.tabTimestamps).forEach(id=>{if(!ids.has(+id))delete state.tabTimestamps[id]});saveTabTimestamps()}
   function loadTabTimestamps(){try{const s=localStorage.getItem('tf_ts');if(s)state.tabTimestamps=JSON.parse(s)}catch(e){}}
   function saveTabTimestamps(){try{localStorage.setItem('tf_ts',JSON.stringify(state.tabTimestamps))}catch(e){}}
@@ -334,6 +336,19 @@ document.addEventListener('DOMContentLoaded', () => {
       img.addEventListener('click',()=>{donateLightboxImg.src=img.src;donateLightbox.style.display='flex'});
     });
     donateLightbox.addEventListener('click',()=>{donateLightbox.style.display='none'});
+    // Settings left-nav: switch between config pages
+    const settingsNav=$('settingsNav');
+    if(settingsNav){
+      settingsNav.querySelectorAll('.settings-nav-item').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          settingsNav.querySelectorAll('.settings-nav-item').forEach(b=>b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.settings-page').forEach(p=>p.classList.toggle('active',p.dataset.panel===btn.dataset.panel));
+          const body=document.querySelector('.settings-body');
+          if(body)body.scrollTop=0;
+        });
+      });
+    }
 
     document.querySelectorAll('.theme-card').forEach(c=>{
       c.addEventListener('click',()=>{state.settings.theme=c.dataset.theme;applyAndSave()});
@@ -441,7 +456,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const text = await file.text();
             const obj = JSON.parse(text);
             if (!obj.data || typeof obj.data !== 'object') throw new Error('Invalid format');
-            const attachData = obj.data.attachments || null;
+            // Attachments are exported at the top level (sibling to `data`); fall back to
+            // the nested location for safety across backup variants.
+            const attachData = obj.attachments || obj.data.attachments || null;
             delete obj.data.attachments;
             await msg({ action: 'importAllData', data: obj.data });
             // Restore IndexedDB attachments
