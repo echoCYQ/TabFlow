@@ -84,9 +84,10 @@ window.TabFlowCalendar = (function() {
   function getTodosForDate(dateStr) {
     if (!window.TabFlowTodo || !window.TabFlowTodo.todos) return [];
     return window.TabFlowTodo.todos.filter(todo => {
-      if (!todo.dueDate) return false;
-      const d = new Date(todo.dueDate);
-      return dateKey(d) === dateStr;
+      if (todo.dueDate && dateKey(new Date(todo.dueDate)) === dateStr) return true;
+      if (todo.done && todo.completedAt && dateKey(new Date(todo.completedAt)) === dateStr) return true;
+      if (!todo.dueDate && todo.createdAt && dateKey(new Date(todo.createdAt)) === dateStr) return true;
+      return false;
     });
   }
 
@@ -94,8 +95,10 @@ window.TabFlowCalendar = (function() {
     if (!window.TabFlowTodo || !window.TabFlowTodo.todos) return [];
     const s = start.getTime(), e = end.getTime();
     return window.TabFlowTodo.todos.filter(todo => {
-      if (!todo.dueDate) return false;
-      return todo.dueDate >= s && todo.dueDate < e;
+      if (todo.dueDate && todo.dueDate >= s && todo.dueDate < e) return true;
+      if (todo.done && todo.completedAt && todo.completedAt >= s && todo.completedAt < e) return true;
+      if (!todo.dueDate && todo.createdAt && todo.createdAt >= s && todo.createdAt < e) return true;
+      return false;
     });
   }
 

@@ -1017,6 +1017,7 @@ window.TabFlowTodo = (function() {
 
   /* ---- Render: Todo Item ---- */
   function renderTodoItem(todo, idx, container, compact) {
+    const zh = _state.settings.lang === 'zh';
     const card = document.createElement('div');
     card.className = 'td-card' + (todo.done ? ' td-done' : '') + (todo.pinned ? ' td-pinned' : '') +
       (todoState.selectedIds.has(todo.id) ? ' td-selected' : '') +
@@ -1157,10 +1158,25 @@ window.TabFlowTodo = (function() {
       timeEl.textContent = formatTime(todo.createdAt);
       meta.appendChild(timeEl);
     }
+    if (todo.done && todo.completedAt) {
+      const doneEl = document.createElement('span'); doneEl.className = 'td-card-time td-card-completed';
+      doneEl.innerHTML = `✓ ${formatTime(todo.completedAt)}`;
+      meta.appendChild(doneEl);
+    }
+    // If parent, show child completion info
+    if (!todo.parentId) {
+      const children = todoState.todos.filter(t => t.parentId === todo.id);
+      if (children.length) {
+        const done = children.filter(c => c.done).length;
+        const childEl = document.createElement('span'); childEl.className = 'td-card-time td-card-children';
+        childEl.textContent = `${zh?'子项':'Children'} ${done}/${children.length}`;
+        if (done === children.length) childEl.classList.add('td-all-done');
+        meta.appendChild(childEl);
+      }
+    }
     body.appendChild(meta);
 
     const actions = document.createElement('div'); actions.className = 'td-actions';
-    const zh = _state.settings.lang === 'zh';
     const actionDefs = [
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 1.5l3 3-9 9H2.5v-3l9-9z"/></svg>', tip:zh?'编辑':'Edit', fn: () => showTodoModal(todo, container) },
       { icon:'<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg>', tip:zh?'添加子事项':'Add Child', fn: () => showTodoModal(null, container, todo.id) },
