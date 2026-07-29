@@ -3,8 +3,11 @@
 > 一款功能强大的 Chrome 标签页管理扩展，替代 Chrome 默认新标签页，集标签管理、快速切换、待办事项、日历、天气、代理管理于一体。
 
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-blue) ![Manifest](https://img.shields.io/badge/Manifest-V3-green) ![License](https://img.shields.io/badge/License-MIT-yellow)
+<img width="2056" height="1172" alt="image" src="https://github.com/user-attachments/assets/8a835c61-7f1a-4551-8871-341f1cad6faa" />
 
 ---
+
+
 
 ## 功能特性
 
@@ -41,6 +44,9 @@
 - 松开修饰键自动关闭并切换（可在设置中关闭此行为）
 - 支持搜索过滤标签
 
+<img width="1250" height="652" alt="image" src="https://github.com/user-attachments/assets/70a9957b-535d-48d0-aa81-836e7383ac1f" />
+
+
 ### 4. 待办事项
 
 内置功能完整的待办清单：
@@ -53,6 +59,10 @@
 - **筛选与排序** — 按状态、分类、时间、优先级、颜色多维筛选
 - **批量操作** — 批量选择、批量完成/删除
 - 首页待办小组件 + 侧边栏待办计数徽章
+<img width="312" height="707" alt="image" src="https://github.com/user-attachments/assets/8d4d9c73-edc4-46e1-bff0-c604543ec4ac" />
+<img width="2054" height="1164" alt="image" src="https://github.com/user-attachments/assets/3edf3e8c-82a0-4e67-9e6f-ad1205c74f5e" />
+
+
 
 ### 5. 日历与日程
 
@@ -63,6 +73,8 @@
 - **iCal 订阅** — 支持订阅外部 .ics 日历链接，自动同步事件
 - 首页日程摘要小组件（可设置显示 1/3/7/14 天）
 - 待办事项与日历联动显示
+  <img width="2055" height="1168" alt="image" src="https://github.com/user-attachments/assets/150be959-0df6-4266-b3a4-4492d206effc" />
+<img width="2056" height="1167" alt="image" src="https://github.com/user-attachments/assets/00b2dcce-6741-4b9a-951e-276859125c9a" />
 
 ### 6. 天气模块
 
@@ -70,6 +82,9 @@
 - 日出日落时间、未来天气预报
 - 可配置刷新间隔（15分钟/30分钟/1小时/3小时）
 - 首页天气卡片，可开关显示
+<img width="2056" height="1171" alt="image" src="https://github.com/user-attachments/assets/3bc0bc5b-4f0d-415e-b4ad-9ffeabf9c4ea" />
+<img width="2056" height="1167" alt="image" src="https://github.com/user-attachments/assets/dd5c974b-c601-4130-a3e9-49d59e3c0ea1" />
+
 
 ### 7. 音频控制面板
 
@@ -146,6 +161,8 @@ chrome://extensions/
 ```
 
 按回车打开扩展程序管理页面。
+<img width="590" height="296" alt="image" src="https://github.com/user-attachments/assets/8b10b320-af77-4a92-8d5e-18923e06d90e" />
+
 
 ### 第四步：开启开发者模式
 
@@ -154,6 +171,8 @@ chrome://extensions/
 ### 第五步：加载扩展
 
 点击左上角出现的 **「加载已解压的扩展程序」** 按钮，在弹出的文件选择器中选择刚才解压的 **TabTools 文件夹**（包含 `manifest.json` 的那个目录），点击「选择文件夹」。
+<img width="2051" height="553" alt="image" src="https://github.com/user-attachments/assets/1aa0a6dd-5c16-44bc-80ab-35c85b3b0c48" />
+
 
 ### 第六步：完成
 
@@ -161,6 +180,8 @@ chrome://extensions/
 - 打开任意 **新标签页** 即可看到 TabFlow 仪表盘
 
 > 如果工具栏没有显示图标，点击工具栏的拼图按钮，将 TabFlow 固定到工具栏。
+<img width="351" height="583" alt="image" src="https://github.com/user-attachments/assets/60db2d61-86f9-43bf-aa30-7da7cb0d193d" />
+
 
 ---
 
