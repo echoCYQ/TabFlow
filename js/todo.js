@@ -301,6 +301,8 @@ window.TabFlowTodo = (function() {
   async function saveTodos() {
     await _msg({ action: 'saveTodos', todos: todoState.todos });
     if (_updateBadge) _updateBadge();
+    // 登录且开启自动同步时，修改后防抖触发云端同步
+    if (window.TabFlowAccount) window.TabFlowAccount.scheduleAutoSync();
   }
 
   async function migrateLegacy() {
@@ -536,7 +538,8 @@ window.TabFlowTodo = (function() {
     }
 
     const activeSkillName = skills.find(sk => sk.id === activeSkillId)?.name || '';
-    page.innerHTML = `
+    // Append instead of replacing page content, so the page header (mode toggle) is kept
+    page.insertAdjacentHTML('beforeend', `
       <div class="td-weekreport">
         <div class="td-wr-header">
           <h2 class="td-wr-title">${zh?'周报':'Weekly Report'}</h2>
@@ -560,6 +563,8 @@ window.TabFlowTodo = (function() {
           </div>
         </div>
         ${!aiReady ? `<div class="td-wr-ai-disabled-hint">${zh?'请先在设置中配置 AI 服务后再使用 AI 生成周报':'Configure an AI service in Settings to enable AI generation'}</div>` : ''}
+        <div class="td-wr-columns">
+        <div class="td-wr-left">
         <div class="td-wr-stats">
           <span class="td-wr-stat">${zh?'计入周报':'In report'}: <b id="tdWrDoneCount">0</b></span>
           <span class="td-wr-stat">${zh?'已排除':'Excluded'}: <b id="tdWrExcludedCount">0</b></span>
@@ -583,22 +588,30 @@ window.TabFlowTodo = (function() {
           <textarea class="td-wr-tmpl-input" id="tdWrTmplInput" placeholder="${zh?'输入模板，{week}会被替换为周报内容...':'Enter template, {week} = report content...'}">${_esc(tmpl)}</textarea>
           <button class="td-wr-btn" id="tdWrSaveTmpl">${zh?'保存模板':'Save Template'}</button>
         </div>
-        <div class="td-wr-preview" id="tdWrPreview" style="display:none">
+        </div>
+        <div class="td-wr-right">
           <div class="td-wr-preview-head">
             <label class="td-wr-tmpl-label">${zh?'AI 生成的周报':'AI Generated Report'}</label>
-            <div class="td-wr-preview-tabs">
+            <div class="td-wr-preview-tabs" id="tdWrPreviewTabs" style="display:none">
               <button class="td-wr-ptab active" id="tdWrTabPreview" data-mode="preview">${zh?'预览':'Preview'}</button>
               <button class="td-wr-ptab" id="tdWrTabEdit" data-mode="edit">${zh?'编辑':'Edit'}</button>
             </div>
           </div>
-          <div class="td-wr-report-preview td-md-preview" id="tdWrReportPreview"></div>
-          <textarea class="td-wr-report-edit" id="tdWrReportEdit" style="display:none" placeholder="${zh?'AI 生成的周报内容，可直接编辑，切换到预览查看效果...':'AI generated report, edit here and switch to preview...'}"></textarea>
-          <div class="td-wr-preview-actions">
-            <button class="td-wr-btn" id="tdWrAiCopy">${zh?'复制':'Copy'}</button>
-            <button class="td-wr-btn" id="tdWrAiExport">${zh?'导出':'Export'}</button>
+          <div class="td-wr-ai-empty" id="tdWrAiEmpty">
+            <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="6" width="32" height="38" rx="4"/><path d="M16 16h16M16 24h16M16 32h10"/></svg>
+            <p>${zh?'点击右上角「AI 生成」，生成结果会显示在这里':'Click "AI Generate" and the report will appear here'}</p>
+          </div>
+          <div class="td-wr-preview" id="tdWrPreview" style="display:none">
+            <div class="td-wr-report-preview td-md-preview" id="tdWrReportPreview"></div>
+            <textarea class="td-wr-report-edit" id="tdWrReportEdit" style="display:none" placeholder="${zh?'AI 生成的周报内容，可直接编辑，切换到预览查看效果...':'AI generated report, edit here and switch to preview...'}"></textarea>
+            <div class="td-wr-preview-actions">
+              <button class="td-wr-btn" id="tdWrAiCopy">${zh?'复制':'Copy'}</button>
+              <button class="td-wr-btn" id="tdWrAiExport">${zh?'导出':'Export'}</button>
+            </div>
           </div>
         </div>
-      </div>`;
+        </div>
+      </div>`);
 
     function renderWeekBody() {
       const { monday: m, sunday: s } = getWeekRange(offset);
@@ -699,6 +712,8 @@ window.TabFlowTodo = (function() {
 
     const aiHint = page.querySelector('#tdWrAiHint');
     const aiBtn = page.querySelector('#tdWrAiGen');
+    const aiEmpty = page.querySelector('#tdWrAiEmpty');
+    const previewTabs = page.querySelector('#tdWrPreviewTabs');
     const reportPreview = page.querySelector('#tdWrReportPreview');
     const reportEdit = page.querySelector('#tdWrReportEdit');
     const tabPreview = page.querySelector('#tdWrTabPreview');
@@ -727,6 +742,8 @@ window.TabFlowTodo = (function() {
       const res = await aiGenerateText({ baseUrl: curAi.baseUrl, apiKey: curAi.apiKey, model: curAi.model, systemPrompt: skill.prompt, userContent: buildRawReportText(offset) });
       aiBtn.disabled = false; aiBtn.textContent = prevLabel;
       if (res && res.success) {
+        aiEmpty.style.display = 'none';
+        previewTabs.style.display = '';
         previewArea.style.display = 'block';
         reportEdit.value = res.text || '';
         setPreviewMode('preview');
@@ -1308,6 +1325,7 @@ window.TabFlowTodo = (function() {
             for (const att of todo.attachments) await deleteAttachment(att.dataKey);
           }
         }
+        if (window.TabFlowAccount) window.TabFlowAccount.recordTombstones([...ids]);
         todoState.todos = todoState.todos.filter(t => !ids.has(t.id));
         todoState.selectedIds.clear();
         await saveTodos(); renderTodoPage(container);
@@ -1513,6 +1531,7 @@ window.TabFlowTodo = (function() {
             if (t.remindAt) _msg({ action:'clearTodoReminder', todoId: t.id });
           }
         }
+        if (window.TabFlowAccount) window.TabFlowAccount.recordTombstones([...idsToDelete]);
         todoState.todos = todoState.todos.filter(t => !idsToDelete.has(t.id));
         await saveTodos(); renderTodoPage(container);
       }}

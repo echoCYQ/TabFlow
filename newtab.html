@@ -174,6 +174,10 @@
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 3l4 4-4 4M17 7H7a4 4 0 000 8h2"/></svg>
             <span data-i18n="sSwitcher">快速切换</span>
           </button>
+          <button class="settings-nav-item" data-panel="account">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="6.5" r="3.5"/><path d="M3.5 17c.8-3 3.4-4.5 6.5-4.5s5.7 1.5 6.5 4.5"/></svg>
+            <span>账号同步</span>
+          </button>
           <button class="settings-nav-item" data-panel="backup">
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3v9M6 8l4 4 4-4"/><path d="M3 14v2a1 1 0 001 1h12a1 1 0 001-1v-2"/></svg>
             <span data-i18n="sDataBackup">数据备份</span>
@@ -592,6 +596,85 @@
 
         </div>
 
+        <div class="settings-page" data-panel="account">
+        <div class="settings-section">
+          <div class="settings-section-title">账号与云端同步</div>
+          <div class="settings-section-desc">登录后可将待办事项同步到云端，多设备共享。</div>
+
+          <!-- 未登录：登录/注册表单 -->
+          <div id="acLoginForm">
+            <div class="settings-row">
+              <label class="settings-label">模式</label>
+              <div class="settings-toggle-group" id="acModeGroup">
+                <button class="stg-btn active" data-val="login">登录</button>
+                <button class="stg-btn" data-val="register">注册</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">用户名</label>
+              <input type="text" class="settings-text-input" id="acUsername" placeholder="2-50 个字符" style="max-width:220px" autocomplete="username"/>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">密码</label>
+              <input type="password" class="settings-text-input" id="acPassword" placeholder="至少 6 个字符" style="max-width:220px" autocomplete="current-password"/>
+            </div>
+            <div class="settings-row" id="acCodeRow" style="display:none">
+              <label class="settings-label">激活码</label>
+              <input type="text" class="settings-text-input" id="acCode" placeholder="管理员发送到邮箱的 8 位码" style="max-width:220px;text-transform:uppercase"/>
+            </div>
+            <div class="settings-row" id="acEmailRow" style="display:none">
+              <label class="settings-label">邮箱（可选）</label>
+              <input type="email" class="settings-text-input" id="acEmail" placeholder="接收激活码的邮箱" style="max-width:220px"/>
+            </div>
+            <div class="settings-row" id="acNicknameRow" style="display:none">
+              <label class="settings-label">昵称（可选）</label>
+              <input type="text" class="settings-text-input" id="acNickname" placeholder="怎么称呼你？" style="max-width:220px"/>
+            </div>
+            <div class="settings-row">
+              <span id="acFormMsg" style="font-size:.78rem"></span>
+              <button class="stg-btn active" id="acLoginBtn">登录</button>
+            </div>
+          </div>
+
+          <!-- 已登录：用户信息 + 同步 -->
+          <div id="acUserPanel" style="display:none">
+            <div class="settings-row">
+              <label class="settings-label">当前账号</label>
+              <span id="acUserName" style="font-size:.82rem;color:var(--text-primary)"></span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">同步模式</label>
+              <div class="settings-toggle-group" id="acSyncModeGroup">
+                <button class="stg-btn active" data-val="auto">自动同步</button>
+                <button class="stg-btn" data-val="manual">手动同步</button>
+              </div>
+            </div>
+            <div class="settings-section-desc">自动同步：新增/修改/删除待办后自动同步到云端；手动同步：仅点击下方按钮时同步。</div>
+            <div class="settings-row">
+              <label class="settings-label" id="acLastSync" style="font-size:.75rem;color:var(--sub)">还没同步过</label>
+              <button class="stg-btn active" id="acSyncBtn">立即同步待办</button>
+            </div>
+            <div class="settings-row">
+              <span id="acSyncMsg" style="font-size:.78rem"></span>
+              <button class="stg-btn" id="acLogoutBtn">退出登录</button>
+            </div>
+            <!-- 管理员：发放激活码 -->
+            <div id="acAdminPanel" style="display:none">
+              <div class="settings-section-title" style="margin-top:16px">激活码发放（管理员）</div>
+              <div class="settings-section-desc">填写对方邮箱，生成激活码并发送到该邮箱。</div>
+              <div class="settings-row">
+                <input type="email" class="settings-text-input" id="acIssueEmail" placeholder="接收激活码的邮箱" style="max-width:220px"/>
+                <button class="stg-btn active" id="acIssueBtn">发放激活码</button>
+              </div>
+              <div class="settings-row">
+                <span id="acIssueMsg" style="font-size:.78rem;word-break:break-all"></span>
+              </div>
+              <div id="acCodeList"></div>
+            </div>
+          </div>
+        </div>
+        </div>
+
         <div class="settings-page" data-panel="backup">
         <div class="settings-section">
           <div class="settings-section-title" data-i18n="sDataBackup">数据备份</div>
@@ -667,6 +750,7 @@
   <div class="particles" id="particles"></div>
   <script src="js/calendar.js"></script>
   <script src="js/todo.js"></script>
+  <script src="js/account.js"></script>
   <script src="js/newtab.js"></script>
 </body>
 </html>

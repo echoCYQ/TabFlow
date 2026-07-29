@@ -333,6 +333,18 @@ window.TabFlowCalendar = (function() {
     await _msg({ action: 'saveCalLocalEvents', data: calState.localEvents });
   }
 
+  /* 日程变更后触发云端自动同步（已登录且自动模式时生效） */
+  function notifyCloudChanged() {
+    if (window.TabFlowAccount && window.TabFlowAccount.scheduleAutoSync) window.TabFlowAccount.scheduleAutoSync();
+  }
+
+  /* 记录日程删除墓碑，供同步时通知服务端删除 */
+  async function recordCalTombstone(id) {
+    if (window.TabFlowAccount && window.TabFlowAccount.recordCalTombstones) {
+      await window.TabFlowAccount.recordCalTombstones([id]);
+    }
+  }
+
   async function saveIcalOverrides() {
     await _msg({ action: 'saveCalIcalOverrides', data: calState.icalOverrides });
   }
@@ -845,10 +857,12 @@ window.TabFlowCalendar = (function() {
         calState.localEvents = calState.localEvents.filter(le => le.id !== id);
         rebuildLocalEventsExpanded();
         await saveLocalEvents();
+        await recordCalTombstone(id);
         await _msg({ action: 'clearCalEventReminder', eventId: id });
         renderDayDetail(panel, dk, page);
         renderCalendarPage(page);
         showToast(zh()?'日程已删除':'Event deleted', 'success');
+        notifyCloudChanged();
       });
     });
   }
@@ -1449,10 +1463,12 @@ window.TabFlowCalendar = (function() {
       calState.localEvents = calState.localEvents.filter(e => e.id !== event.id);
       rebuildLocalEventsExpanded();
       await saveLocalEvents();
+      await recordCalTombstone(event.id);
       await _msg({ action: 'clearCalEventReminder', eventId: event.id });
       closeModal();
       renderCalendarPage(page);
       showToast(zhLang?'日程已删除':'Event deleted', 'success');
+      notifyCloudChanged();
     });
 
     // Save
@@ -1503,6 +1519,7 @@ window.TabFlowCalendar = (function() {
       closeModal();
       renderCalendarPage(page);
       showToast(isEdit ? (zhLang?'日程已更新':'Event updated') : (zhLang?'日程已创建':'Event created'), 'success');
+      notifyCloudChanged();
     });
   }
 
@@ -2042,6 +2059,16 @@ window.TabFlowCalendar = (function() {
     getEventsForDate: getIcalEventsForDate,
     getLocalEventsForDate,
     refreshSubscriptions,
+    /* 云端同步回写后重载本地日程：刷新内存、重建提醒、重绘当前日历页 */
+    async reloadFromSync() {
+      await loadLocalEvents();
+      for (const ev of calState.localEvents) {
+        try { await syncLocalEventReminder(ev); } catch (e) {}
+      }
+      await saveLocalEvents();
+      const page = document.querySelector('.cal-page');
+      if (page) renderCalendarPage(page);
+    },
     get subscriptions() { return calState.subscriptions; }
   };
 })();
